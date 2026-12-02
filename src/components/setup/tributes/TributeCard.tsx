@@ -18,12 +18,12 @@ interface TributeCardProps {
   onEdit: (tributeId: string) => void;
 }
 
-const GENDER_LABEL_KEYS: Record<TributeGender, string> = {
+const GENDER_LABEL_KEYS = {
   female: "genderFemale",
   male: "genderMale",
   non_binary: "genderNonBinary",
   unspecified: "genderUnspecified",
-};
+} as const satisfies Record<TributeGender, string>;
 
 export const TributeCard = memo(function TributeCard({
   tribute,

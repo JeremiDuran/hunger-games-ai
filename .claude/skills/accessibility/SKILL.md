@@ -2,15 +2,15 @@
 name: accessibility
 description: >-
   Use this skill when building or reviewing any interactive UI, form, modal,
-  animation, or color decision. Covers WCAG 2.1 AA compliance — ARIA roles,
+  animation, or color decision. Covers WCAG 2.2 AA compliance — ARIA roles,
   keyboard navigation, focus management, color contrast, reduced-motion, and
   screen-reader patterns. Activate when the user mentions a11y, accessibility,
   ARIA, keyboard, screen reader, or contrast.
 ---
 
-# Accessibility (a11y) Guidelines — WCAG 2.1 AA
+# Accessibility (a11y) Guidelines — WCAG 2.2 AA
 
-This project targets **WCAG 2.1 Level AA** as a minimum. Apply these rules to every component. Non-compliance blocks shipping.
+This project targets **WCAG 2.2 Level AA** as a minimum. Apply these rules to every component. Non-compliance blocks shipping.
 
 ---
 
@@ -67,26 +67,25 @@ Every interactive feature must be fully operable with keyboard alone.
 
 ### Focus Trapping in Modals
 
-When a modal/dialog opens, keyboard focus **must** be trapped inside it. Use `@base-ui/react Dialog` (already in stack) — it handles this correctly.
+Don't hand-roll focus traps. Use Base UI primitives (directly, or via shadcn components built on them): `Dialog`, `AlertDialog`, `Popover`, `Menu`, `Select` handle focus trap, `Escape`, focus return, and ARIA wiring. See `src/components/a11y/KeyboardShortcutsModal.tsx` for an in-repo example.
 
 ```tsx
-import { Dialog } from '@base-ui/react';
+import { Dialog } from "@base-ui/react/dialog";
 
-// Dialog.Root + Dialog.Popup handles focus trap and Escape automatically
 <Dialog.Root open={open} onOpenChange={setOpen}>
-  <Dialog.Trigger asChild>
-    <button>Open</button>
-  </Dialog.Trigger>
+  <Dialog.Trigger render={<Button />}>{t("open")}</Dialog.Trigger>
   <Dialog.Portal>
-    <Dialog.Overlay />
+    <Dialog.Backdrop />
     <Dialog.Popup>
-      {/* focus is trapped here */}
-      <Dialog.Title>Confirm action</Dialog.Title>
-      <Dialog.Close>Close</Dialog.Close>
+      <Dialog.Title>{t("confirmTitle")}</Dialog.Title>
+      <Dialog.Description>{t("confirmBody")}</Dialog.Description>
+      <Dialog.Close>{t("close")}</Dialog.Close>
     </Dialog.Popup>
   </Dialog.Portal>
 </Dialog.Root>
 ```
+
+Base UI composes with the `render` prop — not Radix's `asChild`. Every dialog needs a `Title` (and usually a `Description`).
 
 ---
 
@@ -109,6 +108,19 @@ import { Dialog } from '@base-ui/react';
   outline: none;
 }
 ```
+
+---
+
+### WCAG 2.2 additions (apply to all new UI)
+
+| Criterion | Rule |
+|-----------|------|
+| 2.4.11 Focus Not Obscured | A focused element must not be fully hidden by sticky headers, cookie bars, or bottom sheets. Use `scroll-padding-top` / `scroll-margin` for sticky UI. |
+| 2.5.7 Dragging Movements | Anything draggable (e.g. reordering tributes) needs a single-pointer alternative (buttons, menu). |
+| 2.5.8 Target Size (Minimum) | Targets ≥ 24×24 CSS px, or enough spacing. Project bar is 44×44 on touch (see `responsive-design`). |
+| 3.2.6 Consistent Help | Help/contact entry points stay in the same place across pages. |
+| 3.3.7 Redundant Entry | Don't make users re-type data already entered in the same flow (setup wizard). |
+| 3.3.8 Accessible Authentication | No cognitive tests to log in; allow paste and password managers (`autoComplete`). |
 
 ---
 
@@ -186,18 +198,20 @@ When content updates without a page reload (game events, narrative text, scores)
 Always respect `prefers-reduced-motion`. This is critical for users with vestibular disorders — ignoring it can cause physical harm.
 
 ```tsx
-// GSAP — check before running animations
-import gsap from 'gsap';
-import { gsap as gsapCore } from 'gsap';
-
-const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-if (!prefersReducedMotion) {
-  gsap.to('.hero', { opacity: 1, y: 0, duration: 0.8 });
-} else {
-  // Set final state immediately, no animation
-  gsap.set('.hero', { opacity: 1, y: 0 });
-}
+// GSAP — let gsap.matchMedia() switch behaviour and auto-revert (see gsap-core / gsap-react)
+useGSAP(() => {
+  const mm = gsap.matchMedia();
+  mm.add(
+    { motionOk: "(prefers-reduced-motion: no-preference)", reduce: "(prefers-reduced-motion: reduce)" },
+    ({ conditions }) => {
+      if (conditions?.reduce) {
+        gsap.set(".hero", { opacity: 1, y: 0 }); // final state, no motion
+        return;
+      }
+      gsap.from(".hero", { opacity: 0, y: 24, duration: 0.8 });
+    },
+  );
+}, { scope: containerRef });
 ```
 
 ```css
@@ -212,7 +226,7 @@ if (!prefersReducedMotion) {
 }
 ```
 
-For GSAP, use `gsap.matchMedia()` from the **gsap-core** skill which handles this elegantly.
+Tailwind equivalent for CSS transitions: `motion-safe:` / `motion-reduce:` variants.
 
 ---
 
@@ -236,7 +250,7 @@ For GSAP, use `gsap.matchMedia()` from the **gsap-core** skill which handles thi
     aria-errormessage="email-error"
   />
   <span id="email-hint" className="text-xs text-muted">
-    We'll never share your email.
+    {t("emailHint")}
   </span>
   {errors.email && (
     <span id="email-error" role="alert" className="text-xs text-destructive">
@@ -267,23 +281,7 @@ For GSAP, use `gsap.matchMedia()` from the **gsap-core** skill which handles thi
 
 ## 9. Skip Navigation
 
-Add a skip link as the **very first element** in `layout.tsx` so keyboard users can bypass the navigation:
-
-```tsx
-// src/app/layout.tsx
-<body>
-  <a
-    href="#main-content"
-    className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:bg-background focus:text-foreground focus:rounded"
-  >
-    Skip to main content
-  </a>
-  <Header />
-  <main id="main-content" tabIndex={-1}>
-    {children}
-  </main>
-</body>
-```
+Already implemented: `src/components/a11y/SkipLink.tsx`, rendered first inside `NextIntlClientProvider` in `src/app/[locale]/layout.tsx` with `targetId="main-content"`. Every page's main region must keep `id="main-content"` (and `tabIndex={-1}`) so the link has a target.
 
 ---
 
@@ -302,4 +300,6 @@ Before marking any UI work as done:
 - [ ] Forms: every input has an associated `<label>`
 - [ ] Page has one `<h1>`, heading hierarchy is correct
 - [ ] Skip navigation link present in layout
-- [ ] `lang` attribute set on `<html>` in layout
+- [ ] `lang` attribute set on `<html>` from the active locale
+- [ ] Focused elements never hidden behind sticky UI; drag actions have a click alternative
+- [ ] Targets ≥ 24×24 (≥ 44×44 on touch)

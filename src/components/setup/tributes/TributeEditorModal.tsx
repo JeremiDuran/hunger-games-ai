@@ -39,11 +39,11 @@ interface TributeEditorModalProps {
   slotIndexInDistrict: number;
 }
 
-const GENDER_OPTIONS: { value: TributeGender; labelKey: string }[] = [
+const GENDER_OPTIONS = [
   { value: "male", labelKey: "genderMale" },
   { value: "female", labelKey: "genderFemale" },
   { value: "non_binary", labelKey: "genderOther" },
-];
+] as const satisfies readonly { value: TributeGender; labelKey: string }[];
 
 interface TributeEditorBodyProps {
   tribute: TributeData;

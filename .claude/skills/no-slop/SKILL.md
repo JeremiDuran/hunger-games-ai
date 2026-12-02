@@ -1,157 +1,57 @@
 ---
 name: no-slop
 description: >-
-  Use this skill when writing new code, reviewing a code plan, or starting any
-  implementation task. It provides anti-slop guidelines — modern, opinionated
-  standards for TypeScript and general software development — to prevent
-  accumulation of low-quality, over-engineered, or stale patterns before they
-  enter the codebase. Activate proactively at the start of any coding task.
+  Use at the start of any coding task (new code, refactors, code plans) in this
+  project. Project-specific quality bar for TypeScript, error handling, the
+  server/client boundary, and dependencies — the things lint does not catch.
 ---
 
-# No-Slop: Anti-Slop Prevention Guidelines
+# No-Slop: Project Quality Bar
 
-These are the standards to apply **before writing any code** in this project.
-They are architecture-agnostic but aware that this project uses Next.js 16 App Router, TypeScript, Tailwind CSS v4, and Vercel AI SDK.
+ESLint (`eslint-config-next` + React Compiler rules) and `tsc` already enforce the mechanical rules (`no-explicit-any`, unused vars, hook rules, `prefer-const`). This skill covers what they don't.
 
----
+## 1. Types
 
-## 1. TypeScript: Write Real Types, Not Escape Hatches
+- `any` is banned (lint-enforced). Use `unknown` + a type guard or a Zod parse at the boundary.
+- `as` casts need a one-line comment saying why the cast is safe. Prefer `satisfies` for literal objects.
+- Non-null `!` only after narrowing in the same scope.
+- Model state as discriminated unions (`{ status: "loading" } | { status: "error"; message: string } | ...`), not bags of optional fields.
+- Derive types from the source of truth: `z.infer<typeof schema>` for validated input, generated Supabase types for rows. Don't hand-write a parallel interface.
 
-**Never use `any`.** It defeats the entire purpose of TypeScript.
-- Use `unknown` when the type is genuinely unknown, then narrow it with guards.
-- Use generics to preserve type information across boundaries.
-- Use `satisfies` to validate objects against types without widening.
+## 2. Functions & naming
 
-```ts
-// ❌ Slop
-const data: any = await fetch(...).then(r => r.json());
+- One responsibility per function; early returns over nesting.
+- No magic numbers/strings — engine numbers go in `src/lib/engine/constants.ts`, user-facing strings go in `src/messages/*.json` (see `i18n`).
+- Name for intent (`generateNarrative`), not mechanism (`doLLMCall`).
+- Extract a helper only when it has a second real caller. No speculative abstractions, options objects, or config knobs nobody uses.
 
-// ✅ Good
-const data = await fetch(...).then<ApiResponse>(r => r.json());
-```
+## 3. Errors
 
-**Avoid `as` casts** unless you are 100% certain and add a comment explaining why.
+- Never swallow errors (`catch {}`), never `catch (e) { console.error(e) }` and continue as if nothing happened.
+- Log with a tag and identifiers: `console.error("[narrative] generation failed", { eventId }, err)`.
+- Re-throw with `{ cause }` when adding context. Route handlers return typed JSON errors with the right status (400 validation, 401 auth, 404 missing, 500 unexpected).
+- Validate at boundaries only (request bodies, storage, LLM output, DB rows). Don't re-validate trusted internal data.
 
-**Avoid non-null assertions (`!`)** unless you have already narrowed the type in the same scope.
+## 4. Next.js / React
 
-**Use discriminated unions** for complex state instead of optional fields:
+- Server Components by default; `"use client"` only for state, effects, event handlers, browser APIs. Push the boundary as far down the tree as possible.
+- No data fetching in `useEffect` when a Server Component or route handler can do it. Before any `useEffect`, apply `react-no-unnecessary-effects`.
+- Never import server-only modules (Supabase service role, OpenRouter key, `src/lib/ai.ts`) into client components.
+- Read `node_modules/next/dist/docs/` before using a Next.js API — Next 16 differs from training data (e.g. `proxy.ts` replaced `middleware.ts`).
 
-```ts
-// ❌ Slop — ambiguous state
-type State = { loading: boolean; data?: Data; error?: string };
+## 5. Unreleased-app rules
 
-// ✅ Good — exhaustive and safe
-type State =
-  | { status: 'idle' }
-  | { status: 'loading' }
-  | { status: 'success'; data: Data }
-  | { status: 'error'; message: string };
-```
+- No backwards-compatibility shims, deprecated aliases, or "legacy" fallbacks — change the call sites instead.
+- No dead code or commented-out blocks. Git has the history.
+- Before adding a dependency: is it already in the stack? Is it maintained and typed? Does it work on the server/client side you need?
 
----
+## 6. Comments
 
-## 2. Functions: Small, Pure, Named
+Explain *why*, not *what*. `// TODO:` must say what and why.
 
-- **Single responsibility**: one function does one thing.
-- **No magic numbers or strings**: extract to named constants.
-- **Avoid deeply nested callbacks**: use `async/await`, early returns, and guard clauses.
-- **Name things for what they do**, not how they do it. `generateNarrative()` not `doLLMStuff()`.
+## 7. Done checklist
 
-```ts
-// ❌ Slop
-function process(x: any) {
-  if (x) {
-    if (x.type === 1) {
-      // ...
-    }
-  }
-}
-
-// ✅ Good
-const EVENT_TYPE_COMBAT = 1;
-
-function processCombatEvent(event: CombatEvent): NarrativeContext {
-  if (event.type !== EVENT_TYPE_COMBAT) return defaultContext;
-  // ...
-}
-```
-
----
-
-## 3. Error Handling: Explicit, Never Silent
-
-- **Never swallow errors** with empty `catch` blocks.
-- In server-side Next.js code, use `try/catch` and return typed error responses.
-- In client-side React, use Error Boundaries for render errors and `try/catch` for async.
-- **Log errors with context**, not just `console.error(e)`.
-
-```ts
-// ❌ Slop
-try {
-  await generateNarrative(event);
-} catch {}
-
-// ✅ Good
-try {
-  await generateNarrative(event);
-} catch (err) {
-  console.error('[narrative] failed to generate for event', event.id, err);
-  throw new NarrativeGenerationError('Generation failed', { cause: err });
-}
-```
-
----
-
-## 4. React / Next.js: Server-First, Client-Minimal
-
-- **Default to Server Components.** Add `'use client'` only when you need:
-  - Event handlers (`onClick`, `onChange`)
-  - Browser APIs (`window`, `localStorage`)
-  - React state (`useState`, `useReducer`)
-  - Third-party client libs that require it
-- **Never `useEffect` for data fetching** in App Router. Use `async` server components or `fetch` in route handlers.
-- **Suspense boundaries are load boundaries.** Wrap async server components with `<Suspense fallback={...}>` for granular loading states.
-- **Keep client bundles small.** Don't import server-only libs in client components.
-
----
-
-## 5. Code Organisation: Flat Is Better Than Nested
-
-- Prefer **co-location**: keep a component's types, helpers, and styles close to where they're used.
-- Avoid premature abstraction. Extract a helper only when it's used in 3+ places or has clear reuse value.
-- **One export per file** for components. Multiple named exports are fine for utility modules.
-- Use **barrel files (`index.ts`) sparingly** — they harm tree-shaking and make dependency graphs opaque.
-
----
-
-## 6. Dependencies: Question Every Import
-
-Before `npm install`, ask:
-1. Is this already available in the existing stack? (e.g., don't add `lodash` when you need one utility)
-2. Is it actively maintained and type-safe?
-3. What's the bundle size impact? (check bundlephobia.com)
-4. Does it work in the Next.js App Router environment (client/server split)?
-
----
-
-## 7. Comments: Why, Not What
-
-- Code explains *what*. Comments explain *why*.
-- Don't comment obvious code. Comment non-obvious decisions.
-- Use `// TODO(name): description` or `// FIXME:` with a reason, not orphan TODOs.
-
----
-
-## 8. Checklist Before Submitting Code
-
-Before finalizing any implementation, verify:
-
-- [ ] No `any` types introduced
-- [ ] No `as` casts without a comment explaining why
-- [ ] All async operations have error handling
-- [ ] Server vs. client boundary is intentional and documented with `'use client'`
-- [ ] No magic strings/numbers — all extracted to named constants
-- [ ] Function names are descriptive and action-oriented
-- [ ] No dead code or commented-out blocks left in
-- [ ] TypeScript compiles without errors (`npx tsc --noEmit`)
-- [ ] Lint passes (`npm run lint`)
+- [ ] `npx tsc --noEmit` clean
+- [ ] `npm run lint` — no new errors or warnings in touched files
+- [ ] `npm test` passes
+- [ ] No hardcoded user-facing strings, no magic numbers, no unexplained casts

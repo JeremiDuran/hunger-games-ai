@@ -11,10 +11,10 @@ description: >-
 
 # Hunger Games AI — Simulation Engine Skill & Cheat Sheet
 
-This skill provides an immediate, token-efficient cheatsheet for navigating and working with the deterministic simulation engine located at [`src/lib/engine/`](file:///c:/jj_projects/hg-ai/src/lib/engine).
+This skill provides an immediate, token-efficient cheatsheet for navigating and working with the deterministic simulation engine located at [`src/lib/engine/`](../../../src/lib/engine/).
 
 For the exhaustive mathematical and architectural specification, read the master document:
-👉 **[`docs/simulation_engine_reference.md`](file:///c:/jj_projects/hg-ai/docs/simulation_engine_reference.md)**
+👉 **[`docs/simulation_engine_reference.md`](../../../docs/simulation_engine_reference.md)**
 
 ---
 
@@ -22,22 +22,24 @@ For the exhaustive mathematical and architectural specification, read the master
 
 Need to inspect, modify, or debug a simulation feature? Find the exact file and entry point below:
 
-| Feature / Subsystem | Primary Implementation File | Key Functions / Types |
+| Feature / Subsystem | File (`src/lib/engine/`) | Key Functions |
 | :--- | :--- | :--- |
-| **Phase Orchestration** | [`src/lib/engine/orchestrator.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/orchestrator.ts) | `advanceGamePhase()`, `validatePhaseEventCoverage()`, `assertPhaseCompleteness()` |
-| **Slot Matchmaker** | [`src/lib/engine/matchmaker.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/matchmaker.ts) | `partitionTributesIntoEncounters()`, `generatePartitionSizes()` |
-| **Biometrics (HP & Sanity)**| [`src/lib/engine/biometrics.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/biometrics.ts) | `clampBiometric()`, `evaluatePhysicalTag()`, `evaluateMentalTag()`, `applyBiometricDelta()` |
-| **Combat Calculus (1v1)** | [`src/lib/engine/combat/calculus.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/combat/calculus.ts) | `calculateTotalCombatPower()`, `calculateWinProbability()`, `resolve1v1Clash()` |
-| **Lethality Scaling** | [`src/lib/engine/combat/lethality.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/combat/lethality.ts) | `scaleDamageByLethality()`, `getCriticalFatalProbability()`, `getStandoffProbability()` |
-| **Specialized Encounters**| [`src/lib/engine/combat/phase-calculus.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/combat/phase-calculus.ts) | `resolveBloodbathHornClash()`, `resolveNightAmbush()`, `resolveHazardEncounter()` |
-| **Item Buffs & Tiers** | [`src/lib/engine/items/buffs.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/items/buffs.ts) | `calculateWeaponBonus()`, `calculateArmorMitigation()`, `normalizeItems()` |
-| **Item Lifecycle & Loot** | [`src/lib/engine/items/lifecycle.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/items/lifecycle.ts) | `claimItem()`, `stealItem()`, `destroyItem()`, `dropInventoryOnDeath()` |
-| **Procedural Item Gen** | [`src/lib/engine/items/synthesizer.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/items/synthesizer.ts) | `generateThematicItemsForArena()`, `generateSponsorDropItem()` |
-| **Alliances & Betrayals** | [`src/lib/engine/alliances.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/alliances.ts) | `calculateTributeAffinity()`, `calculateAllianceCohesion()`, `evaluateAllianceBetrayalRisk()` |
-| **Seeded PRNG** | [`src/lib/engine/prng.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/prng.ts) | `createPRNG()`, `hashStringToSeed()`, `generateDeterministicUuid()` |
-| **Database Adapters** | [`src/lib/engine/adapters.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/adapters.ts) | `dbTributeToEngine()`, `engineTributeToDbUpdate()`, `enginePhaseResultToDbInserts()` |
-| **Narrative Payload** | [`src/lib/engine/narrative-serializer.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/narrative-serializer.ts) | `serializeEventToNarrativePayload()`, `computeParticipantRole()` |
-| **Constants & Thresholds**| [`src/lib/engine/constants.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/constants.ts) | Central numerical constants (zero magic numbers). |
+| **Phase Orchestration** | [`orchestrator.ts`](../../../src/lib/engine/orchestrator.ts) | `advanceGamePhase()`, `computeNextPhaseStep()`, `validatePhaseEventCoverage()`, `assertPhaseCompleteness()`, `generateDeterministicUuid()` |
+| **Phase Resolvers** | [`phases/`](../../../src/lib/engine/phases/) | `getPhaseResolver()` → `bloodbath`, `day`, `night`, `feast`, `special` |
+| **Slot Matchmaker** | [`matchmaker.ts`](../../../src/lib/engine/matchmaker.ts) | `partitionTributesIntoEncounters()`, `generatePartitionSizes()` |
+| **Biometrics (HP & Sanity)** | [`biometrics.ts`](../../../src/lib/engine/biometrics.ts) | `clampBiometric()`, `evaluatePhysicalTag()`, `evaluateMentalTag()`, `applyBiometricDelta()` |
+| **Combat Calculus (1v1)** | [`combat/calculus.ts`](../../../src/lib/engine/combat/calculus.ts) | `calculateTotalCombatPower()`, `calculateWinProbability()`, `resolve1v1Clash()` |
+| **Lethality Scaling** | [`combat/lethality.ts`](../../../src/lib/engine/combat/lethality.ts) | `scaleDamageByLethality()`, `getCriticalFatalProbability()`, `getStandoffProbability()` |
+| **Specialized Encounters** | [`combat/phase-calculus.ts`](../../../src/lib/engine/combat/phase-calculus.ts) | `resolveBloodbathHornClash()`, `resolveBloodbathCareerSweep()`, `resolveDaySkirmish()`, `resolveNightAmbush()`, `resolveNightExposure()`, `resolveFeastDuel()`, `resolveArenaHazardAoE()`, `resolveMuttationSwarm()` |
+| **Item Buffs & Tiers** | [`items/buffs.ts`](../../../src/lib/engine/items/buffs.ts) | `calculateWeaponBonus()`, `calculateArmorMitigation()`, `normalizeItems()` |
+| **Item Lifecycle & Loot** | [`items/lifecycle.ts`](../../../src/lib/engine/items/lifecycle.ts) | `claimItem()`, `stealItem()`, `destroyItem()`, `dropInventoryOnDeath()` |
+| **Procedural Item Gen** | [`items/synthesizer.ts`](../../../src/lib/engine/items/synthesizer.ts) | `synthesizeItem()` — thematic items from arena keywords, no static catalog |
+| **Arena Thematics & NPCs** | [`thematics/`](../../../src/lib/engine/thematics/) | `synthesizeArenaCataclysm()`, `synthesizeThemedArenaNpcs()`, `synthesizeSingleNpcFromDescription()`, `synthesizeNpcBatchFromDescription()` |
+| **Alliances & Betrayals** | [`alliances.ts`](../../../src/lib/engine/alliances.ts) | `bootstrapInitialAlliances()`, `calculateTributeAffinity()`, `calculateAllianceCohesion()`, `evaluateAllianceStrain()`, `betrayAlliance()`, `recruitTributeToAlliance()`, `syncDegradedAlliances()` |
+| **Seeded PRNG** | [`prng.ts`](../../../src/lib/engine/prng.ts) | `createPRNG()`, `hashStringToSeed()` |
+| **Database Adapters** | [`adapters.ts`](../../../src/lib/engine/adapters.ts) | `dbGameStateToEngine()`, `initializeEngineRoster()`, `dbTributeToEngine()`, `engineTributeToDbUpdate()`, `enginePhaseResultToDbPayloads()` |
+| **Narrative Payload** | [`narrative-serializer.ts`](../../../src/lib/engine/narrative-serializer.ts) | `serializeEventToNarrativePayload()`, `computeParticipantRole()` |
+| **Constants & Thresholds** | [`constants.ts`](../../../src/lib/engine/constants.ts) | Central numerical constants (zero magic numbers) |
 
 ---
 
@@ -95,21 +97,8 @@ const { phaseResult, nextGameState } = advanceGamePhase({
 });
 ```
 
-### Zero-Residue Live DB Test Protocol
-When writing tests that interact with Supabase DEV:
-```typescript
-let gameId: string | null = null;
-try {
-  const { data: game } = await supabase.from("games").insert({ ... }).select("id").single();
-  gameId = game.id;
-  // Seed tributes, alliances, execute phase...
-} finally {
-  if (gameId) {
-    // Unconditional cascade cleanup
-    await supabase.from("games").delete().eq("id", gameId);
-  }
-}
-```
+### Live DB Tests
+Scripts that touch Supabase DEV must follow the **Zero Database Residue** protocol and canonical benchmark roster in [`AGENTS.md`](../../../AGENTS.md) §5 (create → execute → assert → unconditional `finally` cleanup).
 
 ### Testing the Engine
 Run the full simulation test suite:

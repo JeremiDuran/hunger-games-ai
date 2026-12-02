@@ -2,10 +2,13 @@
 
 ## Project Context
 
-This is a **Next.js 16 App Router** project (TypeScript, Tailwind CSS v4, Turbopack).
+This is a **Next.js 16 App Router** project (TypeScript 6, React 19.3, Tailwind CSS v4, Turbopack, Vitest 5, ESLint 10).
+
+The app is unreleased: keep dependencies on their latest versions and do not keep legacy/backwards-compatibility code.
 
 **Planned stack** (not all installed yet — check `package.json` for current state):
 - **Framework**: Next.js 16 App Router
+- **Validation**: Zod 4
 - **LLM**: Vercel AI SDK + OpenRouter (all AI calls via `src/lib/ai.ts`)
 - **Database/Auth**: Supabase (PostgreSQL + Auth)
 - **Styling & Animation**: Tailwind CSS v4 + GSAP + Shadcn UI
@@ -19,8 +22,10 @@ This is a **Next.js 16 App Router** project (TypeScript, Tailwind CSS v4, Turbop
 - All user-facing strings must go through next-intl, not hardcoded
 - Route handlers for LLM streaming live under `src/app/api/`
 
-**Agent tooling**:
-- MCP server: `next-devtools-mcp` connects automatically when `npm run dev` is running
+**Agent tooling** (MCP servers are declared in `.mcp.json`):
+- `next-devtools` — connects automatically when `npm run dev` is running
+- `supabase` — DEV project MCP (authenticate once via `claude /mcp` in a regular terminal)
+- `zod` — Zod v4 docs search (Inkeep); use it before writing non-trivial schemas
 - Use `get_errors` and `get_compilation_issues` tools before reporting issues
 - Read `node_modules/next/dist/docs/` before writing any Next.js code
 
@@ -31,7 +36,7 @@ This project operates with two isolated Supabase environments:
 ### 1. DEV Environment (Active Development)
 - **Project Ref**: `nrnwjtwnqfxlzrgjpzaf`
 - **Project URL**: `https://nrnwjtwnqfxlzrgjpzaf.supabase.co`
-- **MCP Server**: `supabase-hunger-games-ai` (Full access: database, debugging, development, docs, functions)
+- **MCP Server**: `supabase` in `.mcp.json` (Full access: docs, account, database, debugging, development, functions, branching, feedback, notebooks)
 - **Role**: All active development, SQL testing, schema experimentation, test seed data, and migration authoring happen here.
 - **Local Config**: Local `.env.local` points to this project.
 
@@ -42,10 +47,10 @@ This project operates with two isolated Supabase environments:
 - **Role**: Serves live production traffic.
 
 ### 3. Agent Safety & Migration Rules
-- **Active development MUST use DEV (`supabase-hunger-games-ai`)**: Always execute SQL, test queries, and create tables in DEV.
+- **Active development MUST use DEV (`supabase` MCP)**: Always execute SQL, test queries, and create tables in DEV.
 - **Never attempt direct DDL or destructive operations on PROD**: PROD MCP is read-only.
 - **Migrations are the single source of truth**: All database schema changes must be saved as versioned SQL files under `supabase/migrations/` and committed to git.
-- **Always consult database skills**: Follow `.agents/skills/supabase/` and `.agents/skills/supabase-postgres-best-practices/` for RLS, index, and query standards.
+- **Always consult database skills**: Follow `.claude/skills/supabase/` and `.claude/skills/supabase-postgres-best-practices/` for RLS, index, and query standards.
 
 ### 4. Incremental Execution Rule (One Task at a Time)
 - **Strictly one step at a time**: Focus exclusively on the immediate task at hand. Do NOT bundle unrelated tasks, over-engineer future features prematurely, or extrapolate beyond the immediate scope.
@@ -67,19 +72,22 @@ This project operates with two isolated Supabase environments:
   - `whole_day`: Simulates complete multi-phase cycle (Day 0 Bloodbath -> Day 1 -> Night 1 with Capitol Fallen Anthem broadcast), checks 15/15 invariants, and purges.
   - `autoplay` / `end_to_end`: Simulates continuously from Day 0 to final crowned Victor.
 
-**Coding standards** (read the relevant skill before starting any UI or feature work):
-- Skill files live in `.agents/skills/` — each has a `SKILL.md` with rules and examples
-- `no-slop` — TypeScript quality, error handling, React/Next.js patterns (read at start of any task)
-- `react-no-unnecessary-effects` — avoid redundant or misplaced `useEffect` calls (calculation-during-render, useMemo, key reset, event handlers)
-- `responsive-design` — mobile-first layout, fluid type, container queries, touch targets
-- `accessibility` — WCAG 2.1 AA, ARIA, keyboard nav, focus management, reduced-motion
-- `web-performance` — Core Web Vitals, images, fonts, bundle size, caching, Suspense
-- `i18n` — next-intl setup, message files, locale routing, pluralization, RTL
-- `layered-validation` — defense-in-depth validation across Next.js (Zod, UI, transforms) & Supabase (Postgres, RLS)
-- `gsap-react` / `gsap-scrolltrigger` / `gsap-timeline` — animation (read before any GSAP work)
-- `shadcn` — component library usage and composition
-- `code-review` / `software-testing` — audit and test standards
-- `simulation-engine` — procedural engine mechanics, phase lifecycle, combat formulas, matchmaking, biometrics, and deterministic PRNG (read before any engine or simulation work)
+**Coding standards** (all skills live in `.claude/skills/`, each with a `SKILL.md`; read the relevant one before starting UI or feature work):
+- Vendor skills are installed with `npx skills add` and tracked in `skills-lock.json` — GSAP (`greensock/gsap-skills`), shadcn (`shadcn/ui`), Supabase (`supabase/agent-skills`). Update with `npx skills update`; never hand-edit them.
+- Project skills are hand-written for this repo and should be kept in sync with the code they describe.
+- `no-slop` — project quality bar beyond lint: types, errors, server/client boundary, no legacy code (read at start of any task)
+- `react-no-unnecessary-effects` — avoid redundant or misplaced `useEffect` calls
+- `responsive-design` — mobile-first Tailwind v4, container queries, fluid type, touch targets
+- `accessibility` — WCAG 2.2 AA, Base UI primitives, keyboard/focus, reduced motion
+- `web-performance` — Core Web Vitals, `next/image`/`next/font`, Next 16 caching model, bundle size
+- `i18n` — this project's next-intl v4 setup, messages, typed keys, formatting
+- `layered-validation` — Zod 4 → serializers → Postgres constraints/RLS
+- `software-testing` — when and how to test (Vitest, live-DB scripts), 5-iteration circuit breaker
+- `simulation-engine` — engine file/function map, invariants, formulas (read before any engine or simulation work)
+- `gsap-core` / `gsap-react` / `gsap-timeline` / `gsap-scrolltrigger` / `gsap-plugins` / `gsap-performance` / `gsap-utils` — animation (read before any GSAP work)
+- `shadcn` / `migrate-radix-to-base` — component library usage and composition (project uses Base UI)
+- `supabase` / `supabase-postgres-best-practices` — database, auth, RLS, migrations
+- Code review: use the built-in `/code-review` (and `/simplify` for cleanups)
 
 ---
 

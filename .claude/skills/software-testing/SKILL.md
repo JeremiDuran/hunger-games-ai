@@ -4,9 +4,9 @@ description: >-
   Use this skill when implementing new features, after a code-review flagged
   issues, or when the user asks to "add tests", "test this", "verify this
   works", or "is this tested". It smartly assesses whether tests are necessary
-  given the context, applies modern testing practices (unit, integration, E2E,
-  contract), and enforces a hard 5-iteration circuit breaker to stop test loops.
-  Works hand-in-hand with `no-slop` and `code-review`.
+  given the context, applies modern testing practices (unit, integration,
+  contract, live-DB scripts) with Vitest, and enforces a hard 5-iteration
+  circuit breaker to stop test loops.
 ---
 
 # Software Testing: Quality Gate Skill
@@ -16,13 +16,9 @@ Not every test that fails needs another iteration. Be precise, be fast, stop ear
 
 ---
 
-## Step 0: Check the Test Log
+## Step 0: Check Existing Coverage
 
-Before writing a single test, read [`.agents/skills/software-testing/test-log.md`](./test-log.md):
-
-- If the target file has **already been tested and passed** (✅), skip unless the user asks for a re-run or code changed.
-- If a previous session hit the **iteration limit** (🛑 Circuit Break), do **not** resume automatically — ask the user for direction.
-- If tests are **pending** (🔧), pick up from where the last session left off.
+Look for an existing test next to the code (`__tests__/` siblings, `*.test.ts`) and extend it rather than creating a parallel file. Use `git log` on the test file if you need history.
 
 ---
 
@@ -52,7 +48,7 @@ After the questions above, assign one of three verdicts before proceeding:
 - **🟡 OPTIONAL** — Low-risk code, test only if the user insists or time permits.
 - **🔴 SKIP** — Glue code, trivial passthrough, or already covered. Document reason in the test log.
 
-> If the verdict is 🔴 SKIP, update the log and stop here. Do not write tests for the sake of coverage metrics.
+> If the verdict is 🔴 SKIP, say why in your report and stop here. Do not write tests for the sake of coverage metrics.
 
 ---
 
@@ -64,7 +60,7 @@ Use the **narrowest, fastest test** that gives you confidence. Do not default to
 
 ```
           ┌─────────┐
-          │   E2E   │  ← Playwright: critical user journeys only
+          │   E2E   │  ← Not set up yet (no Playwright). Live-DB scripts in scripts/test-*.ts
           │  (few)  │     e.g. signup → create game → tribute dies
           ├─────────┤
           │  Integ  │  ← Vitest: API routes, DB calls, multi-module flows
@@ -79,8 +75,8 @@ Use the **narrowest, fastest test** that gives you confidence. Do not default to
 |---|---|---|
 | **Unit** | Vitest | Pure logic, utilities, state transitions |
 | **Integration** | Vitest + Supabase test client | API route handlers, DB queries, multi-module flows |
-| **Component** | Vitest + React Testing Library | UI components with conditional rendering or state |
-| **E2E** | Playwright | Full user journeys that cross auth, payments, or game flow |
+| **Component** | Vitest + React Testing Library *(not installed — propose before adding)* | UI components with conditional rendering or state |
+| **Live DB / E2E script** | `tsx scripts/test-*.ts` against Supabase DEV | Full simulation runs, DB invariants, live OpenRouter narrative |
 | **Contract** | Zod schema assertions | AI SDK responses, external API shapes |
 
 ### Rule: No E2E for Unit-Level Problems
@@ -103,75 +99,24 @@ If you can test something with a unit test, do not write an E2E for it. E2E test
 
 ### Project-Specific Patterns
 
-#### Unit Test Template (Vitest)
-```ts
-import { describe, it, expect } from 'vitest';
-import { selectTributeForEvent } from '@/lib/game/tribute';
+Copy the shape of an existing test instead of inventing one:
 
-describe('selectTributeForEvent', () => {
-  it('excludes dead tributes from selection', () => {
-    // Arrange
-    const tributes = [
-      { id: '1', status: 'alive' },
-      { id: '2', status: 'dead' },
-    ] satisfies Tribute[];
+| Kind | Reference test |
+|---|---|
+| Pure engine logic / deterministic PRNG | `src/lib/engine/__tests__/biometrics.test.ts`, `prng.test.ts` |
+| Multi-phase engine integration | `src/lib/engine/__tests__/betrayal-lifecycle.test.ts` |
+| Zod schema contracts & serializers | `src/lib/schemas/__tests__/setup.test.ts` |
+| Route handler with mocked Supabase | `src/app/api/game/[id]/phase/__tests__/route.test.ts` |
+| AI wrapper with mocked model | `src/lib/__tests__/ai.test.ts` |
+| Proxy / auth session | `src/lib/supabase/__tests__/proxy.test.ts` |
 
-    // Act
-    const result = selectTributeForEvent(tributes, mockEvent);
+Engine tests always seed the PRNG (`createPRNG(seed)`) so results are reproducible; never use `Math.random()` in tests.
 
-    // Assert
-    expect(result.every(t => t.status === 'alive')).toBe(true);
-  });
-});
-```
-
-#### API Route Integration Test Template (Vitest)
-```ts
-import { describe, it, expect, vi } from 'vitest';
-import { POST } from '@/app/api/game/events/route';
-import { createMockRequest } from '@/test/helpers';
-
-vi.mock('@/lib/supabase/server', () => ({
-  createClient: vi.fn(() => mockSupabaseClient),
-}));
-
-describe('POST /api/game/events', () => {
-  it('returns 400 when event payload is missing tribute_id', async () => {
-    const req = createMockRequest({ body: { event_type: 'combat' } });
-    const res = await POST(req);
-    expect(res.status).toBe(400);
-  });
-});
-```
-
-#### AI SDK Contract Test (Zod Shape Assertion)
-```ts
-import { z } from 'zod';
-import { NarrativeSchema } from '@/lib/ai';
-
-it('LLM response matches NarrativeSchema contract', async () => {
-  const raw = await generateNarrative(mockContext);
-  const parsed = NarrativeSchema.safeParse(raw);
-  expect(parsed.success).toBe(true);
-});
-```
-
-#### Supabase Live DB Benchmark Test Protocol (Zero Residue)
-When executing live database test scripts against the DEV Supabase environment (`scripts/test-*.ts`):
-1. **Canonical Benchmark Match**:
-   - **Arena**: `"The Floor is Lava Caldera"` (custom volcanic arena, non-preset).
-   - **Roster**: **26 Tributes across 13 Districts** (24 Canon 74th tributes + District 13: `'Larry the Evil Cat'` and `'Sentient Plastic Chair'`).
-   - **Lifecycle**: Create game in `status: "setup"` $\rightarrow$ insert tributes in `public.tributes` $\rightarrow$ bootstrap alliances in `public.game_alliances` $\rightarrow$ update game to `status: "in_progress"` $\rightarrow$ advance procedural phases.
-2. **Strict Invariant Verification**:
-   - Check $\text{Living} + \text{Dead} = \text{Total Roster}$ (26).
-   - Check all dead tributes have valid placements ($2..26$) and `death_phase_id`.
-   - Check all active survivors have `placement === null`.
-   - Check looted item ownership and auto-consumed items in tribute inventory.
-   - Check sequential `phase_order` (#1, #2, #3...).
-3. **Mandatory `finally` Cleanup**:
-   - **Always** delete the test game in a `finally` block:
-     `await supabase.from("games").delete().eq("id", testGameId);`
-   - Never leave orphaned rows or test debris in the live database.
+#### Live DB Scripts (`scripts/test-*.ts`)
+Follow the **Zero Database Residue** protocol and canonical benchmark match in [`AGENTS.md`](../../../AGENTS.md) §5. In addition, assert these invariants after each run:
+- Living + Dead = total roster; every dead tribute has a placement and `death_phase_id`; survivors have `placement === null`.
+- Looted/consumed items are reflected in tribute inventories.
+- `phase_order` is sequential with no gaps.
 
 ### LLM / AI Calls: Mocking vs Live Scripts
 
@@ -204,8 +149,7 @@ If you have not achieved passing tests by the 5th iteration:
    - What it is actually producing
    - What you tried across each iteration
 3. **Do not guess further** — the root cause likely requires human input (design clarification, environment issue, wrong mock, flawed assumption).
-4. **Log the session as `🛑 Circuit Break`** in `test-log.md`.
-5. **Suggest one of**:
+4. **Suggest one of**:
    - Re-scoping the test to a simpler assertion
    - Switching test type (e.g., integration → unit)
    - Asking if the underlying code is correct before testing it
@@ -245,17 +189,6 @@ After tests pass (or circuit break), report using this format:
 
 ---
 
-## Step 6: Update the Test Log
-
-After every session (pass, skip, or circuit break), update [`.agents/skills/software-testing/test-log.md`](./test-log.md).
-
-**Log entry format:**
-```md
-| `path/to/file.ts` | Unit | ✅ Passed | 2 | 2026-08-24 | Covers selectTributeForEvent(), dead tribute exclusion |
-```
-
----
-
 ## Reference: Testing Anti-Patterns to Avoid
 
 | Anti-Pattern | Why it is slop |
@@ -273,11 +206,7 @@ After every session (pass, skip, or circuit break), update [`.agents/skills/soft
 
 ---
 
-## Integration With Sibling Skills
+## Related Skills
 
-| Skill | Relationship |
-|---|---|
-| `no-slop` | Tests must obey the same TypeScript and code quality standards as production code |
-| `code-review` | If a review surfaces a score of 3+, this skill should be triggered to add regression coverage before refactoring |
-
-> **Rule**: If `code-review` flags a file as score 4 or 5, always run this skill on it before and after the refactor.
+- `no-slop` — tests follow the same TypeScript rules as production code.
+- For reviewing code before/after a refactor, use the built-in `/code-review`; add regression tests here before refactoring anything it flags as high severity.

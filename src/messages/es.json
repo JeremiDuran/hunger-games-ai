@@ -312,9 +312,12 @@
       "nameMax": "El nombre no puede superar los 60 caracteres",
       "personalityMax": "La personalidad no puede superar los 280 caracteres",
       "physicalMax": "La descripción física no puede superar los 280 caracteres",
+      "totalTributesMin": "Debe haber al menos 12 tributos",
+      "totalTributesMax": "Puede haber como máximo 48 tributos",
       "totalTributesEven": "El número total de tributos debe ser un múltiplo de dos",
       "tributesCountEven": "La capacidad de la lista de tributos debe ser un múltiplo de dos",
-      "stepIncomplete": "Por favor resuelve los errores de validación antes de avanzar"
+      "stepIncomplete": "Por favor resuelve los errores de validación antes de avanzar",
+      "invalidValue": "Este valor no es válido"
     },
     "rules": {
       "title": "Reglas del Juego y Directivas de Simulación",

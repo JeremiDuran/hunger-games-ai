@@ -24,6 +24,6 @@ Welcome to the **Hunger Games AI** architectural and design documentation hub. T
 
 When addressing queries or implementing features:
 1. **Engine & Simulation questions**: Always check [`simulation_engine_reference.md`](./simulation_engine_reference.md) first or activate the `simulation-engine` skill.
-2. **Database or SQL questions**: Consult [`database_schema.md`](./database_schema.md) and use DEV MCP (`supabase-hunger-games-ai`).
+2. **Database or SQL questions**: Consult [`database_schema.md`](./database_schema.md) and use DEV MCP (`supabase`).
 3. **UI & Viewport questions**: Read [`live_arena_design.md`](./live_arena_design.md) or [`landing_page_design_system.md`](./landing_page_design_system.md).
 4. **Setup & Game Rules questions**: Read [`simulation_rules_and_customizations.md`](./simulation_rules_and_customizations.md).

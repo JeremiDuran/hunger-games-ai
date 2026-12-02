@@ -133,7 +133,7 @@ export function ArenaForm() {
                 className="text-[11px] text-destructive font-mono flex items-center gap-1.5 animate-fadeIn"
               >
                 <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                <span>{errors.simulationTitle ? tVal(errors.simulationTitle as Parameters<typeof tVal>[0]) : ""}</span>
+                <span>{errors.simulationTitle ? tVal(errors.simulationTitle) : ""}</span>
               </p>
             ) : (
               <p
@@ -193,7 +193,7 @@ export function ArenaForm() {
                 className="text-[11px] text-destructive font-mono flex items-center gap-1.5 animate-fadeIn"
               >
                 <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                <span>{errors.arenaName ? tVal(errors.arenaName as Parameters<typeof tVal>[0]) : ""}</span>
+                <span>{errors.arenaName ? tVal(errors.arenaName) : ""}</span>
               </p>
             ) : (
               <p
@@ -264,7 +264,7 @@ export function ArenaForm() {
               className="p-3 clip-chamfer-xs bg-destructive/10 border border-destructive/30 flex items-start gap-2.5 text-xs text-destructive leading-relaxed"
             >
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-              <span>{errors.arenaDescription ? tVal(errors.arenaDescription as Parameters<typeof tVal>[0]) : ""}</span>
+              <span>{errors.arenaDescription ? tVal(errors.arenaDescription) : ""}</span>
             </div>
           ) : (
             <div

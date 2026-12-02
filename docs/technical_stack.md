@@ -12,14 +12,14 @@ Hunger Games AI (`hg-ai`) is built on **Next.js 16 App Router** with server-firs
 
 | Layer | Technology | Purpose & Implementation |
 | :--- | :--- | :--- |
-| **Framework** | Next.js 16.3.3 (App Router) | Server Components (RSC), dynamic route streaming, edge handlers, and server actions. |
-| **Bundler & Compiler** | Turbopack + TypeScript 5 | Ultra-fast local HMR and compile-time type safety across database schemas, APIs, and components. |
+| **Framework** | Next.js 16.4 (App Router) + React 19.3 | Server Components (RSC), dynamic route streaming, edge handlers, and server actions. |
+| **Bundler & Compiler** | Turbopack + TypeScript 6 | Ultra-fast local HMR and compile-time type safety across database schemas, APIs, and components. |
 | **Styling & Design System** | Tailwind CSS v4 + Base UI | High-performance CSS engine with dynamic CSS theme variables (`--primary`, `--accent`, `--theme-glow`) and accessible primitives (`@base-ui/react`). |
 | **Animation Engine** | GSAP 3.15 + `@gsap/react` | 60fps GPU-accelerated cinematic timelines, canvas particle loops (`useGSAP`), and `prefers-reduced-motion` compliance. |
 | **Database & Auth** | Supabase (PostgreSQL + Auth) | Relational database with strict Row-Level Security (RLS), Anonymous Auth (`signInAnonymously()`), and subquery caching. |
-| **Internationalization** | `next-intl` 4.13 | Full multi-language support from the ground up (`src/app/[locale]/...`, `src/messages/`). |
-| **Data Validation** | Zod 4 (v4.5) | Layered validation (Defense in Depth) across client forms, route handlers, and database payloads. |
-| **Testing Framework** | Vitest 4 (`vitest`, `vite-tsconfig-paths`) | High-speed unit, schema contract, and logic test runner with TypeScript path alias support. |
+| **Internationalization** | `next-intl` 4.16 | Full multi-language support from the ground up (`src/app/[locale]/...`, `src/messages/`). |
+| **Data Validation** | Zod 4 (v4.6) | Layered validation (Defense in Depth) across client forms, route handlers, and database payloads. |
+| **Testing Framework** | Vitest 5 (native `resolve.tsconfigPaths`) | High-speed unit, schema contract, and logic test runner with TypeScript path alias support. |
 | **AI / LLM Routing** | Vercel AI SDK 7 + OpenRouter | Server-side LLM streaming for dynamic narrative generation (`src/lib/ai.ts`, `/api/narrative`, `openrouter/free` default). |
 | **Payments & Tokens** *(Planned)* | Stripe (`stripe`, `@stripe/stripe-js`) | Token balance purchases and Gamemaker passes. |
 
@@ -109,7 +109,7 @@ export default nextConfig;
 
 ### B. Dual Database Environments (Dev & Prod)
 The project connects to two distinct Supabase environments via dedicated Model Context Protocol (MCP) servers:
-- **DEV (`supabase-hunger-games-ai`)**: Full read/write access for SQL migration authoring, procedural testing, and development. Local `.env.local` points here.
+- **DEV (`supabase` in `.mcp.json`)**: Full read/write access for SQL migration authoring, procedural testing, and development. Local `.env.local` points here.
 - **PROD (`supabase-hunger-games-ai-prod`)**: Strict read-only access for monitoring live logs and advisors.
 
 ### C. Agent Devtools MCP (`.mcp.json`)
@@ -156,7 +156,7 @@ npm run build
 
 ## 5. Automated Testing Architecture & Quality Gates
 
-Hunger Games AI enforces strict testing discipline adhering to the project's [`software-testing`](../.agents/skills/software-testing/SKILL.md) and [`no-slop`](../.agents/skills/no-slop/SKILL.md) quality gates.
+Hunger Games AI enforces strict testing discipline adhering to the project's [`software-testing`](../.claude/skills/software-testing/SKILL.md) and [`no-slop`](../.claude/skills/no-slop/SKILL.md) quality gates.
 
 ```
           ┌─────────┐
@@ -172,4 +172,4 @@ Hunger Games AI enforces strict testing discipline adhering to the project's [`s
 1. **Narrowest, Fastest Layer First**: Unit tests are preferred for pure logic, state transitions, Zod schemas, and data transforms.
 2. **Deterministic & Isolated**: Unit and schema tests never make live database writes or network calls.
 3. **Layered Validation Parity**: Zod schemas in `src/lib/schemas/` are tested for boundary constraints, whitespace trimming, field-level error mapping, and exact database payload serialization (`camelCase` → `snake_case`).
-4. **Circuit Breaker Protocol**: Test iteration is capped at a strict 5-iteration limit to prevent anti-pattern loops. Test runs and statuses are tracked in `.agents/skills/software-testing/test-log.md`.
+4. **Circuit Breaker Protocol**: Test iteration is capped at a strict 5-iteration limit to prevent anti-pattern loops. When the limit is hit, the agent stops and reports what it tried instead of looping.

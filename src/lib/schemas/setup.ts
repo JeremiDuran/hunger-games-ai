@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Messages } from "next-intl";
 import {
   ArenaSetupState,
   GamePacing,
@@ -12,6 +13,48 @@ import {
   NarrativeVoice,
   VictoryCondition,
 } from "@/types/setup";
+
+/** i18n key under `setup.validation` in `src/messages/*.json`. */
+export type ValidationMessageKey = keyof Messages["setup"]["validation"];
+
+/**
+ * Runtime mirror of the `setup.validation` keys. Typed as a full Record so adding or
+ * removing a message key without updating this map is a compile error.
+ */
+const VALIDATION_MESSAGE_KEYS: Record<ValidationMessageKey, true> = {
+  titleRequired: true,
+  titleMin: true,
+  titleMax: true,
+  arenaNameRequired: true,
+  arenaNameMin: true,
+  arenaNameMax: true,
+  descRequired: true,
+  descMin: true,
+  descMax: true,
+  nameRequired: true,
+  nameMin: true,
+  nameMax: true,
+  personalityMax: true,
+  physicalMax: true,
+  totalTributesMin: true,
+  totalTributesMax: true,
+  totalTributesEven: true,
+  tributesCountEven: true,
+  stepIncomplete: true,
+  invalidValue: true,
+};
+
+function isValidationMessageKey(message: string): message is ValidationMessageKey {
+  return Object.hasOwn(VALIDATION_MESSAGE_KEYS, message);
+}
+
+/** Maps a Zod issue message to a translatable key; Zod's built-in English messages become `invalidValue`. */
+function toValidationMessageKey(message: string): ValidationMessageKey {
+  return isValidationMessageKey(message) ? message : "invalidValue";
+}
+
+/** Zod issue option carrying a typed i18n key. */
+const msg = (key: ValidationMessageKey) => ({ message: key });
 
 export const DEFAULT_RULES_STATE: RulesSetupState = {
   turnGranularity: "event_by_event",
@@ -87,18 +130,18 @@ export const arenaSetupSchema = z.object({
   simulationTitle: z
     .string()
     .trim()
-    .min(3, { message: "titleMin" })
-    .max(80, { message: "titleMax" }),
+    .min(3, msg("titleMin"))
+    .max(80, msg("titleMax")),
   arenaName: z
     .string()
     .trim()
-    .min(3, { message: "arenaNameMin" })
-    .max(80, { message: "arenaNameMax" }),
+    .min(3, msg("arenaNameMin"))
+    .max(80, msg("arenaNameMax")),
   arenaDescription: z
     .string()
     .trim()
-    .min(10, { message: "descMin" })
-    .max(1200, { message: "descMax" }),
+    .min(10, msg("descMin"))
+    .max(1200, msg("descMax")),
   hazards: z.object({
     enableBloodbath: z.boolean(),
     enableMuttations: z.boolean(),
@@ -113,11 +156,11 @@ export const arenaSetupSchema = z.object({
 export type ArenaSetupSchemaType = z.infer<typeof arenaSetupSchema>;
 
 export type ArenaFieldErrorMap = Partial<{
-  simulationTitle: string;
-  arenaName: string;
-  arenaDescription: string;
-  hazards: string;
-  pacing: string;
+  simulationTitle: ValidationMessageKey;
+  arenaName: ValidationMessageKey;
+  arenaDescription: ValidationMessageKey;
+  hazards: ValidationMessageKey;
+  pacing: ValidationMessageKey;
 }>;
 
 /**
@@ -137,7 +180,7 @@ export function validateArenaFields(state: ArenaSetupState): {
   for (const issue of result.error.issues) {
     const fieldKey = issue.path[0] as keyof ArenaSetupState;
     if (fieldKey && !errors[fieldKey]) {
-      errors[fieldKey] = issue.message;
+      errors[fieldKey] = toValidationMessageKey(issue.message);
     }
   }
 
@@ -212,8 +255,8 @@ export const tributeSchema = z.object({
   name: z
     .string()
     .trim()
-    .min(2, { message: "nameMin" })
-    .max(60, { message: "nameMax" }),
+    .min(2, msg("nameMin"))
+    .max(60, msg("nameMax")),
   district: z.number().int().min(1).max(24),
   gender: z.enum(["male", "female", "non_binary", "unspecified"] as const satisfies readonly [
     TributeGender,
@@ -222,12 +265,12 @@ export const tributeSchema = z.object({
   personality: z
     .string()
     .trim()
-    .max(280, { message: "personalityMax" })
+    .max(280, msg("personalityMax"))
     .default(""),
   physicalAspect: z
     .string()
     .trim()
-    .max(280, { message: "physicalMax" })
+    .max(280, msg("physicalMax"))
     .default(""),
   avatarUrl: z.string().nullable().default(null),
 });
@@ -236,23 +279,19 @@ export const tributesSetupSchema = z.object({
   totalTributes: z
     .number()
     .int()
-    .min(12, { message: "totalTributesMin" })
-    .max(48, { message: "totalTributesMax" })
-    .refine((val) => val % 2 === 0, {
-      message: "totalTributesEven",
-    }),
+    .min(12, msg("totalTributesMin"))
+    .max(48, msg("totalTributesMax"))
+    .refine((val) => val % 2 === 0, msg("totalTributesEven")),
   tributesPerDistrict: z.union([z.literal(2), z.literal(3), z.literal(4)]),
   districtCount: z.number().int().min(1).max(24),
   tributes: z
     .array(tributeSchema)
-    .refine((arr) => arr.length % 2 === 0, {
-      message: "tributesCountEven",
-    }),
+    .refine((arr) => arr.length % 2 === 0, msg("tributesCountEven")),
 });
 
 export type TributeFieldErrorMap = Record<
   string, // tribute id
-  Partial<Record<keyof TributeData, string>>
+  Partial<Record<keyof TributeData, ValidationMessageKey>>
 >;
 
 /**
@@ -280,11 +319,11 @@ export function validateTributesFields(
     const result = tributeSchema.safeParse(tribute);
     if (!result.success) {
       isValid = false;
-      const tributeErrors: Partial<Record<keyof TributeData, string>> = {};
+      const tributeErrors: Partial<Record<keyof TributeData, ValidationMessageKey>> = {};
       for (const issue of result.error.issues) {
         const fieldKey = issue.path[0] as keyof TributeData;
         if (fieldKey && !tributeErrors[fieldKey]) {
-          tributeErrors[fieldKey] = issue.message;
+          tributeErrors[fieldKey] = toValidationMessageKey(issue.message);
         }
       }
       errors[tribute.id] = tributeErrors;

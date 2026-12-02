@@ -1,183 +1,83 @@
 ---
 name: responsive-design
 description: >-
-  Use this skill when building or reviewing any UI component, page layout, or
-  visual feature. Covers modern responsive design — mobile-first Tailwind
-  breakpoints, fluid typography, container queries, spacing scales, and
-  touch-friendly sizing. Activate when the user asks about layout, breakpoints,
-  responsive, mobile, tablet, or grid.
+  Use when building or reviewing any UI component, page layout, or visual
+  feature. Mobile-first Tailwind CSS v4 layout rules: breakpoints vs container
+  queries, fluid type, touch targets, safe areas. Activate for layout,
+  breakpoints, responsive, mobile, tablet, or grid work.
 ---
 
-# Responsive Design Guidelines
+# Responsive Design (Tailwind CSS v4)
 
-> [!NOTE]
-> Most of this skill is CSS/Tailwind — stable across frameworks. The **Images and Media**
-> section uses `next/image` API. Before using those patterns, verify against
-> `node_modules/next/dist/docs/` as instructed by `AGENTS.md`.
+Targets: mobile web first, desktop, future PWA. Pair with `accessibility` (target sizes, contrast) and `web-performance` (images, CLS).
 
-Apply these rules to **every** UI component and page in this project. This project uses **Tailwind CSS v4**, **Next.js 16 App Router**, and targets web, mobile-web, and future PWA platforms.
+## 1. Mobile-first
 
----
-
-## 1. Mobile-First Always
-
-Write styles for the **smallest screen first**, then use breakpoint prefixes to scale up. Never write desktop-first CSS and then override it for mobile — that produces bloated specificity battles.
+Unprefixed classes are the mobile style; breakpoint prefixes only scale *up*.
 
 ```tsx
-// ❌ Slop — desktop-first, overrides break mobile intent
-<div className="flex-row md:flex-col sm:flex-col">
-
-// ✅ Good — mobile-first, scales up
+// ❌ desktop-first overrides
+<div className="flex-row sm:flex-col">
+// ✅
 <div className="flex flex-col md:flex-row">
 ```
 
-### Tailwind v4 Breakpoint Reference
+Default breakpoints: `sm` 40rem · `md` 48rem · `lg` 64rem · `xl` 80rem · `2xl` 96rem. Add or change them in `src/app/globals.css` with `@theme { --breakpoint-*: ... }`, never in a JS config.
 
-| Prefix | Min-width | Target |
-|--------|-----------|--------|
-| (none) | 0px | Mobile portrait |
-| `sm:`  | 640px | Mobile landscape / small tablet |
-| `md:`  | 768px | Tablet |
-| `lg:`  | 1024px | Desktop |
-| `xl:`  | 1280px | Wide desktop |
-| `2xl:` | 1536px | Ultra-wide |
+## 2. Page layout vs components
 
----
+- **Page-level layout** → viewport breakpoints (`md:`, `lg:`).
+- **Reusable components** (cards, panels, event feeds) → container queries, so they adapt to wherever they're placed. v4 has them built in:
 
-## 2. Fluid Typography
+```tsx
+<div className="@container">
+  <div className="grid grid-cols-1 gap-4 @md:grid-cols-2 @3xl:grid-cols-3">…</div>
+</div>
+```
 
-Avoid fixed `text-sm`, `text-xl` at specific breakpoints — use **`clamp()`** via Tailwind's `fluid` utilities or CSS custom properties for typography that scales smoothly without jumps.
+- Auto-fit grids without breakpoints: `grid-cols-[repeat(auto-fit,minmax(min(18rem,100%),1fr))]`.
+- Layout is `flex` (one axis) or `grid` (two axes). No floats, no absolute-positioned layout hacks.
+
+## 3. Fluid typography
+
+Avoid stacking `text-sm md:text-base lg:text-lg` for headings. Define fluid tokens once in `globals.css` and use them as utilities:
 
 ```css
-/* globals.css — fluid type scale tokens */
-:root {
-  --text-body: clamp(0.875rem, 1.5vw, 1rem);       /* 14px → 16px */
-  --text-lead: clamp(1rem, 2vw, 1.25rem);           /* 16px → 20px */
-  --text-heading: clamp(1.5rem, 4vw, 2.5rem);       /* 24px → 40px */
-  --text-display: clamp(2rem, 6vw, 4rem);           /* 32px → 64px */
+@theme {
+  --text-display: clamp(2rem, 1.2rem + 4vw, 4rem);
+  --text-heading: clamp(1.5rem, 1.1rem + 2vw, 2.5rem);
 }
 ```
 
 ```tsx
-// Use semantic size tokens, not raw Tailwind text utilities for headings
-<h1 style={{ fontSize: 'var(--text-display)' }}>Welcome</h1>
+<h1 className="text-display">…</h1>
 ```
 
----
+Always include a `rem` component in `clamp()` so text still scales with browser zoom.
 
-## 3. Container Queries Over Media Queries for Components
+## 4. Touch & pointer
 
-For **components** (cards, sidebars, modals), prefer **container queries** so they respond to their parent, not the viewport. This makes components truly portable.
+- Interactive targets: **≥ 44×44px** on touch layouts (WCAG 2.2 minimum is 24×24; 44 is our bar). Use padding or `min-h-11 min-w-11`, not a bigger icon.
+- Don't rely on hover to reveal actions; gate hover-only polish with `hover:` (v4 only applies it on hover-capable devices) and keep a visible tap path.
+
+## 5. Spacing & units
+
+- Stay on the spacing scale (`p-3`, `gap-4`). Arbitrary values (`p-[13px]`) need a comment.
+- Use `dvh`/`svh` (`min-h-dvh`) instead of `h-screen` for full-height mobile views.
+
+## 6. Safe areas (iOS / PWA)
+
+Edge-anchored UI (fixed nav, bottom sheets, FABs) must pad for insets:
 
 ```tsx
-// Wrap the component root
-<div className="@container">
-  <div className="grid grid-cols-1 @md:grid-cols-2 @lg:grid-cols-3 gap-4">
-    {/* cards */}
-  </div>
-</div>
+<footer className="fixed inset-x-0 bottom-0 pb-[env(safe-area-inset-bottom)]">…</footer>
 ```
 
-> **Rule**: Use **viewport breakpoints** (`md:`, `lg:`) for **page-level layout**.  
-> Use **container queries** (`@md:`, `@lg:`) for **reusable components**.
+Requires `viewport-fit=cover` in the root layout's `viewport` export.
 
----
+## 7. Checklist
 
-## 4. Touch-Friendly Sizing
-
-All interactive elements must be at minimum **44×44px** tap targets (WCAG 2.5.5). This is a legal accessibility requirement in many markets.
-
-```tsx
-// ❌ Too small — 32px icon button
-<button className="p-1">
-  <Icon size={16} />
-</button>
-
-// ✅ Good — 44px+ target with visual centering
-<button className="p-3 min-w-[44px] min-h-[44px] flex items-center justify-center">
-  <Icon size={20} />
-</button>
-```
-
----
-
-## 5. Spacing Scale Discipline
-
-Use the **Tailwind spacing scale** consistently. Never use arbitrary pixel values for spacing unless it's a one-off layout hack with a comment.
-
-```tsx
-// ❌ Slop — arbitrary magic numbers
-<div style={{ margin: '13px', padding: '7px' }}>
-
-// ✅ Good — on-scale spacing
-<div className="m-3 p-2">          {/* 12px margin, 8px padding */}
-<div className="m-3.5 p-1.5">     {/* 14px, 6px */}
-```
-
----
-
-## 6. Layout Primitives
-
-Always use **flex** or **grid** — never float or table for layout.
-
-| Use case | Primitive |
-|----------|-----------|
-| Single axis (nav, rows, columns) | `flex` |
-| Two-dimensional (cards, dashboards) | `grid` |
-| Centering a single element | `grid place-items-center` |
-| Even-width columns | `grid grid-cols-{n}` |
-| Auto-fit responsive grid | `grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))]` |
-
----
-
-## 7. Safe Area Insets (iOS/PWA)
-
-For any UI that touches screen edges (navbars, FABs, bottom sheets), account for device safe areas:
-
-```css
-/* globals.css */
-.safe-top    { padding-top: env(safe-area-inset-top); }
-.safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
-.safe-left   { padding-left: env(safe-area-inset-left); }
-.safe-right  { padding-right: env(safe-area-inset-right); }
-```
-
-```tsx
-<nav className="safe-top fixed top-0 w-full">...</nav>
-<footer className="safe-bottom fixed bottom-0 w-full">...</footer>
-```
-
----
-
-## 8. Images and Media
-
-- Always specify `width` and `height` on `<Image>` (Next.js) to prevent layout shift (CLS).
-- Use `sizes` prop to hint the browser for responsive loading:
-
-```tsx
-<Image
-  src={heroImg}
-  alt="Hunger Games arena"
-  fill
-  sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-  className="object-cover"
-  priority={isAboveFold}
-/>
-```
-
-- Prefer **SVG** for icons and decorative vectors.
-- Use **WebP** or **AVIF** for photos (Next.js `<Image>` does this automatically).
-
----
-
-## 9. Responsive Checklist
-
-Before marking any UI work as done, verify:
-
-- [ ] Tested at 375px (iPhone SE), 768px (iPad), 1280px (desktop)
-- [ ] No horizontal scroll at any viewport width
-- [ ] All interactive elements ≥ 44×44px tap target
-- [ ] Text remains readable (≥ 16px body, ≥ 4.5:1 contrast ratio)
-- [ ] Images have `width`/`height` or `fill` + `sizes` set
-- [ ] Sticky/fixed elements account for safe area insets
-- [ ] No layout shifts on load (CLS < 0.1)
+- [ ] Checked at 375px, 768px, 1280px — no horizontal scroll
+- [ ] Reusable components use container queries, pages use breakpoints
+- [ ] Touch targets ≥ 44px, no hover-only actions
+- [ ] Full-height views use `dvh`; fixed edges respect safe areas

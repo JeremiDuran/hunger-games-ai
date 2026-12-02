@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
+import { hasLocale } from "next-intl";
 import { setRequestLocale } from "next-intl/server";
+import { routing } from "@/i18n/routing";
 import { GameHubWorkspace } from "@/components/gamehub/GameHubWorkspace";
 
 interface GameHubPageProps {
@@ -12,7 +14,7 @@ const UUID_REGEX =
 export default async function GameHubPage({ params }: GameHubPageProps) {
   const { locale, id } = await params;
 
-  if (!id || !UUID_REGEX.test(id)) {
+  if (!hasLocale(routing.locales, locale) || !id || !UUID_REGEX.test(id)) {
     notFound();
   }
 

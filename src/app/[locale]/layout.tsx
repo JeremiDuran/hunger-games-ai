@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Cinzel, Rajdhani, Share_Tech_Mono, Inter } from "next/font/google";
 import { notFound } from "next/navigation";
-import { NextIntlClientProvider } from "next-intl";
+import { NextIntlClientProvider, hasLocale } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 import { routing } from "@/i18n/routing";
 import { AppProviders } from "@/components/providers";
@@ -52,7 +52,7 @@ export default async function LocaleLayout({
 }: LocaleLayoutProps) {
   const { locale } = await params;
 
-  if (!routing.locales.includes(locale as never)) {
+  if (!hasLocale(routing.locales, locale)) {
     notFound();
   }
 

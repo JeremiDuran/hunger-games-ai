@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
+import { hasLocale } from "next-intl";
 import { setRequestLocale } from "next-intl/server";
+import { routing } from "@/i18n/routing";
 import { LiveArenaWorkspace } from "@/components/arena/LiveArenaWorkspace";
 
 interface GamePageProps {
@@ -14,7 +16,7 @@ export default async function GamePage({ params, searchParams }: GamePageProps) 
   const { locale, id } = await params;
   const { phaseId } = await searchParams;
 
-  if (!id || !UUID_REGEX.test(id)) {
+  if (!hasLocale(routing.locales, locale) || !id || !UUID_REGEX.test(id)) {
     notFound();
   }
 

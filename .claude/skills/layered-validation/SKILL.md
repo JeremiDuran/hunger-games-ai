@@ -60,7 +60,8 @@ This project enforces a **multi-layer validation architecture** to maintain pris
 3. **Draft Auto-Sync**: Keep form state in context, but prevent proceeding to the next wizard step until the current step satisfies its validation schema.
 
 ### Layer 2: Transformation & Serialization (`src/lib/schemas/`)
-1. Place all shared Zod schemas under `src/lib/schemas/` (e.g., `src/lib/schemas/arena.ts`).
+0. **Zod 4 only.** Before writing a non-trivial schema (transforms, refinements, discriminated unions, error maps, `z.infer` tricks), query the `zod` MCP server (Zod v4 docs). Do not use Zod 3 APIs (`.nonempty()`, `errorMap`, `z.string().email()` → use `z.email()`, etc.).
+1. Place all shared Zod schemas under `src/lib/schemas/` (currently `setup.ts`, `auth.ts`, `narrative.ts`).
 2. Centralize serialization logic that maps frontend types to database types:
    ```ts
    // Example: Transform camelCase frontend state to snake_case DB payload
