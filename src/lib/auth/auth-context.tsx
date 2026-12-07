@@ -35,6 +35,7 @@ interface AuthContextValue {
     password: string;
     username?: string;
   }) => Promise<{ success: boolean; error?: string }>;
+  /** Success means the confirmation email was sent; the user is still anonymous until it is confirmed. */
   upgradeGuestAccount: (params: {
     email: string;
     password: string;
@@ -44,6 +45,9 @@ interface AuthContextValue {
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
+
+const AUTH_CALLBACK_PATH = "/api/auth/callback";
+const POST_CONFIRMATION_PATH = "/lobby";
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
@@ -89,18 +93,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let isMounted = true;
 
+    // The cached session of a guest can predate an email confirmation completed
+    // elsewhere (another tab or browser): its JWT keeps `is_anonymous: true` until
+    // refreshed. Ask the server for the authoritative user and re-mint the token
+    // once the upgrade has happened.
+    const resolveSessionUser = async (): Promise<User | null> => {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session?.user) return null;
+      if (!session.user.is_anonymous) return session.user;
+
+      const {
+        data: { user: serverUser },
+      } = await supabase.auth.getUser();
+      if (!serverUser || serverUser.is_anonymous) return session.user;
+
+      const {
+        data: { session: refreshed },
+      } = await supabase.auth.refreshSession();
+      return refreshed?.user ?? serverUser;
+    };
+
     // 1. Initial Session Check
     const initAuth = async () => {
       try {
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
+        const sessionUser = await resolveSessionUser();
 
         if (!isMounted) return;
 
-        if (session?.user) {
-          setUser(session.user);
-          await fetchProfile(session.user.id);
+        if (sessionUser) {
+          setUser(sessionUser);
+          await fetchProfile(sessionUser.id);
         } else {
           setUser(null);
           setProfile(null);
@@ -247,14 +271,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setIsLoading(true);
         const cleanUsername = username?.trim() || email.split("@")[0];
 
-        // Identity Linking directly on existing anonymous UUID
-        const { data, error } = await supabase.auth.updateUser({
-          email,
-          password,
-          data: {
-            username: cleanUsername,
+        // Identity linking on the existing anonymous UUID. Supabase emails an
+        // email-change confirmation; the user stays anonymous until they click it.
+        // Routing the link through the callback exchanges the PKCE code so the
+        // browser session picks up the now-permanent user.
+        const emailRedirectTo = `${window.location.origin}${AUTH_CALLBACK_PATH}?next=${encodeURIComponent(POST_CONFIRMATION_PATH)}`;
+        const { data, error } = await supabase.auth.updateUser(
+          {
+            email,
+            password,
+            data: {
+              username: cleanUsername,
+            },
           },
-        });
+          { emailRedirectTo }
+        );
 
         if (error) {
           // Check for collision (email already exists)

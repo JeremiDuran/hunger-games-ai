@@ -122,7 +122,7 @@
     "messages": {
       "callbackFailed": "Falló la respuesta de autenticación. Por favor intenta iniciar sesión de nuevo.",
       "signinSuccess": "Acceso concedido. Inicializando sesión del Capitolio...",
-      "upgradeSuccess": "¡Sesión actualizada! El progreso de tu juego y tributos han sido asegurados de forma permanente.",
+      "upgradeConfirmEmail": "Confirmación enviada a {email}. Abre el enlace de ese correo para volver permanente tu cuenta: el progreso de tu juego y tus tributos siguen vinculados a esta sesión.",
       "registerSuccess": "¡Credenciales registradas exitosamente! Cargando centro de comando...",
       "emailConflict": "Ya existe una cuenta con este correo. Cambia a la pestaña de Iniciar Sesión para acceder.",
       "signinFailed": "Error al iniciar sesión. Por favor verifica tus credenciales.",

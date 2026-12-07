@@ -122,7 +122,7 @@
     "messages": {
       "callbackFailed": "Authentication callback failed. Please try signing in again.",
       "signinSuccess": "Access granted. Initializing Capitol session...",
-      "upgradeSuccess": "Session upgraded! Your game progress and tributes have been permanently secured.",
+      "upgradeConfirmEmail": "Confirmation sent to {email}. Open the link in that email to make your account permanent — your game progress and tributes stay attached to this session.",
       "registerSuccess": "Gamemaker credentials registered successfully! Loading command hub...",
       "emailConflict": "An account with this email already exists. Switch to Sign In tab to access your account.",
       "signinFailed": "Failed to sign in. Please verify your credentials.",

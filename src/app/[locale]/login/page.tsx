@@ -173,12 +173,13 @@ function LoginForm() {
             announceAssertive(err);
             return;
           }
-          const msg = t("messages.upgradeSuccess");
+          // The account only becomes permanent once the emailed link is confirmed,
+          // so stay here and tell the user to check their inbox.
+          const msg = t("messages.upgradeConfirmEmail", {
+            email: parseResult.data.email,
+          });
           setSuccessMessage(msg);
           announcePolite(msg);
-          setTimeout(() => {
-            router.push(nextUrl);
-          }, 800);
         } else {
           // Standard permanent signup
           const result = await signUpWithPassword({
