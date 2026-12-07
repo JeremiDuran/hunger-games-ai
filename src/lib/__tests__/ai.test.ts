@@ -357,8 +357,8 @@ describe("AI Core Engine (src/lib/ai.ts)", () => {
   });
 
   describe("OpenRouter Provider Configuration", () => {
-    it("initializes client with default curated storytelling model", () => {
-      expect(DEFAULT_OPENROUTER_MODEL).toBe("meta-llama/llama-3.3-70b-instruct:free");
+    it("initializes client with the default free-router model", () => {
+      expect(DEFAULT_OPENROUTER_MODEL).toBe("openrouter/free");
       const provider = getOpenRouterProvider("mock-api-key");
       expect(provider).toBeDefined();
     });
@@ -371,7 +371,7 @@ describe("AI Core Engine (src/lib/ai.ts)", () => {
     it("returns storytelling model with provider ignore and fallback models", () => {
       const model = getStorytellingModel(undefined, "mock-api-key", {
         ignoreProviders: ["InclusionAI", "liquid"],
-        models: ["meta-llama/llama-3.3-70b-instruct:free", "google/gemini-2.0-flash-exp:free"],
+        models: ["google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free"],
       });
       expect(model).toBeDefined();
     });

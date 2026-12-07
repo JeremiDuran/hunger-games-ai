@@ -62,12 +62,12 @@ export function evaluatePasswordCriteria(password: string): PasswordCriteriaStat
  */
 export const passwordSchema = z
   .string()
-  .min(PASSWORD_RULES.MIN_LENGTH, { message: "passwordMinLength" })
-  .max(PASSWORD_RULES.MAX_LENGTH, { message: "passwordMaxLength" })
-  .regex(PASSWORD_RULES.UPPERCASE_REGEX, { message: "passwordRequiresUppercase" })
-  .regex(PASSWORD_RULES.LOWERCASE_REGEX, { message: "passwordRequiresLowercase" })
-  .regex(PASSWORD_RULES.NUMBER_REGEX, { message: "passwordRequiresNumber" })
-  .regex(PASSWORD_RULES.SYMBOL_REGEX, { message: "passwordRequiresSymbol" });
+  .min(PASSWORD_RULES.MIN_LENGTH, { error: "passwordMinLength" })
+  .max(PASSWORD_RULES.MAX_LENGTH, { error: "passwordMaxLength" })
+  .regex(PASSWORD_RULES.UPPERCASE_REGEX, { error: "passwordRequiresUppercase" })
+  .regex(PASSWORD_RULES.LOWERCASE_REGEX, { error: "passwordRequiresLowercase" })
+  .regex(PASSWORD_RULES.NUMBER_REGEX, { error: "passwordRequiresNumber" })
+  .regex(PASSWORD_RULES.SYMBOL_REGEX, { error: "passwordRequiresSymbol" });
 
 /**
  * Email validation schema with whitespace trimming and lowercase transformation.
@@ -75,9 +75,9 @@ export const passwordSchema = z
 export const emailSchema = z
   .string()
   .trim()
-  .min(1, { message: "emailRequired" })
-  .email({ message: "invalidEmail" })
-  .toLowerCase();
+  .min(1, { error: "emailRequired" })
+  .toLowerCase()
+  .pipe(z.email({ error: "invalidEmail" }));
 
 /**
  * Username validation schema.
@@ -85,16 +85,16 @@ export const emailSchema = z
 export const usernameSchema = z
   .string()
   .trim()
-  .min(3, { message: "usernameMin" })
-  .max(30, { message: "usernameMax" })
-  .regex(PASSWORD_RULES.USERNAME_REGEX, { message: "usernameAlphanumeric" });
+  .min(3, { error: "usernameMin" })
+  .max(30, { error: "usernameMax" })
+  .regex(PASSWORD_RULES.USERNAME_REGEX, { error: "usernameAlphanumeric" });
 
 /**
  * Sign-in form schema.
  */
 export const signInSchema = z.object({
   email: emailSchema,
-  password: z.string().min(1, { message: "passwordRequired" }),
+  password: z.string().min(1, { error: "passwordRequired" }),
 });
 
 export type SignInInput = z.infer<typeof signInSchema>;
@@ -107,10 +107,10 @@ export const registerSchema = z
     username: usernameSchema,
     email: emailSchema,
     password: passwordSchema,
-    confirmPassword: z.string().min(1, { message: "confirmPasswordRequired" }),
+    confirmPassword: z.string().min(1, { error: "confirmPasswordRequired" }),
   })
   .refine((data) => data.password === data.confirmPassword, {
-    message: "passwordMismatch",
+    error: "passwordMismatch",
     path: ["confirmPassword"],
   });
 
@@ -124,10 +124,10 @@ export const upgradeGuestSchema = z
     username: usernameSchema.optional(),
     email: emailSchema,
     password: passwordSchema,
-    confirmPassword: z.string().min(1, { message: "confirmPasswordRequired" }),
+    confirmPassword: z.string().min(1, { error: "confirmPasswordRequired" }),
   })
   .refine((data) => data.password === data.confirmPassword, {
-    message: "passwordMismatch",
+    error: "passwordMismatch",
     path: ["confirmPassword"],
   });
 

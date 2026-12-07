@@ -204,7 +204,7 @@ export function toGameDbPayload(
     .int()
     .min(2)
     .max(48)
-    .refine((val) => val % 2 === 0, { message: "tribute_count must be a multiple of two" })
+    .refine((val) => val % 2 === 0, { error: "tribute_count must be a multiple of two" })
     .parse(tributeCount);
 
   return {

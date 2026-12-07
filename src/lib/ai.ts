@@ -15,13 +15,11 @@ import { NarrativeRequest } from "./schemas/narrative";
 // 1. Constants & Model Configuration
 // ==========================================
 
-export const CURATED_FREE_STORYTELLING_MODELS = [
-  "meta-llama/llama-3.3-70b-instruct:free",
-  "minimax/minimax-m2.7:free",
-  "liquid/lfm-2.5-2.6b:free",
-] as const;
+// Temporary choice: OpenRouter's router picks one of the currently available free models per request.
+export const DEFAULT_OPENROUTER_MODEL = "openrouter/free";
 
-export const DEFAULT_OPENROUTER_MODEL = CURATED_FREE_STORYTELLING_MODELS[0];
+// Total budget for a non-streaming narrative, retry included. Generous because free models are often slow.
+const NARRATIVE_TIMEOUT_MS = 45_000;
 
 export const NARRATIVE_SYSTEM_PROMPTS = {
   novel_cinematic: `You are the official author and narrator of the Hunger Games arena.
@@ -111,12 +109,7 @@ export function getStorytellingModel(
     ? process.env.OPENROUTER_MODELS.split(",").map((s) => s.trim())
     : undefined;
 
-  const candidateModels =
-    options?.models ||
-    envModels ||
-    (selectedSlug === CURATED_FREE_STORYTELLING_MODELS[0]
-      ? CURATED_FREE_STORYTELLING_MODELS.slice(1)
-      : undefined);
+  const candidateModels = options?.models || envModels;
 
   const settings: Record<string, unknown> = {};
   if (ignoreProviders.length > 0) {
@@ -358,7 +351,7 @@ export function streamNarrative(
 
   return streamText({
     model,
-    system: systemPrompt,
+    instructions: systemPrompt,
     prompt: userPrompt,
     temperature: request.narrativeVoice === "gamemaker_log" ? 0.8 : 0.7,
   });
@@ -392,15 +385,15 @@ export async function generateNarrativeWithMetadata(
 
     const result = await generateText({
       model,
-      system: systemPrompt,
+      instructions: systemPrompt,
       prompt: userPrompt,
       temperature: request.narrativeVoice === "gamemaker_log" ? 0.8 : 0.7,
       maxRetries: 1,
-      timeout: 15000,
+      timeout: NARRATIVE_TIMEOUT_MS,
     });
 
     const modelId =
-      result.response?.modelId ||
+      result.finalStep.response.modelId ||
       request.model ||
       options?.model ||
       DEFAULT_OPENROUTER_MODEL;
@@ -533,7 +526,7 @@ Describe the Cornucopia structure and opening launch ring for this arena.`;
 
     const result = await generateText({
       model,
-      system: systemPrompt,
+      instructions: systemPrompt,
       prompt: userPrompt,
       temperature: 0.7,
       maxRetries: 1,

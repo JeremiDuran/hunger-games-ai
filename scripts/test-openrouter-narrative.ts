@@ -8,7 +8,7 @@
  * Usage:
  *   npx tsx scripts/test-openrouter-narrative.ts
  *   npx tsx scripts/test-openrouter-narrative.ts --voice=capitol_broadcast
- *   npx tsx scripts/test-openrouter-narrative.ts --model=meta-llama/llama-3.3-70b-instruct:free
+ *   npx tsx scripts/test-openrouter-narrative.ts --model=google/gemma-4-31b-it:free
  */
 
 import { existsSync, readFileSync } from "node:fs";

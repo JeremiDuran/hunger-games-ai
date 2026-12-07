@@ -4,6 +4,8 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
+import { createTextStreamResponse, toTextStream } from "ai";
+import { z } from "zod";
 import { narrativeRequestSchema } from "@/lib/schemas/narrative";
 import { streamNarrative, generateBarebonesFallback } from "@/lib/ai";
 
@@ -16,7 +18,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           error: "Invalid narrative event payload",
-          details: parseResult.error.flatten(),
+          details: z.flattenError(parseResult.error),
         },
         { status: 400 }
       );
@@ -38,7 +40,8 @@ export async function POST(req: NextRequest) {
     }
 
     const streamResult = streamNarrative(payload, { apiKey });
-    return streamResult.toTextStreamResponse({
+    return createTextStreamResponse({
+      stream: toTextStream({ stream: streamResult.stream }),
       headers: {
         "X-Narrative-Source": "openrouter",
       },

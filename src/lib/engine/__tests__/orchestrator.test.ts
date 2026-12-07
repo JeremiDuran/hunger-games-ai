@@ -357,7 +357,7 @@ describe("Engine Phase Orchestrator & State Machine", () => {
           gameState: state,
           previousPhaseEvents: incompleteEvents,
         });
-      }).toThrowError(/Phase event coverage incomplete: Missing events for 2 living tribute\(s\)/);
+      }).toThrow(/Phase event coverage incomplete: Missing events for 2 living tribute\(s\)/);
     });
   });
 });

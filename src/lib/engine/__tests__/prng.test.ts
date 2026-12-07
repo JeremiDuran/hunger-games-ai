@@ -71,7 +71,7 @@ describe("Deterministic PRNG (Mulberry32)", () => {
 
     it("throws error when min is greater than max", () => {
       const prng = createPRNG(100);
-      expect(() => prng.nextInt(10, 5)).toThrowError(/cannot be greater than max/);
+      expect(() => prng.nextInt(10, 5)).toThrow(/cannot be greater than max/);
     });
   });
 
@@ -104,7 +104,7 @@ describe("Deterministic PRNG (Mulberry32)", () => {
   describe("pickOne", () => {
     it("throws error on empty array", () => {
       const prng = createPRNG(1);
-      expect(() => prng.pickOne([])).toThrowError(/Cannot pick from an empty array/);
+      expect(() => prng.pickOne([])).toThrow(/Cannot pick from an empty array/);
     });
 
     it("always picks the only element in a single-element array", () => {
@@ -128,14 +128,14 @@ describe("Deterministic PRNG (Mulberry32)", () => {
   describe("pickWeighted", () => {
     it("throws error on mismatched lengths or empty array", () => {
       const prng = createPRNG(1);
-      expect(() => prng.pickWeighted([], [])).toThrowError(/must be non-empty/);
-      expect(() => prng.pickWeighted(["A", "B"], [10])).toThrowError(/matching length/);
+      expect(() => prng.pickWeighted([], [])).toThrow(/must be non-empty/);
+      expect(() => prng.pickWeighted(["A", "B"], [10])).toThrow(/matching length/);
     });
 
     it("throws error on negative weights or zero total weight", () => {
       const prng = createPRNG(1);
-      expect(() => prng.pickWeighted(["A", "B"], [-1, 5])).toThrowError(/cannot be negative/);
-      expect(() => prng.pickWeighted(["A", "B"], [0, 0])).toThrowError(/greater than zero/);
+      expect(() => prng.pickWeighted(["A", "B"], [-1, 5])).toThrow(/cannot be negative/);
+      expect(() => prng.pickWeighted(["A", "B"], [0, 0])).toThrow(/greater than zero/);
     });
 
     it("respects weights distribution closely", () => {

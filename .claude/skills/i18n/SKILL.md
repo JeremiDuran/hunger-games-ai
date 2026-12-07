@@ -18,11 +18,11 @@ For APIs not covered here, read the next-intl docs (https://next-intl.dev/docs) 
 | File | Role |
 |---|---|
 | `src/i18n/routing.ts` | `defineRouting({ locales: ["en", "es"], defaultLocale: "en", localePrefix: "as-needed" })` + exported `Locale` type |
-| `src/i18n/request.ts` | `getRequestConfig` — resolves locale, loads `src/messages/${locale}.json` |
+| `src/i18n/request.ts` | `getRequestConfig` — reads the locale from `next/root-params` (or an explicit override), 404s unknown locales, loads `src/messages/${locale}.json` |
 | `src/i18n/navigation.ts` | Locale-aware `Link`, `redirect`, `usePathname`, `useRouter`, `getPathname` |
 | `src/proxy.ts` | Next 16 **proxy** (replaces `middleware.ts`): runs `createMiddleware(routing)`, then the Supabase session update |
 | `next.config.ts` | `createNextIntlPlugin("./src/i18n/request.ts")` |
-| `src/app/[locale]/layout.tsx` | Validates locale, `setRequestLocale(locale)`, `generateStaticParams`, wraps in `NextIntlClientProvider` |
+| `src/app/[locale]/layout.tsx` | Root layout: `generateStaticParams`, `getLocale()` for `<html lang>`, wraps in `NextIntlClientProvider` |
 | `src/types/global.d.ts` | Message key typing (see §6) |
 
 All routes live under `src/app/[locale]/`. API routes (`src/app/api/`) are excluded from the proxy matcher.
@@ -57,8 +57,9 @@ import { useTranslations } from "next-intl";
 const t = useTranslations("arena");
 ```
 
-- In pages/layouts that should be statically rendered, call `setRequestLocale(locale)` before any next-intl call.
-- **Metadata** must be translated too — use `generateMetadata` with `getTranslations({ locale, namespace })`, not a static `metadata` export with English text.
+- Never use `setRequestLocale` or `requestLocale` (deprecated). Server Components get the locale from `next/root-params` automatically, including for static rendering; call `getLocale()` when you need its value.
+- Route handlers and server actions cannot read root params: pass the locale explicitly, e.g. `getTranslations({ locale, namespace })`.
+- **Metadata** must be translated too — use `generateMetadata` with `getTranslations(namespace)`, not a static `metadata` export with English text.
 - Navigation: import `Link`/`redirect`/`useRouter` from `@/i18n/navigation`, never from `next/link` / `next/navigation` (they drop the locale).
 
 ## 4. Formatting

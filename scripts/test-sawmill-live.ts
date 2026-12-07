@@ -105,7 +105,7 @@ Generate the complete arena content suite now.`;
 
   const result = await generateText({
     model,
-    system: systemPrompt,
+    instructions: systemPrompt,
     prompt: userPrompt,
     temperature: 0.7,
     maxRetries: 2,

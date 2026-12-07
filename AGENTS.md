@@ -29,6 +29,13 @@ The app is unreleased: keep dependencies on their latest versions and do not kee
 - Use `get_errors` and `get_compilation_issues` tools before reporting issues
 - Read `node_modules/next/dist/docs/` before writing any Next.js code
 
+**AI SDK + OpenRouter** (read before changing any LLM code):
+- Read `node_modules/ai/skills/ai-sdk/SKILL.md`, but ignore its AI Gateway setup and model list: this project uses OpenRouter only
+- SDK APIs: `node_modules/ai/docs/`
+- Provider setup and options: `node_modules/@openrouter/ai-sdk-provider/README.md` and `node_modules/@openrouter/ai-sdk-provider/dist/index.d.ts`
+- OpenRouter behavior, models and pricing: https://openrouter.ai/docs
+- Do not use APIs marked `@deprecated`
+
 ## Database Environments (Dev & Prod)
 
 This project operates with two isolated Supabase environments:
@@ -73,7 +80,7 @@ This project operates with two isolated Supabase environments:
   - `autoplay` / `end_to_end`: Simulates continuously from Day 0 to final crowned Victor.
 
 **Coding standards** (all skills live in `.claude/skills/`, each with a `SKILL.md`; read the relevant one before starting UI or feature work):
-- Vendor skills are installed with `npx skills add` and tracked in `skills-lock.json` — GSAP (`greensock/gsap-skills`), shadcn (`shadcn/ui`), Supabase (`supabase/agent-skills`). Update with `npx skills update`; never hand-edit them.
+- Vendor skills are installed with `npx skills add` and tracked in `skills-lock.json` — GSAP (`greensock/gsap-skills`), shadcn (`shadcn/ui`), Supabase (`supabase/agent-skills`), Next.js (`vercel/next.js`), property-based testing (`trailofbits/skills`). Update with `npx skills update`; never hand-edit them.
 - Project skills are hand-written for this repo and should be kept in sync with the code they describe.
 - `no-slop` — project quality bar beyond lint: types, errors, server/client boundary, no legacy code (read at start of any task)
 - `react-no-unnecessary-effects` — avoid redundant or misplaced `useEffect` calls
@@ -87,14 +94,16 @@ This project operates with two isolated Supabase environments:
 - `gsap-core` / `gsap-react` / `gsap-timeline` / `gsap-scrolltrigger` / `gsap-plugins` / `gsap-performance` / `gsap-utils` — animation (read before any GSAP work)
 - `shadcn` / `migrate-radix-to-base` — component library usage and composition (project uses Base UI)
 - `supabase` / `supabase-postgres-best-practices` — database, auth, RLS, migrations
+- `next-dev-loop` — verify changes in the running app (needs `next dev` and the `agent-browser` CLI)
+- `next-performance` — diagnose slow routes, navigation or heavy client JavaScript
+- `property-based-testing` — rules that must hold across all inputs, such as engine invariants (uses `fast-check`; ask before adding it)
 - Code review: use the built-in `/code-review` (and `/simplify` for cleanups)
 
 ---
 
 <!-- BEGIN:nextjs-agent-rules -->
 
-
-# This is NOT the Next.js you know
+## This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
 
