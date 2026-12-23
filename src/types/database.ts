@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "14.17"
   }
   public: {
     Tables: {
@@ -25,6 +25,7 @@ export type Database = {
           status: string
           tribute_ids: string[]
         }
+        ComputedFields: never
         Insert: {
           betrayed_by_tribute_id?: string | null
           created_at?: string
@@ -87,11 +88,12 @@ export type Database = {
           narrative_text: string
           outcome_type: string
           phase_id: string
-          state_delta: Json
+          state_delta: NonNullable<Json>
           thematic_context: Json | null
           tribute_ids: string[]
           victim_ids: string[] | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           event_category: string
@@ -102,7 +104,7 @@ export type Database = {
           narrative_text?: string
           outcome_type: string
           phase_id: string
-          state_delta?: Json
+          state_delta?: NonNullable<Json>
           thematic_context?: Json | null
           tribute_ids?: string[]
           victim_ids?: string[] | null
@@ -117,7 +119,7 @@ export type Database = {
           narrative_text?: string
           outcome_type?: string
           phase_id?: string
-          state_delta?: Json
+          state_delta?: NonNullable<Json>
           thematic_context?: Json | null
           tribute_ids?: string[]
           victim_ids?: string[] | null
@@ -150,6 +152,7 @@ export type Database = {
           phase_type: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           day_number?: number
@@ -182,14 +185,22 @@ export type Database = {
       }
       games: {
         Row: {
+          alive_count: number
+          archived_at: string | null
           arena_description: string
           arena_name: string
           created_at: string
           current_day: number
           current_phase_type: string
+          deleted_at: string | null
           ended_at: string | null
           id: string
-          settings: Json
+          is_favorite: boolean
+          last_played_at: string
+          phase_count: number
+          rematch_of: string | null
+          runtime_npcs: NonNullable<Json>
+          settings: NonNullable<Json>
           status: Database["public"]["Enums"]["game_status"]
           title: string
           tribute_count: number
@@ -197,15 +208,24 @@ export type Database = {
           user_id: string
           winner_id: string | null
         }
+        ComputedFields: never
         Insert: {
+          alive_count?: number
+          archived_at?: string | null
           arena_description?: string
           arena_name?: string
           created_at?: string
           current_day?: number
           current_phase_type?: string
+          deleted_at?: string | null
           ended_at?: string | null
           id?: string
-          settings?: Json
+          is_favorite?: boolean
+          last_played_at?: string
+          phase_count?: number
+          rematch_of?: string | null
+          runtime_npcs?: NonNullable<Json>
+          settings?: NonNullable<Json>
           status?: Database["public"]["Enums"]["game_status"]
           title?: string
           tribute_count?: number
@@ -214,14 +234,22 @@ export type Database = {
           winner_id?: string | null
         }
         Update: {
+          alive_count?: number
+          archived_at?: string | null
           arena_description?: string
           arena_name?: string
           created_at?: string
           current_day?: number
           current_phase_type?: string
+          deleted_at?: string | null
           ended_at?: string | null
           id?: string
-          settings?: Json
+          is_favorite?: boolean
+          last_played_at?: string
+          phase_count?: number
+          rematch_of?: string | null
+          runtime_npcs?: NonNullable<Json>
+          settings?: NonNullable<Json>
           status?: Database["public"]["Enums"]["game_status"]
           title?: string
           tribute_count?: number
@@ -230,6 +258,13 @@ export type Database = {
           winner_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "games_rematch_of_fkey"
+            columns: ["rematch_of"]
+            isOneToOne: false
+            referencedRelation: "games"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "games_winner_id_fkey"
             columns: ["winner_id"]
@@ -249,6 +284,7 @@ export type Database = {
           updated_at: string
           username: string | null
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string
@@ -278,15 +314,16 @@ export type Database = {
           game_id: string
           gender: Database["public"]["Enums"]["tribute_gender"]
           id: string
-          inventory: Json
+          inventory: NonNullable<Json>
           kill_count: number
           name: string
           personality: string | null
           physical_aspect: string | null
           placement: number | null
-          stats: Json
+          stats: NonNullable<Json>
           status: Database["public"]["Enums"]["tribute_status"]
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string
@@ -295,13 +332,13 @@ export type Database = {
           game_id: string
           gender?: Database["public"]["Enums"]["tribute_gender"]
           id?: string
-          inventory?: Json
+          inventory?: NonNullable<Json>
           kill_count?: number
           name: string
           personality?: string | null
           physical_aspect?: string | null
           placement?: number | null
-          stats?: Json
+          stats?: NonNullable<Json>
           status?: Database["public"]["Enums"]["tribute_status"]
         }
         Update: {
@@ -312,13 +349,13 @@ export type Database = {
           game_id?: string
           gender?: Database["public"]["Enums"]["tribute_gender"]
           id?: string
-          inventory?: Json
+          inventory?: NonNullable<Json>
           kill_count?: number
           name?: string
           personality?: string | null
           physical_aspect?: string | null
           placement?: number | null
-          stats?: Json
+          stats?: NonNullable<Json>
           status?: Database["public"]["Enums"]["tribute_status"]
         }
         Relationships: [
@@ -338,15 +375,109 @@ export type Database = {
           },
         ]
       }
+      user_presets: {
+        Row: {
+          created_at: string
+          id: string
+          kind: string
+          name: string
+          payload: NonNullable<Json>
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          kind: string
+          name: string
+          payload: NonNullable<Json>
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          kind?: string
+          name?: string
+          payload?: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      cleanup_stale_anonymous_users: {
+        Args: { p_older_than?: string }
+        Returns: {
+          deleted_count: number
+          deleted_user_ids: string[]
+        }[]
+      }
+      commit_game_phase: {
+        Args: {
+          p_alliances: Json
+          p_events: Json
+          p_game_id: string
+          p_is_finished: boolean
+          p_new_npcs: Json
+          p_phase: Json
+          p_tributes: Json
+          p_user_id: string
+          p_winner_id: string
+        }
+        Returns: undefined
+      }
+      create_game: {
+        Args: {
+          p_alliances: Json
+          p_events: Json
+          p_game: Json
+          p_is_finished: boolean
+          p_new_npcs: Json
+          p_phase: Json
+          p_roster: Json
+          p_tributes: Json
+          p_user_id: string
+          p_winner_id: string
+        }
+        Returns: string
+      }
+      list_game_archive: {
+        Args: {
+          p_cursor_id?: string
+          p_cursor_played_at?: string
+          p_limit?: number
+          p_newest_first?: boolean
+          p_search?: string
+          p_view?: string
+        }
+        Returns: {
+          alive_count: number
+          archived_at: string
+          arena_name: string
+          created_at: string
+          current_day: number
+          current_phase_type: string
+          deleted_at: string
+          id: string
+          is_favorite: boolean
+          last_played_at: string
+          rematch_of: string
+          rematch_title: string
+          status: Database["public"]["Enums"]["game_status"]
+          title: string
+          tribute_count: number
+          victors: Json
+        }[]
+      }
     }
     Enums: {
-      game_status: "setup" | "in_progress" | "finished" | "archived"
+      game_status: "setup" | "in_progress" | "finished"
       tribute_gender: "male" | "female" | "non_binary" | "unspecified"
       tribute_status: "alive" | "dead"
       user_role: "user" | "admin"
@@ -365,12 +496,12 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -394,11 +525,11 @@ export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -419,11 +550,11 @@ export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -444,11 +575,11 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -461,11 +592,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
+    : never) = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -477,7 +608,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      game_status: ["setup", "in_progress", "finished", "archived"],
+      game_status: ["setup", "in_progress", "finished"],
       tribute_gender: ["male", "female", "non_binary", "unspecified"],
       tribute_status: ["alive", "dead"],
       user_role: ["user", "admin"],

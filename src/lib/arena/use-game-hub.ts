@@ -195,7 +195,7 @@ export function useGameHub(gameId: string) {
       return tributesMap.get(game.winner_id) || null;
     }
     // Fallback: If status is finished and exactly 1 alive tribute exists
-    if (game.status === "finished" || game.status === "archived") {
+    if (game.status === "finished") {
       const living = tributes.filter((t) => t.status === "alive");
       if (living.length === 1) return living[0];
       const rankOne = tributes.find((t) => t.placement === 1);
@@ -567,7 +567,7 @@ export function useGameHub(gameId: string) {
   // 10. Smart Navigation Routes
   const navigationRoutes = useMemo(() => {
     const isFinished =
-      game?.status === "finished" || game?.status === "archived";
+      game?.status === "finished";
     const firstPhaseId = rawPhases.length > 0 ? rawPhases[0].id : null;
     const latestPhaseId =
       rawPhases.length > 0 ? rawPhases[rawPhases.length - 1].id : null;

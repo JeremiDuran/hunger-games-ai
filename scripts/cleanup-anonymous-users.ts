@@ -43,7 +43,7 @@ function loadEnv() {
 loadEnv();
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const SUPABASE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || "jeremiduran17@gmail.com";
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
 
@@ -65,8 +65,8 @@ async function runCleanup() {
   console.log(" 🏛️  PANEM CAPITOL DIRECTIVE: ANONYMOUS GUEST PURGE");
   console.log("=======================================================");
 
-  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
-    console.error("❌ Error: Missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_ANON_KEY in .env.local");
+  if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
+    console.error("❌ Error: Missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env.local");
     process.exit(1);
   }
 
@@ -79,7 +79,7 @@ async function runCleanup() {
   console.log(`⏳ Expiration Threshold: Older than ${hoursThreshold} hour(s)`);
   console.log(`👤 Authenticating as Head Gamemaker (${ADMIN_EMAIL})...\n`);
 
-  const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
   // 2. Sign in as Admin
   const { data: authData, error: authError } = await supabase.auth.signInWithPassword({

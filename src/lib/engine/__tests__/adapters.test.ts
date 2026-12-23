@@ -16,6 +16,9 @@ import { TributeData } from "@/types/setup";
 import { EngineAlliance, EnginePhaseResult, EngineTribute } from "../types";
 import { createInitialBiometrics } from "../biometrics";
 
+const CONFIGURED_NPC = { name: "Lava Hound", description: "Hunts by heat." };
+const RUNTIME_NPC = { name: "Ash Stalker", description: "Hides in the smoke." };
+
 describe("Engine Adapters & Converters", () => {
   describe("parseDbTributeStats", () => {
     it("parses valid modern biometrics JSONB", () => {
@@ -267,24 +270,21 @@ describe("Engine Adapters & Converters", () => {
 
   describe("dbGameStateToEngine", () => {
     it("reconstructs complete EngineGameState from relational tables", () => {
-      const gameRow: Tables<"games"> = {
+      const gameRow = {
         id: "g-100",
-        user_id: "u-1",
         title: "The 74th Hunger Games",
         arena_name: "Verdant Tropics",
         arena_description: "Dense jungle.",
-        status: "in_progress",
+        status: "in_progress" as const,
         current_day: 2,
         current_phase_type: "day",
-        tribute_count: 2,
         winner_id: null,
         settings: {
           enable_bloodbath: true,
           combat_lethality: "balanced",
+          custom_npcs: [CONFIGURED_NPC],
         },
-        created_at: "2026-09-01T00:00:00Z",
-        updated_at: "2026-09-01T00:00:00Z",
-        ended_at: null,
+        runtime_npcs: [RUNTIME_NPC],
       };
 
       const tributeRows: Tables<"tributes">[] = [
@@ -330,6 +330,11 @@ describe("Engine Adapters & Converters", () => {
       expect(gameState.phaseOrder).toBe(2);
       expect(gameState.tributes.size).toBe(1);
       expect(gameState.settings.enableBloodbath).toBe(true);
+      expect(gameState.settings.customNpcs?.map((npc) => npc.name)).toEqual(["Lava Hound", "Ash Stalker"]);
+
+      // The engine adds new mutts to this list, which must not change the saved settings.
+      gameState.settings.customNpcs?.push(RUNTIME_NPC);
+      expect(gameRow.settings.custom_npcs).toEqual([CONFIGURED_NPC]);
     });
   });
 

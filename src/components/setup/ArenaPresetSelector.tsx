@@ -9,7 +9,7 @@ import { useSetup } from "@/lib/setup/setup-context";
 export function ArenaPresetSelector() {
   const t = useTranslations("setup.arena");
   const { selectedPresetId, applyPresetById, gameStatus } = useSetup();
-  const isEditable = gameStatus === "setup" || gameStatus === "archived";
+  const isEditable = gameStatus === "setup";
 
   const handleSelectChange = useCallback(
     (e: React.ChangeEvent<HTMLSelectElement>) => {

@@ -22,7 +22,7 @@ export function ArenaForm() {
   const t = useTranslations("setup.arena");
   const tVal = useTranslations("setup.validation");
   const { arenaState, updateArena, errors, touched, setFieldTouched, gameStatus } = useSetup();
-  const isEditable = gameStatus === "setup" || gameStatus === "archived";
+  const isEditable = gameStatus === "setup";
 
   const handleTitleChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {

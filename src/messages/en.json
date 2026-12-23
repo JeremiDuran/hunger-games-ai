@@ -474,8 +474,7 @@
       "gameStatus": {
         "setup": "SETUP",
         "in_progress": "IN PROGRESS",
-        "finished": "FINISHED",
-        "archived": "ARCHIVED"
+        "finished": "FINISHED"
       }
     }
   },
@@ -531,6 +530,7 @@
     "status": {
       "connectingTelemetry": "Connecting Capitol Surveillance Telemetry...",
       "telemetryError": "Telemetry Feed Interrupted",
+      "advanceError": "The next phase could not be saved. Nothing was lost, so you can try again.",
       "returnLobby": "Return to Lobby"
     }
   },
@@ -542,7 +542,6 @@
       "status": {
         "in_progress": "IN PROGRESS",
         "finished": "CONCLUDED",
-        "archived": "ARCHIVED",
         "setup": "STAGING"
       },
       "cta": {

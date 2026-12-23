@@ -37,6 +37,7 @@ export function useLiveArena(gameId: string, initialPhaseId?: string) {
   const [currentEventIndex, setCurrentEventIndex] = useState(0);
   const [narrativesMap, setNarrativesMap] = useState<Record<string, EventNarrativeState>>({});
   const [isSimulating, setIsSimulating] = useState(false);
+  const [hasAdvanceError, setHasAdvanceError] = useState(false);
 
   // Active generating event guard to prevent duplicate API requests
   const generatingEventIdRef = useRef<string | null>(null);
@@ -343,20 +344,22 @@ export function useLiveArena(gameId: string, initialPhaseId?: string) {
 
     try {
       setIsSimulating(true);
+      setHasAdvanceError(false);
 
       const res = await fetch(`/api/game/${gameId}/phase`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
       });
 
-      if (!res.ok) {
-        throw new Error("Failed to advance round");
+      // 409: another tab or an earlier click already played this phase, so load it instead.
+      if (!res.ok && res.status !== 409) {
+        throw new Error(`Failed to advance round (status ${res.status})`);
       }
 
-      const data = await res.json();
       await loadGameData();
     } catch (err) {
       console.error("[useLiveArena] Advance simulation error:", err);
+      setHasAdvanceError(true);
     } finally {
       setIsSimulating(false);
     }
@@ -405,6 +408,7 @@ export function useLiveArena(gameId: string, initialPhaseId?: string) {
     isCurrentPhaseComplete,
     isStreaming,
     isSimulating,
+    hasAdvanceError,
     canGoPrevPhase,
     canGoNextPhase,
     handleNextEvent,

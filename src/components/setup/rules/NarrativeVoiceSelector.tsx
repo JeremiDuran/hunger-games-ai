@@ -9,7 +9,7 @@ import { NarrativeVoice } from "@/types/setup";
 export function NarrativeVoiceSelector() {
   const t = useTranslations("setup.rules");
   const { rulesState, updateRules, gameStatus } = useSetup();
-  const isEditable = gameStatus === "setup" || gameStatus === "archived";
+  const isEditable = gameStatus === "setup";
 
   const handleVoiceSelect = useCallback(
     (narrativeVoice: NarrativeVoice) => {

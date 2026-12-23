@@ -38,6 +38,7 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId }: LiveArenaWorkspac
     isCurrentPhaseComplete,
     isStreaming,
     isSimulating,
+    hasAdvanceError,
     canGoPrevPhase,
     canGoNextPhase,
     handleNextEvent,
@@ -240,6 +241,16 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId }: LiveArenaWorkspac
           </div>
         </aside>
       </main>
+
+      {hasAdvanceError && (
+        <p
+          role="alert"
+          className="sticky bottom-20 z-50 mx-4 sm:mx-auto mb-3 flex items-center gap-2 px-4 py-2.5 clip-chamfer-xs bg-card border border-destructive/60 text-sm font-mono text-foreground"
+        >
+          <AlertCircle className="h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
+          {t("status.advanceError")}
+        </p>
+      )}
 
       {/* Bottom Phase Navigation Bar */}
       <LiveArenaBottomBar

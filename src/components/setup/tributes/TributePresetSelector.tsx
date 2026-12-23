@@ -34,7 +34,7 @@ export function TributeControlsBar() {
     resetTributesToDefault,
     gameStatus,
   } = useSetup();
-  const isEditable = gameStatus === "setup" || gameStatus === "archived";
+  const isEditable = gameStatus === "setup";
 
   const handleTotalChange = useCallback(
     (e: React.ChangeEvent<HTMLSelectElement>) => {

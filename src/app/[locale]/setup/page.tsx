@@ -18,7 +18,6 @@ import { BackgroundSummaryWarRoom } from "@/components/setup/backgrounds/Backgro
 import { SetupSummaryWorkspace } from "@/components/setup/summary/SetupSummaryWorkspace";
 import { ThemeSidePanel } from "@/components/disclaimer/ThemeSidePanel";
 import { useThemeEngine } from "@/lib/theme-context";
-import { toGameDbPayload, toTributesDbPayload } from "@/lib/schemas/setup";
 
 if (typeof window !== "undefined") {
   gsap.registerPlugin(useGSAP);
@@ -143,36 +142,6 @@ function SetupStagingContent() {
     }
   }, [activeTab, validateArenaStep, validateTributesStep, setActiveTab]);
 
-  const handleLaunch = useCallback(() => {
-    const isArenaOk = validateArenaStep();
-    if (!isArenaOk) {
-      setActiveTab("arena");
-      return;
-    }
-
-    const isTributesOk = validateTributesStep();
-    if (!isTributesOk) {
-      setActiveTab("tributes");
-      return;
-    }
-
-    try {
-      // Serialize game setup and tribute payload into local staging
-      const gamePayload = toGameDbPayload(arenaState, "guest-session-id", tributes.length, rulesState);
-      const tributesPayload = toTributesDbPayload(tributes, "local-game-session");
-
-      if (typeof window !== "undefined") {
-        window.sessionStorage.setItem("hg_active_game_ready", JSON.stringify({
-          game: gamePayload,
-          tributes: tributesPayload,
-          launchedAt: new Date().toISOString(),
-        }));
-      }
-    } catch {
-      // Storage error
-    }
-  }, [arenaState, rulesState, tributes, validateArenaStep, validateTributesStep, setActiveTab]);
-
   const handlePrevious = useCallback(() => {
     if (activeTab === "tributes") {
       setActiveTab("arena");
@@ -186,22 +155,18 @@ function SetupStagingContent() {
     }
   }, [activeTab, setActiveTab]);
 
-  // Keyboard shortcut Ctrl+Enter / Cmd+Enter to proceed or launch
+  // Keyboard shortcut Ctrl+Enter / Cmd+Enter to proceed to the next step
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
         e.preventDefault();
-        if (activeTab === "summary") {
-          handleLaunch();
-        } else {
-          handleProceed();
-        }
+        handleProceed();
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [handleProceed, handleLaunch, activeTab]);
+  }, [handleProceed]);
 
   const currentStepReady =
     activeTab === "arena"
@@ -277,7 +242,7 @@ function SetupStagingContent() {
 
           {activeTab === "summary" && (
             <div>
-              <SetupSummaryWorkspace onLaunch={handleLaunch} />
+              <SetupSummaryWorkspace />
             </div>
           )}
         </div>

@@ -27,7 +27,7 @@ import {
 export function GamemakerDirectives() {
   const t = useTranslations("setup.rules");
   const { rulesState, updateRules, arenaState, enableHazardInArena, gameStatus } = useSetup();
-  const isEditable = gameStatus === "setup" || gameStatus === "archived";
+  const isEditable = gameStatus === "setup";
 
   const handleLethalitySelect = useCallback(
     (combatLethality: CombatLethality) => {

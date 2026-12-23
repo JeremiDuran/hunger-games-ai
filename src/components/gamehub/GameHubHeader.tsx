@@ -3,7 +3,6 @@
 import React from "react";
 import { Link } from "@/i18n/navigation";
 import {
-  Shield,
   Radio,
   Play,
   RotateCcw,
@@ -17,7 +16,7 @@ import { useTranslations } from "next-intl";
 interface GameHubHeaderProps {
   simulationTitle: string;
   arenaName: string;
-  status: "setup" | "in_progress" | "finished" | "archived";
+  status: "setup" | "in_progress" | "finished";
   liveRoute: string;
   isFinished: boolean;
   setupRoute: string;
@@ -50,12 +49,6 @@ export function GameHubHeader({
           icon: <Award className="h-3 w-3 text-amber-400" />,
           className:
             "bg-amber-500/15 border-amber-500/40 text-amber-300 shadow-[0_0_12px_rgba(245,158,11,0.25)]",
-        };
-      case "archived":
-        return {
-          label: t("status.archived"),
-          icon: <Shield className="h-3 w-3 text-muted-foreground" />,
-          className: "bg-muted border-border text-muted-foreground",
         };
       default:
         return {

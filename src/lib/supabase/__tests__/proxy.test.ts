@@ -17,7 +17,7 @@ describe("updateSession proxy redirects", () => {
     process.env = {
       ...originalEnv,
       NEXT_PUBLIC_SUPABASE_URL: "https://mock.supabase.co",
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: "mock-anon-key",
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "mock-publishable-key",
     };
   });
 

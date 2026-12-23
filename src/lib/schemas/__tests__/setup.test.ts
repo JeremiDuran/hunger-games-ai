@@ -11,7 +11,6 @@ import {
   safeParseRulesDraft,
   DEFAULT_RULES_STATE,
   toGameDbPayload,
-  toTributesDbPayload,
 } from "@/lib/schemas/setup";
 import { ArenaSetupState, TributeData, TributesSetupState, RulesSetupState } from "@/types/setup";
 
@@ -469,15 +468,12 @@ describe("Payload Serialization & Database Parity Transforms", () => {
   describe("toGameDbPayload", () => {
     it("transforms camelCase setup state to snake_case Supabase games schema payload", () => {
       // Act
-      const payload = toGameDbPayload(arenaState, "user-guest-123", 24, customRulesState);
+      const payload = toGameDbPayload(arenaState, customRulesState);
 
       // Assert
-      expect(payload.user_id).toBe("user-guest-123");
       expect(payload.title).toBe("The 74th Annual Hunger Games");
       expect(payload.arena_name).toBe("Capitol Forest Arena");
       expect(payload.arena_description).toBe("Dense temperate wilderness with treacherous ravines.");
-      expect(payload.tribute_count).toBe(24);
-      expect(payload.status).toBe("setup");
 
       // Verify settings JSONB
       expect(payload.settings.enable_bloodbath).toBe(true);
@@ -493,78 +489,9 @@ describe("Payload Serialization & Database Parity Transforms", () => {
       expect(payload.settings.disaster_frequency).toBe("moderate");
     });
 
-    it("throws a ZodError if tribute count is not a valid even number between 2 and 48", () => {
-      expect(() => toGameDbPayload(arenaState, "u-1", 13)).toThrow();
-      expect(() => toGameDbPayload(arenaState, "u-1", 0)).toThrow();
-      expect(() => toGameDbPayload(arenaState, "u-1", 50)).toThrow();
-    });
-
     it("throws a ZodError if arena state fails schema validation", () => {
       const invalidArena = { ...arenaState, simulationTitle: "HG" };
-      expect(() => toGameDbPayload(invalidArena, "u-1", 24)).toThrow();
-    });
-  });
-
-  describe("toTributesDbPayload", () => {
-    it("transforms tribute list to snake_case Supabase tributes schema insert payloads", () => {
-      const tributes: TributeData[] = [
-        {
-          id: "t-1",
-          name: "Katniss Everdeen",
-          district: 12,
-          gender: "female",
-          personality: "Reserved and fiercely protective.",
-          physicalAspect: "Olive skin and dark hair.",
-          avatarUrl: null,
-        },
-        {
-          id: "t-2",
-          name: "Peeta Mellark",
-          district: 12,
-          gender: "male",
-          personality: "Artistic and charismatic orator.",
-          physicalAspect: "Broad shoulders and ash blond hair.",
-          avatarUrl: "https://example.com/peeta.png",
-        },
-      ];
-
-      // Act
-      const payloads = toTributesDbPayload(tributes, "game-uuid-456");
-
-      // Assert
-      expect(payloads).toHaveLength(2);
-
-      const [first, second] = payloads;
-      expect(first.game_id).toBe("game-uuid-456");
-      expect(first.name).toBe("Katniss Everdeen");
-      expect(first.district).toBe(12);
-      expect(first.gender).toBe("female");
-      expect(first.personality).toBe("Reserved and fiercely protective.");
-      expect(first.physical_aspect).toBe("Olive skin and dark hair.");
-      expect(first.avatar_url).toBeNull();
-      expect(first.status).toBe("alive");
-      expect(first.kill_count).toBe(0);
-      expect(first.stats).toEqual({ health: 100, strength: 50, agility: 50, intelligence: 50 });
-      expect(first.inventory).toEqual([]);
-
-      expect(second.name).toBe("Peeta Mellark");
-      expect(second.avatar_url).toBe("https://example.com/peeta.png");
-    });
-
-    it("throws a ZodError if any tribute has invalid data", () => {
-      const invalidTributes: TributeData[] = [
-        {
-          id: "t-bad",
-          name: "X", // < 2 chars
-          district: 12,
-          gender: "female",
-          personality: "",
-          physicalAspect: "",
-          avatarUrl: null,
-        },
-      ];
-
-      expect(() => toTributesDbPayload(invalidTributes, "game-1")).toThrow();
+      expect(() => toGameDbPayload(invalidArena, customRulesState)).toThrow();
     });
   });
 });

@@ -26,13 +26,8 @@ import { useSetup } from "@/lib/setup/setup-context";
 import { useAuth } from "@/lib/auth/auth-context";
 import { useThemeEngine } from "@/lib/theme-context";
 import { CompactTributeFormation } from "./CompactTributeFormation";
-import { toGameDbPayload, toTributesDbPayload } from "@/lib/schemas/setup";
 
-interface SetupSummaryWorkspaceProps {
-  onLaunch?: () => void;
-}
-
-export function SetupSummaryWorkspace({ onLaunch }: SetupSummaryWorkspaceProps) {
+export function SetupSummaryWorkspace() {
   const t = useTranslations("setup.summary");
   const tArena = useTranslations("setup.arena");
   const {
@@ -54,7 +49,7 @@ export function SetupSummaryWorkspace({ onLaunch }: SetupSummaryWorkspaceProps) 
   const [launchError, setLaunchError] = useState<string | null>(null);
   const [showLore, setShowLore] = useState(false);
   const router = useRouter();
-  const isEditable = gameStatus === "setup" || gameStatus === "archived";
+  const isEditable = gameStatus === "setup";
 
   const handleEditArena = useCallback(() => {
     setActiveTab("arena");
@@ -89,48 +84,26 @@ export function SetupSummaryWorkspace({ onLaunch }: SetupSummaryWorkspaceProps) 
 
     try {
       // 1. Ensure user session exists (sign in anonymously if guest)
-      let activeUserId = user?.id;
-      if (!activeUserId) {
+      if (!user) {
         const anonRes = await signInAnonymously();
         if (!anonRes.success) {
           throw new Error(anonRes.error || "Failed to initialize guest session");
         }
       }
 
-      // 2. Prepare database payloads
-      const gamePayload = toGameDbPayload(arenaState, user?.id || "guest-session-id", tributes.length, rulesState);
-      const tributesPayload = toTributesDbPayload(tributes, "pending-game-id");
-
-      // 3. Stash in sessionStorage as backup
-      if (typeof window !== "undefined") {
-        window.sessionStorage.setItem(
-          "hg_active_game_ready",
-          JSON.stringify({
-            game: gamePayload,
-            tributes: tributesPayload,
-            launchedAt: new Date().toISOString(),
-          })
-        );
-      }
-
-      // 4. Create game in Supabase via API
+      // 2. Create the game on the server
       const res = await fetch("/api/game", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ game: gamePayload, tributes: tributesPayload }),
+        body: JSON.stringify({ arena: arenaState, rules: rulesState, tributes }),
       });
 
       const data = await res.json();
       if (!res.ok || !data.gameId) {
-        const errorMsg = data.details || data.error || "Failed to create game";
-        throw new Error(typeof errorMsg === "string" ? errorMsg : JSON.stringify(errorMsg));
+        throw new Error(data.error || "Failed to create game");
       }
 
-      if (onLaunch) {
-        onLaunch();
-      }
-
-      // 5. Navigate to Live Arena View
+      // 3. Navigate to Live Arena View
       router.push(`/game/${data.gameId}`);
     } catch (err) {
       console.error("[SetupSummary] Launch error:", err);
@@ -146,7 +119,6 @@ export function SetupSummaryWorkspace({ onLaunch }: SetupSummaryWorkspaceProps) 
     validateTributesStep,
     setActiveTab,
     signInAnonymously,
-    onLaunch,
     router,
   ]);
 

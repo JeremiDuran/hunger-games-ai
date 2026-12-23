@@ -9,7 +9,7 @@ import { TurnGranularity, GamePacing } from "@/types/setup";
 export function TurnGranularitySelector() {
   const t = useTranslations("setup.rules");
   const { rulesState, updateRules, gameStatus } = useSetup();
-  const isEditable = gameStatus === "setup" || gameStatus === "archived";
+  const isEditable = gameStatus === "setup";
 
   const handleGranularitySelect = useCallback(
     (granularity: TurnGranularity) => {

@@ -3,7 +3,7 @@
  * Bidirectional mapping between Supabase DB models, Setup Wizard types, and Engine Domain models.
  */
 
-import { Tables, TablesInsert, TablesUpdate, Json } from "@/types/database";
+import { Tables, TablesInsert, TablesUpdate } from "@/types/database";
 import { TributeData } from "@/types/setup";
 import { DEFAULT_RULES_STATE } from "@/lib/schemas/setup";
 import {
@@ -133,7 +133,7 @@ export function engineTributeToDbUpdate(
     kill_count: tribute.killCount,
     death_phase_id: tribute.deathPhaseId,
     placement: tribute.placement,
-    inventory: tribute.inventory as unknown as Json,
+    inventory: tribute.inventory as unknown as TablesUpdate<"tributes">["inventory"], // plain JSON objects
     stats: {
       survival: tribute.biometrics.survival,
       sanity: tribute.biometrics.sanity,
@@ -240,7 +240,7 @@ export function enginePhaseResultToDbPayloads(result: EnginePhaseResult): {
       killer_ids: event.killerIds,
       victim_ids: event.victimIds,
       narrative_text: event.narrativeText ?? "",
-      state_delta: event.stateDeltas as unknown as Json,
+      state_delta: event.stateDeltas as unknown as TablesInsert<"game_phase_events">["state_delta"], // plain JSON objects
       thematic_context: event.thematicContext ?? null,
     };
     if (isUuid) {
@@ -252,8 +252,36 @@ export function enginePhaseResultToDbPayloads(result: EnginePhaseResult): {
   return { phaseRow, eventRows };
 }
 
+/** Deterministic seed: the same game ID always replays the same way. */
+export function deriveGameSeed(gameId: string): number {
+  let seed = 42;
+  for (let i = 0; i < gameId.length; i++) {
+    seed = (seed * 31 + gameId.charCodeAt(i)) & 0x7fffffff;
+  }
+  return seed;
+}
+
+function parseDbNpcs(raw: unknown): CustomNPC[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(
+    (npc): npc is CustomNPC => typeof npc?.name === "string" && typeof npc?.description === "string"
+  );
+}
+
 export interface DbGameStateInput {
-  gameRow: Tables<"games">;
+  gameRow: Pick<
+    Tables<"games">,
+    | "id"
+    | "title"
+    | "arena_name"
+    | "arena_description"
+    | "settings"
+    | "runtime_npcs"
+    | "current_day"
+    | "current_phase_type"
+    | "status"
+    | "winner_id"
+  >;
   tributeRows: Tables<"tributes">[];
   allianceRows?: Tables<"game_alliances">[];
   latestPhaseRow?: Tables<"game_phases"> | null;
@@ -284,7 +312,12 @@ export function dbGameStateToEngine(params: DbGameStateInput): EngineGameState {
     alliances.set(aRow.id, dbAllianceToEngine(aRow));
   }
 
-  const settings = dbGameSettingsToEngine(gameRow.settings);
+  const configuredSettings = dbGameSettingsToEngine(gameRow.settings);
+  // Mutts the engine invented in earlier phases can return, so it sees them with the configured ones.
+  const settings: EngineGameSettings = {
+    ...configuredSettings,
+    customNpcs: [...(configuredSettings.customNpcs ?? []), ...parseDbNpcs(gameRow.runtime_npcs)],
+  };
 
   // Compute current day, phase order, and phase type
   const phaseOrder = latestPhaseRow ? latestPhaseRow.phase_order : 0;
@@ -313,12 +346,6 @@ export function dbGameStateToEngine(params: DbGameStateInput): EngineGameState {
       ? "day"
       : "night";
 
-  // Simple deterministic seed derived from game ID
-  let seed = 42;
-  for (let i = 0; i < gameRow.id.length; i++) {
-    seed = (seed * 31 + gameRow.id.charCodeAt(i)) & 0x7fffffff;
-  }
-
   return {
     gameId: gameRow.id,
     title: gameRow.title,
@@ -332,7 +359,7 @@ export function dbGameStateToEngine(params: DbGameStateInput): EngineGameState {
     tributes,
     alliances,
     settings,
-    seed,
+    seed: deriveGameSeed(gameRow.id),
     hasFeastOccurred,
     currentDiurnalSlot,
   };
@@ -374,7 +401,7 @@ export function dbGameSettingsToEngine(
     enableSponsorDrops: typeof s.enable_sponsor_drops === "boolean" ? s.enable_sponsor_drops : true,
     enableMidGameFeast: typeof s.enable_mid_game_feast === "boolean" ? s.enable_mid_game_feast : true,
     enableSpecialEvents: typeof s.enable_special_events === "boolean" ? s.enable_special_events : true,
-    customNpcs: Array.isArray(s.custom_npcs) ? (s.custom_npcs as CustomNPC[]) : [],
+    customNpcs: parseDbNpcs(s.custom_npcs),
     pacing: typeof s.pacing === "string" ? (s.pacing as EngineGameSettings["pacing"]) : "cinematic",
     turnGranularity:
       typeof s.turn_granularity === "string"

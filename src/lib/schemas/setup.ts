@@ -188,27 +188,13 @@ export function validateArenaFields(state: ArenaSetupState): {
 }
 
 /**
- * Converts camelCase React Arena State into snake_case Supabase `public.games` table insert payload.
- * Provides 100% database schema parity with NOT NULL, JSONB settings, and column constraints.
+ * Converts the setup wizard's arena and rules into `public.games` columns.
  */
-export function toGameDbPayload(
-  arenaState: ArenaSetupState,
-  userId: string,
-  tributeCount: number = 24,
-  rulesState?: RulesSetupState
-) {
+export function toGameDbPayload(arenaState: ArenaSetupState, rulesState: RulesSetupState) {
   const validated = arenaSetupSchema.parse(arenaState);
-  const validatedRules = rulesSetupSchema.parse(rulesState ?? DEFAULT_RULES_STATE);
-  const validatedTributeCount = z
-    .number()
-    .int()
-    .min(2)
-    .max(48)
-    .refine((val) => val % 2 === 0, { error: "tribute_count must be a multiple of two" })
-    .parse(tributeCount);
+  const validatedRules = rulesSetupSchema.parse(rulesState);
 
   return {
-    user_id: userId,
     title: validated.simulationTitle,
     arena_name: validated.arenaName,
     arena_description: validated.arenaDescription,
@@ -230,8 +216,6 @@ export function toGameDbPayload(
       narrative_voice: validatedRules.narrativeVoice,
       victory_condition: validatedRules.victoryCondition,
     },
-    tribute_count: validatedTributeCount,
-    status: "setup" as const,
   };
 }
 
@@ -331,28 +315,6 @@ export function validateTributesFields(
   }
 
   return { isValid, errors };
-}
-
-/**
- * Converts React TributeData list into Supabase `public.tributes` table insert payloads.
- */
-export function toTributesDbPayload(tributes: TributeData[], gameId: string) {
-  return tributes.map((t) => {
-    const validated = tributeSchema.parse(t);
-    return {
-      game_id: gameId,
-      name: validated.name,
-      district: validated.district,
-      gender: validated.gender,
-      personality: validated.personality || "",
-      physical_aspect: validated.physicalAspect || "",
-      avatar_url: validated.avatarUrl || null,
-      status: "alive" as const,
-      kill_count: 0,
-      stats: { health: 100, strength: 50, agility: 50, intelligence: 50 },
-      inventory: [],
-    };
-  });
 }
 
 /**

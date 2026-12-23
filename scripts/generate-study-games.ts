@@ -84,7 +84,7 @@ function loadEnv(): void {
 loadEnv();
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const SUPABASE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || "jeremiduran17@gmail.com";
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
@@ -537,7 +537,7 @@ async function main(): Promise<void> {
   console.log(" 🏛️  HUNGER GAMES AI: 3 STUDY GAMES (NO BLOODATH) SIMULATION");
   console.log("=======================================================");
 
-  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+  if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
     console.error("❌ Missing Supabase credentials in .env.local");
     process.exit(1);
   }
@@ -547,7 +547,7 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_ANON_KEY);
+  const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
   console.log(`👤 Authenticating Head Gamemaker (${ADMIN_EMAIL})...`);
   const { data: authData, error: authError } = await supabase.auth.signInWithPassword({

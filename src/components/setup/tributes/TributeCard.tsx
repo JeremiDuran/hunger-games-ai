@@ -32,7 +32,7 @@ export const TributeCard = memo(function TributeCard({
 }: TributeCardProps) {
   const t = useTranslations("setup.tributes");
   const { tributeErrors, tributesTouched, gameStatus } = useSetup();
-  const isEditable = gameStatus === "setup" || gameStatus === "archived";
+  const isEditable = gameStatus === "setup";
   const [imageError, setImageError] = useState(false);
 
   const errors = tributeErrors[tribute.id] || {};

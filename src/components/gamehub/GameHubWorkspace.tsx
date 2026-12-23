@@ -95,7 +95,7 @@ export function GameHubWorkspace({ gameId }: GameHubWorkspaceProps) {
   }
 
   const isFinished =
-    game.status === "finished" || game.status === "archived";
+    game.status === "finished";
 
   return (
     <div className="min-h-screen relative flex flex-col bg-background text-foreground transition-colors duration-500 selection:bg-primary selection:text-primary-foreground">
@@ -118,7 +118,7 @@ export function GameHubWorkspace({ gameId }: GameHubWorkspaceProps) {
         id="main-content"
         className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-6 z-20 space-y-8"
       >
-        {/* 1. If Game is Finished/Archived: Victor Banner Shown First */}
+        {/* 1. If Game is Finished: Victor Banner Shown First */}
         {isFinished && victor && (
           <GameHubVictorBanner
             victor={victor}

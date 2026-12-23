@@ -218,7 +218,7 @@ function loadEnv(): void {
 loadEnv();
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const SUPABASE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || "jeremiduran17@gmail.com";
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
@@ -245,8 +245,8 @@ async function runWholeDaySimulation(): Promise<void> {
   console.log(" 🌞  HUNGER GAMES AI: TRUE WHOLE-DAY SIMULATION & NARRATIVE TEST");
   console.log("=======================================================");
 
-  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
-    console.error("❌ Missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_ANON_KEY in .env.local");
+  if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
+    console.error("❌ Missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env.local");
     process.exit(1);
   }
 
@@ -255,7 +255,7 @@ async function runWholeDaySimulation(): Promise<void> {
     process.exit(1);
   }
 
-  const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_ANON_KEY);
+  const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
   globalSupabase = supabase;
 
   // Authenticate Head Gamemaker

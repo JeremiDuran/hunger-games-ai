@@ -1,200 +1,120 @@
 /**
  * Hunger Games AI — Phase Advancement & Simulation API Route Handler
- * Next.js 16 App Router POST & GET endpoints for advancing match phases and querying phase history.
+ * POST advances the match by one phase. GET returns the recorded phases.
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
-import { advanceGamePhase } from "@/lib/engine/orchestrator";
+import { dbGameStateToEngine } from "@/lib/engine/adapters";
 import {
-  dbGameStateToEngine,
-  enginePhaseResultToDbPayloads,
-  engineTributeToDbUpdate,
-  engineAllianceToDbPayload,
-} from "@/lib/engine/adapters";
-import { PhaseType } from "@/lib/engine/types";
+  advanceAndSavePhase,
+  GameWriteError,
+  type GameWriteErrorCode,
+} from "@/lib/persistence/game-writes";
+import { advancePhaseRequestSchema, gameIdSchema } from "@/lib/schemas/game";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const WRITE_ERROR_RESPONSES: Record<GameWriteErrorCode, { status: number; error: string }> = {
+  not_found: { status: 404, error: "Game not found or access denied" },
+  conflict: { status: 409, error: "This phase was already played" },
+  unexpected: { status: 500, error: "Failed to save the phase" },
+};
+
+/** The body is optional; an empty one means "advance normally". */
+async function readAdvanceRequest(req: NextRequest) {
+  const text = await req.text();
+  if (!text) return advancePhaseRequestSchema.safeParse({});
+  try {
+    return advancePhaseRequestSchema.safeParse(JSON.parse(text));
+  } catch {
+    // Not JSON: let the schema produce the validation error.
+    return advancePhaseRequestSchema.safeParse(null);
+  }
+}
 
 /**
  * POST /api/game/[id]/phase
- * Advances the simulation by one procedural phase and persists state atomically to Supabase.
+ * Plays one phase and saves it completely or not at all.
  */
 export async function POST(req: NextRequest, context: RouteContext) {
-  try {
-    const { id: gameId } = await context.params;
+  const { id: gameId } = await context.params;
 
-    if (!gameId || !UUID_REGEX.test(gameId)) {
-      return NextResponse.json(
-        { error: "Invalid or malformed game UUID" },
-        { status: 400 }
-      );
-    }
+  if (!gameIdSchema.safeParse(gameId).success) {
+    return NextResponse.json({ error: "Invalid or malformed game UUID" }, { status: 400 });
+  }
 
-    // Optional Gamemaker manual phase override in request body
-    let customPhaseType: PhaseType | undefined = undefined;
-    try {
-      const body = await req.json();
-      if (body && typeof body.customPhaseType === "string") {
-        customPhaseType = body.customPhaseType as PhaseType;
-      }
-    } catch {
-      // Body is optional
-    }
+  const body = await readAdvanceRequest(req);
+  if (!body.success) {
+    return NextResponse.json({ error: "Invalid phase request" }, { status: 400 });
+  }
 
-    // 1. Authenticate user
-    const supabase = await createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
 
-    if (authError || !user) {
-      return NextResponse.json(
-        { error: "Unauthorized: User must be signed in to advance game state" },
-        { status: 401 }
-      );
-    }
+  if (authError || !user) {
+    return NextResponse.json(
+      { error: "Unauthorized: User must be signed in to advance game state" },
+      { status: 401 }
+    );
+  }
 
-    // 2. Fetch game record (enforces RLS via user_id)
-    const { data: gameRow, error: gameError } = await supabase
-      .from("games")
-      .select("*")
-      .eq("id", gameId)
-      .single();
+  // Row Level Security limits this read to the user's own games.
+  const { data: gameRow, error: gameError } = await supabase
+    .from("games")
+    .select("*")
+    .eq("id", gameId)
+    .single();
 
-    if (gameError || !gameRow) {
-      return NextResponse.json(
-        { error: "Game not found or access denied" },
-        { status: 404 }
-      );
-    }
+  if (gameError || !gameRow) {
+    return NextResponse.json({ error: "Game not found or access denied" }, { status: 404 });
+  }
 
-    if (gameRow.status === "finished") {
-      return NextResponse.json(
-        {
-          error: "Game is already finished",
-          status: "finished",
-          winnerId: gameRow.winner_id,
-        },
-        { status: 400 }
-      );
-    }
+  if (gameRow.status === "finished") {
+    return NextResponse.json(
+      { error: "Game is already finished", status: "finished", winnerId: gameRow.winner_id },
+      { status: 400 }
+    );
+  }
 
-    // 3. Fetch tributes, active alliances, and recorded phases
-    const [tributesRes, alliancesRes, phasesRes] = await Promise.all([
-      supabase.from("tributes").select("*").eq("game_id", gameId),
-      supabase.from("game_alliances").select("*").eq("game_id", gameId),
-      supabase
-        .from("game_phases")
-        .select("*")
-        .eq("game_id", gameId)
-        .order("phase_order", { ascending: false }),
-    ]);
-
-    if (tributesRes.error || !tributesRes.data) {
-      return NextResponse.json(
-        { error: "Failed to load tribute roster", details: tributesRes.error },
-        { status: 500 }
-      );
-    }
-
-    const tributeRows = tributesRes.data;
-    const allianceRows = alliancesRes.data ?? [];
-    const latestPhaseRow = phasesRes.data?.[0] ?? null;
-    const hasFeastOccurred = phasesRes.data?.some((p) => p.phase_type === "feast") ?? false;
-
-    // 4. Reconstruct in-memory EngineGameState
-    const currentGameState = dbGameStateToEngine({
-      gameRow,
-      tributeRows,
-      allianceRows,
-      latestPhaseRow,
-      hasFeastOccurred,
-    });
-
-    // 5. Execute pure deterministic phase advancement
-    const { phaseResult, nextGameState } = advanceGamePhase({
-      gameState: currentGameState,
-      customPhaseType,
-    });
-
-    // 6. Convert to database persistence payloads
-    const { phaseRow, eventRows } = enginePhaseResultToDbPayloads(phaseResult);
-
-    // 7. Persist to Supabase in order
-    // A. Insert game_phases row
-    const { error: phaseInsertError } = await supabase
+  const [tributesRes, alliancesRes, phasesRes] = await Promise.all([
+    supabase.from("tributes").select("*").eq("game_id", gameId),
+    supabase.from("game_alliances").select("*").eq("game_id", gameId),
+    supabase
       .from("game_phases")
-      .insert(phaseRow);
+      .select("*")
+      .eq("game_id", gameId)
+      .order("phase_order", { ascending: false }),
+  ]);
 
-    if (phaseInsertError) {
-      console.error("[api/game/phase] Failed to insert phase:", phaseInsertError);
-      return NextResponse.json(
-        { error: "Database error persisting game phase", details: phaseInsertError },
-        { status: 500 }
-      );
-    }
+  // Playing on with a missing roster, pact or phase would save a wrong result.
+  const loadError = tributesRes.error ?? alliancesRes.error ?? phasesRes.error;
+  if (loadError || !tributesRes.data || !alliancesRes.data || !phasesRes.data) {
+    console.error("[api/game/phase] Failed to load game state", { gameId }, loadError);
+    return NextResponse.json({ error: "Failed to load game state" }, { status: 500 });
+  }
 
-    // B. Insert game_phase_events rows
-    if (eventRows.length > 0) {
-      const { error: eventsInsertError } = await supabase
-        .from("game_phase_events")
-        .insert(eventRows);
+  try {
+    const { phaseResult, nextGameState } = await advanceAndSavePhase(createAdminClient(), {
+      userId: user.id,
+      gameState: dbGameStateToEngine({
+        gameRow,
+        tributeRows: tributesRes.data,
+        allianceRows: alliancesRes.data,
+        latestPhaseRow: phasesRes.data[0] ?? null,
+        hasFeastOccurred: phasesRes.data.some((phase) => phase.phase_type === "feast"),
+      }),
+      customPhaseType: body.data.customPhaseType,
+    });
 
-      if (eventsInsertError) {
-        console.error("[api/game/phase] Failed to insert events:", eventsInsertError);
-      }
-    }
-
-    // C. Update modified tribute records
-    const tributeUpdates = Array.from(phaseResult.updatedTributes.values()).map(
-      (updatedTribute) =>
-        supabase
-          .from("tributes")
-          .update(engineTributeToDbUpdate(updatedTribute))
-          .eq("id", updatedTribute.id)
-    );
-    await Promise.all(tributeUpdates);
-
-    // D. Upsert active/modified alliances
-    const allianceUpserts = Array.from(nextGameState.alliances.values()).map(
-      (alliance) =>
-        supabase
-          .from("game_alliances")
-          .upsert(engineAllianceToDbPayload(alliance))
-    );
-    await Promise.all(allianceUpserts);
-
-    // E. Update public.games state
-    const isFinished = nextGameState.status === "finished";
-    const existingSettings = (gameRow.settings as Record<string, unknown>) ?? {};
-    const gameUpdatePayload = {
-      current_day: nextGameState.currentDay,
-      current_phase_type: nextGameState.currentPhaseType,
-      status: nextGameState.status,
-      winner_id: phaseResult.winnerIds?.[0] ?? null,
-      ended_at: isFinished ? new Date().toISOString() : null,
-      settings: {
-        ...existingSettings,
-        custom_npcs: nextGameState.settings.customNpcs ?? [],
-      },
-    };
-
-    await supabase.from("games").update(gameUpdatePayload).eq("id", gameId);
-
-    // 8. Return structured response to client
-    const aliveCount = Array.from(nextGameState.tributes.values()).filter(
-      (t) => t.status === "alive"
-    ).length;
-    const fallenCount = Array.from(nextGameState.tributes.values()).filter(
-      (t) => t.status === "dead"
-    ).length;
+    const tributes = Array.from(nextGameState.tributes.values());
+    const aliveCount = tributes.filter((tribute) => tribute.status === "alive").length;
 
     return NextResponse.json({
       success: true,
@@ -216,18 +136,16 @@ export async function POST(req: NextRequest, context: RouteContext) {
         status: nextGameState.status,
         winnerIds: nextGameState.winnerIds,
         aliveCount,
-        fallenCount,
+        fallenCount: tributes.length - aliveCount,
       },
     });
   } catch (error) {
-    console.error("[api/game/phase] Unexpected error:", error);
-    return NextResponse.json(
-      {
-        error: "Failed to advance game phase",
-        message: error instanceof Error ? error.message : "Unknown error",
-      },
-      { status: 500 }
-    );
+    const code = error instanceof GameWriteError ? error.code : "unexpected";
+    if (code === "unexpected") {
+      console.error("[api/game/phase] Failed to advance game", { gameId }, error);
+    }
+    const { status, error: message } = WRITE_ERROR_RESPONSES[code];
+    return NextResponse.json({ error: message }, { status });
   }
 }
 
@@ -239,7 +157,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
   try {
     const { id: gameId } = await context.params;
 
-    if (!gameId || !UUID_REGEX.test(gameId)) {
+    if (!gameIdSchema.safeParse(gameId).success) {
       return NextResponse.json(
         { error: "Invalid or malformed game UUID" },
         { status: 400 }

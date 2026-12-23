@@ -71,7 +71,7 @@ function TributeEditorBody({
   const t = useTranslations("setup.tributes");
   const tVal = useTranslations("setup.validation");
   const { updateTribute, tributeErrors, tributesTouched, gameStatus } = useSetup();
-  const isEditable = gameStatus === "setup" || gameStatus === "archived";
+  const isEditable = gameStatus === "setup";
 
   const nameInputRef = useRef<HTMLInputElement>(null);
   const [imageError, setImageError] = useState(false);

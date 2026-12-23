@@ -474,8 +474,7 @@
       "gameStatus": {
         "setup": "PREPARACIÓN",
         "in_progress": "EN PROGRESO",
-        "finished": "FINALIZADO",
-        "archived": "ARCHIVADO"
+        "finished": "FINALIZADO"
       }
     }
   },
@@ -531,6 +530,7 @@
     "status": {
       "connectingTelemetry": "Conectando Telemetría de Vigilancia del Capitolio...",
       "telemetryError": "Transmisión de Telemetría Interrumpida",
+      "advanceError": "No se pudo guardar la siguiente fase. No se ha perdido nada, así que puedes intentarlo de nuevo.",
       "returnLobby": "Volver al Lobby"
     }
   },
@@ -542,7 +542,6 @@
       "status": {
         "in_progress": "EN CURSO",
         "finished": "CONCLUIDO",
-        "archived": "ARCHIVADO",
         "setup": "PREPARACIÓN"
       },
       "cta": {
