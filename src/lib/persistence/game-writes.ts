@@ -120,6 +120,8 @@ export interface NewGameInput {
   arena: ArenaSetupState;
   rules: RulesSetupState;
   tributes: TributeData[];
+  /** The game this one replays. */
+  rematchOf?: string;
   cornucopiaDescription?: string;
 }
 
@@ -169,7 +171,7 @@ export async function createAndSaveGame(admin: AdminClient, input: NewGameInput)
 
   const { error } = await admin.rpc("create_game", {
     p_user_id: input.userId,
-    p_game: toJson({ id: gameId, ...gameFields, settings }),
+    p_game: toJson({ id: gameId, ...gameFields, settings, rematch_of: input.rematchOf }),
     p_roster: toJson(Array.from(roster.values(), toRosterRow)),
     ...dbArgs,
   });

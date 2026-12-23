@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
-import { User, Shield, Sparkles, LogOut, ChevronDown, Coins, UserPlus } from "lucide-react";
+import { User, Shield, Sparkles, LogOut, ChevronDown, Coins, UserPlus, Save } from "lucide-react";
 import { useAuth } from "@/lib/auth/auth-context";
 import { useThemeEngine } from "@/lib/theme-context";
 
@@ -99,6 +99,15 @@ export function AuthStatusBadge({ className = "" }: AuthStatusBadgeProps) {
             >
               <Sparkles className="h-3.5 w-3.5 text-primary" />
               <span>{t("archives")}</span>
+            </Link>
+
+            <Link
+              href="/presets"
+              onClick={() => setDropdownOpen(false)}
+              className="w-full text-left px-3 py-2 hover:bg-primary/20 flex items-center gap-2 text-foreground transition-colors"
+            >
+              <Save className="h-3.5 w-3.5 text-primary" />
+              <span>{t("presets")}</span>
             </Link>
 
             <button

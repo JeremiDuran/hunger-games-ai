@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const { arena, rules, tributes } = parsed.data;
+  const { arena, rules, tributes, rematchOf } = parsed.data;
 
   try {
     const cornucopiaDescription = arena.hazards.enableBloodbath
@@ -48,6 +48,7 @@ export async function POST(req: NextRequest) {
       arena,
       rules,
       tributes,
+      rematchOf,
       cornucopiaDescription,
     });
 

@@ -1,6 +1,8 @@
 import "server-only";
 
+import { savedGameToSetupDraft } from "@/lib/setup/from-saved-game";
 import { createClient } from "@/lib/supabase/server";
+import type { SetupDraft } from "@/types/setup";
 import { getCurrentUser } from "./session";
 
 /** Whether the signed-in user may open this game. A game in the trash stays closed until it is restored. */
@@ -17,4 +19,24 @@ export async function canOpenGame(gameId: string): Promise<boolean> {
     .maybeSingle()
     .throwOnError();
   return data !== null;
+}
+
+/** The setup of one of the user's own games, to play it again. Null when there is no such game outside the trash. */
+export async function loadGameSetup(gameId: string): Promise<{ title: string; draft: SetupDraft } | null> {
+  if (!(await getCurrentUser())) return null;
+
+  const supabase = await createClient();
+  const { data: game } = await supabase
+    .from("games")
+    .select(
+      "title, arena_name, arena_description, settings, tributes!tributes_game_id_fkey(id, name, district, gender, personality, physical_aspect, avatar_url)"
+    )
+    .eq("id", gameId)
+    .is("deleted_at", null)
+    .maybeSingle()
+    .throwOnError();
+  if (!game) return null;
+
+  const draft = savedGameToSetupDraft(game, game.tributes);
+  return draft && { title: game.title, draft };
 }

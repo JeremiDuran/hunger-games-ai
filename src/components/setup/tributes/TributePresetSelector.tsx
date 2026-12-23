@@ -9,6 +9,7 @@ import {
   Users,
   ChevronDown,
 } from "lucide-react";
+import { useApplyPreset } from "@/components/presets/use-apply-preset";
 import { useSetup } from "@/lib/setup/setup-context";
 import { TributesPerDistrict } from "@/types/setup";
 import {
@@ -33,7 +34,11 @@ export function TributeControlsBar() {
     clearAllTributes,
     resetTributesToDefault,
     gameStatus,
+    savedPresets,
   } = useSetup();
+  const tPresets = useTranslations("presets");
+  const { isPending, applyPreset } = useApplyPreset();
+  const savedRosters = savedPresets?.filter((preset) => preset.kind === "roster") ?? [];
   const isEditable = gameStatus === "setup";
 
   const handleTotalChange = useCallback(
@@ -160,6 +165,32 @@ export function TributeControlsBar() {
 
       {/* Right: Roster Actions (Clear Form, Reset to Canon) */}
       <div className="flex flex-wrap items-center gap-2.5 pt-2 xl:pt-0 border-t xl:border-t-0 border-border/40 justify-start xl:justify-end">
+        {/* The user's saved rosters. Always shows its label, because picking one is an action. */}
+        {savedRosters.length > 0 && (
+          <div className="relative w-full sm:w-52">
+            <select
+              value=""
+              onChange={(e) => applyPreset(e.target.value)}
+              disabled={!isEditable || isPending}
+              aria-label={tPresets("loadRoster")}
+              className="min-h-11 w-full appearance-none px-3 py-2 pr-8 clip-chamfer-xs bg-background border border-border focus:border-primary focus:ring-1 focus:ring-primary text-xs font-mono font-bold text-foreground transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              <option value="" disabled>
+                {tPresets("loadRoster")}
+              </option>
+              {savedRosters.map((preset) => (
+                <option key={preset.id} value={preset.id}>
+                  {preset.name}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              className="absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 pointer-events-none text-muted-foreground"
+              aria-hidden="true"
+            />
+          </div>
+        )}
+
         {/* Clear Form */}
         <button
           type="button"

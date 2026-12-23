@@ -44,10 +44,20 @@ describe("POST /api/game", () => {
     ["an empty object", "{}"],
     ["too few tributes", JSON.stringify({ ...validBody, tributes: TEST_TRIBUTES.slice(0, 2) })],
     ["an odd number of tributes", JSON.stringify({ ...validBody, tributes: TEST_TRIBUTES.slice(0, 23) })],
+    ["a malformed rematch ID", JSON.stringify({ ...validBody, rematchOf: "game-1" })],
     ["an unknown rule value", JSON.stringify({ ...validBody, rules: { ...TEST_RULES, pacing: "warp" } })],
   ])("returns 400 for %s and saves nothing", async (_label, body) => {
     expect((await post(body)).status).toBe(400);
     expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("links a rematch to its original game", async () => {
+    const rematchOf = "0b9f7a52-3c1d-4e8f-9a6b-1c2d3e4f5a6b";
+    expect((await post(JSON.stringify({ ...validBody, rematchOf }))).status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith(
+      "create_game",
+      expect.objectContaining({ p_game: expect.objectContaining({ rematch_of: rematchOf }) })
+    );
   });
 
   it("creates the game for the signed-in user, ignoring any owner in the body", async () => {

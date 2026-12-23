@@ -104,6 +104,7 @@ export function GameHubWorkspace({ gameId }: GameHubWorkspaceProps) {
 
       {/* Top Tactical Broadcast Bar */}
       <GameHubHeader
+        gameId={gameId}
         simulationTitle={game.title}
         arenaName={game.arena_name}
         status={game.status}

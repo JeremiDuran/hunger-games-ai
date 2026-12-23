@@ -11,6 +11,7 @@ import {
   Pencil,
   Play,
   Radio,
+  Repeat2,
   RotateCcw,
   Star,
   Trash2,
@@ -135,6 +136,14 @@ export function ArchiveCard({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-60">
                 <DropdownMenuGroup>
+                  <DropdownMenuItem
+                    className={MENU_ITEM_CLASS}
+                    render={<Link href={`/setup?from=${game.id}`} />}
+                    nativeButton={false}
+                  >
+                    <Repeat2 aria-hidden="true" />
+                    {t("actions.rematch")}
+                  </DropdownMenuItem>
                   <DropdownMenuItem className={MENU_ITEM_CLASS} onClick={() => setIsRenaming(true)}>
                     <Pencil aria-hidden="true" />
                     {t("actions.rename")}

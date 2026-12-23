@@ -8,7 +8,9 @@
     "retry": "Try again",
     "dismiss": "Dismiss",
     "close": "Close",
-    "or": "or"
+    "or": "or",
+    "save": "Save",
+    "cancel": "Cancel"
   },
   "a11y": {
     "skipToContent": "Skip to main content",
@@ -141,7 +143,8 @@
       "tokens": "{count} Tokens",
       "dossier": "Gamemaker Dossier",
       "archives": "Capitol Archives",
-      "logout": "Log Out"
+      "logout": "Log Out",
+      "presets": "My presets"
     }
   },
   "lobby": {
@@ -483,6 +486,11 @@
         "in_progress": "IN PROGRESS",
         "finished": "FINISHED"
       }
+    },
+    "source": {
+      "rematch": "Rematch of {name}: same arena, rules and tributes, but a new outcome. Change anything you like before launching.",
+      "preset": "Started from your preset {name}. Your own draft is kept until you change something.",
+      "missing": "That game or preset is not available, so this is your own draft."
     }
   },
   "arena": {
@@ -567,7 +575,8 @@
         "replay": "Replay from Start",
         "setupNew": "Setup New Game",
         "lobby": "Lobby",
-        "archives": "Archives"
+        "archives": "Archives",
+        "rematch": "Rematch"
       }
     },
     "victorBanner": {
@@ -794,7 +803,8 @@
       "trash": "Move to trash",
       "restore": "Restore",
       "undo": "Undo",
-      "delete": "Delete forever"
+      "delete": "Delete forever",
+      "rematch": "Rematch"
     },
     "done": {
       "archive": "{count, plural, one {Game archived} other {# games archived}}",
@@ -808,8 +818,6 @@
       "title": "Rename game",
       "description": "Choose a new title between {min} and {max} characters.",
       "label": "Title",
-      "save": "Save",
-      "cancel": "Cancel",
       "invalid": "The title must have between {min} and {max} characters."
     },
     "errors": {
@@ -851,5 +859,64 @@
     "body": "It may be in your trash, deleted, or belong to another account. If it is yours, sign in to the account that played it.",
     "openTrash": "Open the trash",
     "backToLobby": "Back to the lobby"
+  },
+  "presets": {
+    "metaTitle": "My Presets — Hunger Games AI",
+    "title": "My presets",
+    "subtitle": "Arenas and tribute rosters you saved to use again.",
+    "backToLobby": "Back to the lobby",
+    "mine": "My presets",
+    "loadRoster": "Load my roster",
+    "manage": "Manage presets",
+    "listHeading": "Presets",
+    "kinds": {
+      "arena": "Arenas and rules",
+      "roster": "Tribute rosters"
+    },
+    "contents": {
+      "arena": "Saves the broadcast title, arena, hazards and game rules.",
+      "roster": "Saves every tribute and the district layout."
+    },
+    "updated": "Updated {date}",
+    "use": "Use",
+    "useNamed": "Use {name}",
+    "renameNamed": "Rename {name}",
+    "deleteNamed": "Delete {name}",
+    "nameLabel": "Name",
+    "nameInvalid": "The name must have between {min} and {max} characters.",
+    "renameTitle": "Rename preset",
+    "save": {
+      "heading": "Use this setup again",
+      "body": "Save the arena or the roster as a preset for later games.",
+      "arena": "Save arena and rules",
+      "roster": "Save roster"
+    },
+    "delete": "Delete",
+    "deleteTitle": "Delete “{name}”?",
+    "deleteBody": "Games you already played with it stay as they are. This cannot be undone.",
+    "done": {
+      "save": "Preset “{name}” saved",
+      "load": "Preset “{name}” loaded",
+      "rename": "Preset renamed",
+      "delete": "Preset deleted"
+    },
+    "errors": {
+      "invalid": "This preset is not valid.",
+      "unauthorized": "Your session has ended. Sign in again to use your presets.",
+      "notFound": "This preset is not available any more.",
+      "nameTaken": "You already have a preset with this name.",
+      "limitReached": "You have reached the limit of 50 presets. Delete one to save another.",
+      "tooLarge": "This setup is too large to save as a preset.",
+      "failed": "Something went wrong. Try again."
+    },
+    "empty": {
+      "title": "No presets yet",
+      "body": "Save an arena or a roster from the last step of the setup.",
+      "cta": "Set up a game"
+    },
+    "loadError": {
+      "title": "Your presets could not be loaded",
+      "body": "They are still saved. Try again in a moment."
+    }
   }
 }

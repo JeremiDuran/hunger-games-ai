@@ -52,7 +52,8 @@ export function ThemeSidePanel() {
   const handleLanguageChange = (newLocale: "en" | "es") => {
     if (newLocale === currentLocale) return;
     startTransition(() => {
-      router.replace(pathname, { locale: newLocale });
+      // Keep filters and setup links, which live in the query string.
+      router.replace(`${pathname}${window.location.search}`, { locale: newLocale });
     });
   };
 

@@ -22,6 +22,7 @@ import {
   UtensilsCrossed,
   CloudLightning,
 } from "lucide-react";
+import { SavePresetSection } from "@/components/presets/SavePresetSection";
 import { useSetup } from "@/lib/setup/setup-context";
 import { useAuth } from "@/lib/auth/auth-context";
 import { useThemeEngine } from "@/lib/theme-context";
@@ -42,6 +43,8 @@ export function SetupSummaryWorkspace() {
     setActiveTab,
     validateArenaStep,
     validateTributesStep,
+    rematchOf,
+    savedPresets,
   } = useSetup();
   const { isPermanent, user, signInAnonymously } = useAuth();
   const { activePalette } = useThemeEngine();
@@ -95,7 +98,7 @@ export function SetupSummaryWorkspace() {
       const res = await fetch("/api/game", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ arena: arenaState, rules: rulesState, tributes }),
+        body: JSON.stringify({ arena: arenaState, rules: rulesState, tributes, rematchOf }),
       });
 
       const data = await res.json();
@@ -115,6 +118,7 @@ export function SetupSummaryWorkspace() {
     user,
     tributes,
     rulesState,
+    rematchOf,
     validateArenaStep,
     validateTributesStep,
     setActiveTab,
@@ -483,6 +487,8 @@ export function SetupSummaryWorkspace() {
           </div>
         </div>
       </section>
+
+      {savedPresets && <SavePresetSection />}
 
       {/* 4. Centered Command Action Zone at the Bottom */}
       <div className="pt-6 flex flex-col items-center justify-center space-y-4">

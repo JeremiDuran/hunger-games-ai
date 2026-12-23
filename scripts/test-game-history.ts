@@ -11,6 +11,7 @@ import assert from "node:assert/strict";
 import { advanceAndSavePhase, createAndSaveGame, GameWriteError, runPhase } from "../src/lib/persistence/game-writes";
 import { loadEventNarrative, saveNarrative } from "../src/lib/persistence/narratives";
 import { DEFAULT_RULES_STATE } from "../src/lib/schemas/setup";
+import { savedGameToSetupDraft } from "../src/lib/setup/from-saved-game";
 import type { ArenaSetupState } from "../src/types/setup";
 import {
   BENCHMARK_TRIBUTES,
@@ -148,7 +149,15 @@ async function checkLockdown(userId: string, gameId: string) {
     const seenEvents = await stranger.from("game_phase_events").select("id").eq("game_id", gameId).throwOnError();
     const renamed = await stranger.from("games").update({ title: "Stolen" }).eq("id", gameId).select("id").throwOnError();
     assert.deepEqual([seen.data, seenEvents.data, renamed.data], [[], [], []]);
-    pass("another user can neither see nor rename the game");
+    const { gameId: copyId } = await createAndSaveGame(admin, {
+      userId: data.user.id,
+      arena,
+      rules: DEFAULT_RULES_STATE,
+      tributes: BENCHMARK_TRIBUTES,
+      rematchOf: gameId,
+    });
+    assert.equal((await loadGameWith(stranger, copyId)).game.rematch_of, null);
+    pass("another user can neither see nor rename the game, nor link a rematch to it");
   } finally {
     const { error: cleanupError } = await admin.auth.admin.deleteUser(data.user.id);
     if (cleanupError) throw new Error(`CLEANUP FAILED for guest ${data.user.id}: ${cleanupError.message}`);
@@ -211,6 +220,47 @@ async function checkPurge(userId: string) {
   assert.equal(expected.length, 2);
   assert.deepEqual(left.map((game) => game.id).sort(), expected.map((game) => game.id).sort());
   pass("the clean-up deletes only games trashed over 30 days ago, and players cannot run it");
+}
+
+/** Sets up a finished game again from its saved rows, the way the setup page does. */
+async function createRematch(userId: string, gameId: string) {
+  const { game, roster } = await loadGame(gameId);
+  const draft = savedGameToSetupDraft(game, roster);
+  assert.ok(draft);
+  assert.deepEqual(draft.rules, DEFAULT_RULES_STATE, "mutts invented during play are left out");
+  assert.deepEqual(
+    draft.tributes.tributes.map((tribute) => tribute.name).sort(),
+    BENCHMARK_TRIBUTES.map((tribute) => tribute.name).sort()
+  );
+
+  const { gameId: rematchId } = await createAndSaveGame(admin, {
+    userId,
+    arena: draft.arena,
+    rules: draft.rules,
+    tributes: draft.tributes.tributes,
+    rematchOf: gameId,
+  });
+  const { data: listed } = await player.rpc("list_game_archive").throwOnError();
+  assert.equal(listed.find((row) => row.id === rematchId)?.rematch_title, game.title);
+  pass("a rematch copies the setup and links to its original");
+  return rematchId;
+}
+
+/** The admin client skips Row Level Security, but not the constraints and the trigger. */
+async function checkPresetRules(userId: string) {
+  const preset = (name: string) => ({ user_id: userId, kind: "arena", name, payload: {} });
+
+  const asGuest = await player.from("user_presets").insert(preset("Guest preset"));
+  assert.equal(asGuest.error?.code, "42501");
+
+  await admin.from("user_presets").insert(preset("Lava")).throwOnError();
+  assert.equal((await admin.from("user_presets").insert(preset("LAVA"))).error?.code, "23505");
+  const large = await admin.from("user_presets").insert({ ...preset("Large"), payload: { text: "x".repeat(140_000) } });
+  assert.equal(large.error?.code, "23514");
+
+  await admin.from("user_presets").insert(Array.from({ length: 49 }, (_, i) => preset(`Preset ${i}`))).throwOnError();
+  assert.equal((await admin.from("user_presets").insert(preset("One too many"))).error?.code, "PT409");
+  pass("guests cannot save presets; names are unique, size and number are limited");
 }
 
 /** Only a game that is already in the trash can be deleted for good. */
@@ -309,6 +359,7 @@ async function main() {
   try {
     await checkArchivePaging(userId);
     await checkPurge(userId);
+    await checkPresetRules(userId);
 
     let sawMutt = false;
     for (let round = 1; round <= MAX_GAMES && !sawMutt; round++) {
@@ -325,7 +376,11 @@ async function main() {
       const finished = await checkFinishedGame(gameId);
       assert.deepEqual(finished.settings, settings, "settings never change during play");
       sawMutt = finished.mutts > 0;
-      if (round === 1) await checkPermanentDelete(gameId);
+      if (round === 1) {
+        const rematchId = await createRematch(userId, gameId);
+        await checkPermanentDelete(gameId);
+        assert.equal((await loadGame(rematchId)).game.rematch_of, null, "a rematch outlives its original");
+      }
     }
     assert.ok(sawMutt, `No new mutt appeared in ${MAX_GAMES} games, so the main fix was not exercised`);
     pass("a game with new mutts is saved through to its finish");

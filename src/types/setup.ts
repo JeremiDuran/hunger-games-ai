@@ -90,3 +90,15 @@ export interface RulesSetupState {
   victoryCondition: VictoryCondition;
 }
 
+/** Everything the setup wizard needs to start a game. */
+export interface SetupDraft {
+  arena: ArenaSetupState;
+  rules: RulesSetupState;
+  tributes: TributesSetupState;
+}
+
+/** What a setup link asked to start from, instead of the user's own draft. */
+export type SetupSource =
+  | { type: "rematch"; gameId: string; name: string; draft: SetupDraft }
+  | { type: "preset"; name: string; draft: Partial<SetupDraft> }
+  | { type: "missing" };

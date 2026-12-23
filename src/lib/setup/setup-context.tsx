@@ -19,7 +19,10 @@ import {
   TributesPerDistrict,
   RulesSetupState,
   ArenaHazardSettings,
+  SetupDraft,
+  SetupSource,
 } from "@/types/setup";
+import type { PresetSummary } from "@/lib/dal/presets";
 import { ARENA_PRESETS } from "@/config/arena-presets";
 import {
   getDefaultTributesState,
@@ -202,6 +205,13 @@ interface SetupContextValue {
   updateRules: (updates: Partial<RulesSetupState>) => void;
   resetRulesToDefault: () => void;
 
+  // Saved games and presets
+  /** Game that this setup replays, if any. */
+  rematchOf: string | undefined;
+  /** Null for guests, who cannot save presets. */
+  savedPresets: PresetSummary[] | null;
+  applyDraft: (draft: Partial<SetupDraft>) => void;
+
   // Global Setup Meta
   isHydrated: boolean;
   draftStatus: DraftStatus;
@@ -211,17 +221,34 @@ interface SetupContextValue {
 
 const SetupContext = createContext<SetupContextValue | null>(null);
 
-export function SetupProvider({ children }: { children: ReactNode }) {
-  const [activeTab, setActiveTab] = useState<SetupTab>("arena");
-  const [customArenaState, setCustomArenaState] = useState<ArenaSetupState | null>(null);
+interface SetupProviderProps {
+  children: ReactNode;
+  /** Shown first when given. The user's own draft stays in storage until they change something. */
+  source?: SetupSource;
+  savedPresets: PresetSummary[] | null;
+}
+
+function getInitialTab(source: SetupSource | undefined): SetupTab {
+  if (source?.type === "rematch") return "summary";
+  return source?.type === "preset" && source.draft.tributes ? "tributes" : "arena";
+}
+
+export function SetupProvider({ children, source, savedPresets }: SetupProviderProps) {
+  const initialDraft: Partial<SetupDraft> = source && source.type !== "missing" ? source.draft : {};
+  const rematchOf = source?.type === "rematch" ? source.gameId : undefined;
+
+  const [activeTab, setActiveTab] = useState<SetupTab>(() => getInitialTab(source));
+  const [customArenaState, setCustomArenaState] = useState<ArenaSetupState | null>(initialDraft.arena ?? null);
   const [arenaTouched, setArenaTouched] = useState<
     Partial<Record<keyof ArenaSetupState, boolean>>
   >({});
 
-  const [customTributesState, setCustomTributesState] = useState<TributesSetupState | null>(null);
+  const [customTributesState, setCustomTributesState] = useState<TributesSetupState | null>(
+    initialDraft.tributes ?? null
+  );
   const [tributesTouched, setTributesTouched] = useState<Record<string, boolean>>({});
 
-  const [customRulesState, setCustomRulesState] = useState<RulesSetupState | null>(null);
+  const [customRulesState, setCustomRulesState] = useState<RulesSetupState | null>(initialDraft.rules ?? null);
 
   const rawArenaStorage = useSyncExternalStore(
     subscribeToStorage,
@@ -533,6 +560,24 @@ export function SetupProvider({ children }: { children: ReactNode }) {
     writeRulesDraftToStorage(DEFAULT_RULES_STATE);
   }, []);
 
+  /** Replaces the given steps, and saves them as the user's draft. */
+  const applyDraft = useCallback(({ arena, rules, tributes }: Partial<SetupDraft>) => {
+    if (arena) {
+      setCustomArenaState(arena);
+      writeArenaDraftToStorage(arena);
+      setArenaTouched({});
+    }
+    if (rules) {
+      setCustomRulesState(rules);
+      writeRulesDraftToStorage(rules);
+    }
+    if (tributes) {
+      setCustomTributesState(tributes);
+      writeTributesDraftToStorage(tributes);
+      setTributesTouched({});
+    }
+  }, []);
+
   const gameStatus: GameStatus = "setup";
 
   const value = useMemo<SetupContextValue>(
@@ -581,6 +626,10 @@ export function SetupProvider({ children }: { children: ReactNode }) {
       isRulesValid,
       updateRules,
       resetRulesToDefault,
+      // Saved games and presets
+      rematchOf,
+      savedPresets,
+      applyDraft,
       // Global
       isHydrated,
       draftStatus,
@@ -617,6 +666,9 @@ export function SetupProvider({ children }: { children: ReactNode }) {
       isRulesValid,
       updateRules,
       resetRulesToDefault,
+      rematchOf,
+      savedPresets,
+      applyDraft,
       isHydrated,
       draftStatus,
       gameStatus,

@@ -17,13 +17,16 @@ import { BackgroundRulesTactical } from "@/components/setup/backgrounds/Backgrou
 import { BackgroundSummaryWarRoom } from "@/components/setup/backgrounds/BackgroundSummaryWarRoom";
 import { SetupSummaryWorkspace } from "@/components/setup/summary/SetupSummaryWorkspace";
 import { ThemeSidePanel } from "@/components/disclaimer/ThemeSidePanel";
+import { SetupNotice } from "@/components/setup/SetupNotice";
 import { useThemeEngine } from "@/lib/theme-context";
+import type { PresetSummary } from "@/lib/dal/presets";
+import type { SetupSource } from "@/types/setup";
 
 if (typeof window !== "undefined") {
   gsap.registerPlugin(useGSAP);
 }
 
-function SetupStagingContent() {
+function SetupStagingContent({ source }: { source?: SetupSource }) {
   const t = useTranslations("setup");
   const containerRef = useRef<HTMLDivElement>(null);
   const {
@@ -203,6 +206,8 @@ function SetupStagingContent() {
         tabIndex={-1}
         className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10 z-20 outline-none space-y-8"
       >
+        {source && <SetupNotice source={source} />}
+
         {/* Hero Header */}
         {activeTab !== "summary" && (
           <div className="setup-hero pb-2 border-b border-border/60">
@@ -332,10 +337,15 @@ function SetupStagingContent() {
   );
 }
 
-export default function SetupPage() {
+interface SetupWorkspaceProps {
+  source?: SetupSource;
+  savedPresets: PresetSummary[] | null;
+}
+
+export function SetupWorkspace({ source, savedPresets }: SetupWorkspaceProps) {
   return (
-    <SetupProvider>
-      <SetupStagingContent />
+    <SetupProvider source={source} savedPresets={savedPresets}>
+      <SetupStagingContent source={source} />
     </SetupProvider>
   );
 }

@@ -8,7 +8,9 @@
     "retry": "Reintentar",
     "dismiss": "Cerrar",
     "close": "Cerrar",
-    "or": "o"
+    "or": "o",
+    "save": "Guardar",
+    "cancel": "Cancelar"
   },
   "a11y": {
     "skipToContent": "Saltar al contenido principal",
@@ -141,7 +143,8 @@
       "tokens": "{count} Fichas",
       "dossier": "Expediente de Creador",
       "archives": "Archivos del Capitolio",
-      "logout": "Cerrar Sesión"
+      "logout": "Cerrar Sesión",
+      "presets": "Mis ajustes guardados"
     }
   },
   "lobby": {
@@ -483,6 +486,11 @@
         "in_progress": "EN PROGRESO",
         "finished": "FINALIZADO"
       }
+    },
+    "source": {
+      "rematch": "Revancha de {name}: misma arena, reglas y tributos, pero con un resultado nuevo. Cambia lo que quieras antes de empezar.",
+      "preset": "Has empezado con tu ajuste guardado {name}. Tu borrador se conserva hasta que cambies algo.",
+      "missing": "Esa partida o ese ajuste no está disponible, así que este es tu propio borrador."
     }
   },
   "arena": {
@@ -567,7 +575,8 @@
         "replay": "Repetir desde el Inicio",
         "setupNew": "Configurar Nueva Partida",
         "lobby": "Lobby",
-        "archives": "Archivos"
+        "archives": "Archivos",
+        "rematch": "Revancha"
       }
     },
     "victorBanner": {
@@ -794,7 +803,8 @@
       "trash": "Mover a la papelera",
       "restore": "Restaurar",
       "undo": "Deshacer",
-      "delete": "Eliminar para siempre"
+      "delete": "Eliminar para siempre",
+      "rematch": "Revancha"
     },
     "done": {
       "archive": "{count, plural, one {Partida archivada} other {# partidas archivadas}}",
@@ -808,8 +818,6 @@
       "title": "Cambiar nombre de la partida",
       "description": "Elige un título nuevo de entre {min} y {max} caracteres.",
       "label": "Título",
-      "save": "Guardar",
-      "cancel": "Cancelar",
       "invalid": "El título debe tener entre {min} y {max} caracteres."
     },
     "errors": {
@@ -851,5 +859,64 @@
     "body": "Puede estar en tu papelera, haberse eliminado o pertenecer a otra cuenta. Si es tuya, inicia sesión con la cuenta que la jugó.",
     "openTrash": "Abrir la papelera",
     "backToLobby": "Volver al lobby"
+  },
+  "presets": {
+    "metaTitle": "Mis ajustes guardados — Hunger Games AI",
+    "title": "Mis ajustes guardados",
+    "subtitle": "Arenas y listas de tributos que guardaste para volver a usarlas.",
+    "backToLobby": "Volver al lobby",
+    "mine": "Mis ajustes guardados",
+    "loadRoster": "Cargar mi lista",
+    "manage": "Gestionar ajustes",
+    "listHeading": "Ajustes guardados",
+    "kinds": {
+      "arena": "Arenas y reglas",
+      "roster": "Listas de tributos"
+    },
+    "contents": {
+      "arena": "Guarda el título, la arena, los peligros y las reglas del juego.",
+      "roster": "Guarda todos los tributos y el reparto por distritos."
+    },
+    "updated": "Actualizado el {date}",
+    "use": "Usar",
+    "useNamed": "Usar {name}",
+    "renameNamed": "Cambiar nombre de {name}",
+    "deleteNamed": "Eliminar {name}",
+    "nameLabel": "Nombre",
+    "nameInvalid": "El nombre debe tener entre {min} y {max} caracteres.",
+    "renameTitle": "Cambiar nombre del ajuste",
+    "save": {
+      "heading": "Vuelve a usar esta configuración",
+      "body": "Guarda la arena o la lista de tributos para otras partidas.",
+      "arena": "Guardar arena y reglas",
+      "roster": "Guardar lista"
+    },
+    "delete": "Eliminar",
+    "deleteTitle": "¿Eliminar «{name}»?",
+    "deleteBody": "Las partidas que ya jugaste con este ajuste no cambian. No se puede deshacer.",
+    "done": {
+      "save": "Ajuste «{name}» guardado",
+      "load": "Ajuste «{name}» cargado",
+      "rename": "Nombre cambiado",
+      "delete": "Ajuste eliminado"
+    },
+    "errors": {
+      "invalid": "Este ajuste no es válido.",
+      "unauthorized": "Tu sesión ha terminado. Vuelve a iniciar sesión para usar tus ajustes.",
+      "notFound": "Este ajuste ya no está disponible.",
+      "nameTaken": "Ya tienes un ajuste con este nombre.",
+      "limitReached": "Has llegado al límite de 50 ajustes. Elimina uno para guardar otro.",
+      "tooLarge": "Esta configuración es demasiado grande para guardarla.",
+      "failed": "Algo salió mal. Inténtalo de nuevo."
+    },
+    "empty": {
+      "title": "Todavía no hay ajustes guardados",
+      "body": "Guarda una arena o una lista desde el último paso de la configuración.",
+      "cta": "Configurar una partida"
+    },
+    "loadError": {
+      "title": "No se pudieron cargar tus ajustes",
+      "body": "Siguen guardados. Inténtalo de nuevo en un momento."
+    }
   }
 }

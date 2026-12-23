@@ -7,6 +7,7 @@ import {
   Play,
   RotateCcw,
   PlusCircle,
+  Repeat2,
   ArrowLeft,
   FolderArchive,
   Flame,
@@ -16,6 +17,7 @@ import { useTranslations } from "next-intl";
 import { useAuth } from "@/lib/auth/auth-context";
 
 interface GameHubHeaderProps {
+  gameId: string;
   simulationTitle: string;
   arenaName: string;
   status: "setup" | "in_progress" | "finished";
@@ -26,6 +28,7 @@ interface GameHubHeaderProps {
 }
 
 export function GameHubHeader({
+  gameId,
   simulationTitle,
   arenaName,
   status,
@@ -117,6 +120,16 @@ export function GameHubHeader({
               </>
             )}
           </Link>
+
+          {isFinished && (
+            <Link
+              href={`/setup?from=${gameId}`}
+              className="inline-flex min-h-11 items-center gap-1.5 px-3 py-2 clip-chamfer-xs bg-muted/80 hover:bg-muted border border-border text-foreground hover:text-primary font-mono font-bold text-xs uppercase tracking-wider transition-colors"
+            >
+              <Repeat2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t("cta.rematch")}</span>
+            </Link>
+          )}
 
           {/* Only registered users have archives */}
           {isPermanent && (
