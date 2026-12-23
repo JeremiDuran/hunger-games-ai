@@ -103,7 +103,7 @@ function ToastAction({
     <ToastPrimitive.Action
       data-slot="toast-action"
       render={render}
-      className={cn("shrink-0", className)}
+      className={cn("min-h-11 shrink-0 px-3", className)}
       {...props}
     />
   )

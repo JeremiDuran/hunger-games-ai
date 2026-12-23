@@ -22,7 +22,7 @@ export interface EventNarrative {
   request: NarrativeRequest;
 }
 
-/** Returns null when the event does not exist or the client may not see it. */
+/** Returns null when the event does not exist, its game is in the trash, or the client may not see it. */
 export async function loadEventNarrative(
   client: DbClient,
   { gameId, eventId }: EventRef
@@ -32,6 +32,7 @@ export async function loadEventNarrative(
     .select("*, game:games!inner(title, arena_name, arena_description, settings)")
     .eq("id", eventId)
     .eq("game_id", gameId)
+    .is("game.deleted_at", null)
     .maybeSingle()
     .throwOnError();
   if (!event) return null;

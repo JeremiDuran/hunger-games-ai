@@ -28,6 +28,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Link } from "@/i18n/navigation";
+import { trashDaysLeft } from "@/lib/archives/trash";
 import type { ArchivedGame } from "@/lib/dal/archives";
 import type { GameMove } from "@/lib/schemas/archives";
 import { cn } from "@/lib/utils";
@@ -45,11 +46,11 @@ const MENU_ITEM_CLASS = "min-h-11 gap-2 px-3";
 interface ArchiveCardProps {
   game: ArchivedGame;
   now: Date;
-  isTrashed: boolean;
   isSelected: boolean;
   isMoving: boolean;
   onSelect: (isSelected: boolean) => void;
   onMove: (move: GameMove) => void;
+  onDelete: () => void;
   /** Called when removing the star also removes the card from the list. */
   onUnfavorite?: () => void;
 }
@@ -57,11 +58,11 @@ interface ArchiveCardProps {
 export function ArchiveCard({
   game,
   now,
-  isTrashed,
   isSelected,
   isMoving,
   onSelect,
   onMove,
+  onDelete,
   onUnfavorite,
 }: ArchiveCardProps) {
   const t = useTranslations("archives");
@@ -72,6 +73,7 @@ export function ArchiveCard({
   const { isPending: isSavingFavorite, run } = useArchiveAction();
 
   const { title, victors } = game;
+  const deletedAt = game.deletedAt && new Date(game.deletedAt);
   const isFinished = game.status === "finished";
   const StatusIcon = STATUS_ICONS[game.status];
   const lastPlayedAt = new Date(game.lastPlayedAt);
@@ -112,7 +114,7 @@ export function ArchiveCard({
           {t(`status.${game.status}`)}
         </span>
 
-        {!isTrashed && (
+        {!deletedAt && (
           <div className="ml-auto flex">
             <Button
               variant="ghost"
@@ -200,20 +202,38 @@ export function ArchiveCard({
             </dd>
           </div>
         )}
+        {deletedAt && (
+          <div className="col-span-full">
+            <dt className="text-xs text-muted-foreground">{t("card.timeLeft")}</dt>
+            <dd className="font-mono font-bold">{t("card.daysLeft", { days: trashDaysLeft(deletedAt, now) })}</dd>
+          </div>
+        )}
       </dl>
 
       <div className="mt-auto flex flex-wrap gap-2">
-        {isTrashed ? (
-          <Button
-            variant="outline"
-            className="min-h-11 flex-1"
-            aria-describedby={titleId}
-            disabled={isMoving}
-            onClick={() => onMove("restore")}
-          >
-            <ArchiveRestore data-icon="inline-start" aria-hidden="true" />
-            {t("actions.restore")}
-          </Button>
+        {deletedAt ? (
+          <>
+            <Button
+              variant="outline"
+              className="min-h-11 flex-1"
+              aria-describedby={titleId}
+              disabled={isMoving}
+              onClick={() => onMove("restore")}
+            >
+              <ArchiveRestore data-icon="inline-start" aria-hidden="true" />
+              {t("actions.restore")}
+            </Button>
+            <Button
+              variant="destructive"
+              className="min-h-11 flex-1"
+              aria-describedby={titleId}
+              disabled={isMoving}
+              onClick={onDelete}
+            >
+              <Trash2 data-icon="inline-start" aria-hidden="true" />
+              {t("actions.delete")}
+            </Button>
+          </>
         ) : (
           <>
             <Link

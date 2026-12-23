@@ -37,11 +37,12 @@ export async function GET(req: NextRequest, context: RouteContext) {
       );
     }
 
-    // 1. Fetch game record (enforces RLS)
+    // 1. Fetch game record (enforces RLS). A game in the trash counts as missing.
     const { data: game, error: gameError } = await supabase
       .from("games")
       .select("*")
       .eq("id", gameId)
+      .is("deleted_at", null)
       .single();
 
     if (gameError || !game) {

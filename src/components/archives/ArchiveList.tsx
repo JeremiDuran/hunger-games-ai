@@ -10,7 +10,11 @@ import { toast } from "@/components/ui/toast";
 import type { ArchivedGame } from "@/lib/dal/archives";
 import type { ArchiveView, GameMove } from "@/lib/schemas/archives";
 import { ArchiveCard } from "./ArchiveCard";
+import { DeleteGamesDialog } from "./DeleteGamesDialog";
 import { useArchiveAction } from "./use-archive-action";
+
+/** Longer than other messages, so there is time to reach the Undo button. */
+const UNDO_TIMEOUT_MS = 10_000;
 
 const MOVE_ICONS: Record<GameMove, LucideIcon> = {
   archive: Archive,
@@ -34,11 +38,15 @@ export function ArchiveList({ games, view, now }: ArchiveListProps) {
   const t = useTranslations("archives");
   const { isPending, run } = useArchiveAction();
   const [checkedIds, setCheckedIds] = useState<ReadonlySet<string>>(new Set());
+  const [gamesToDelete, setGamesToDelete] = useState<ArchivedGame[]>([]);
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const hasDeletedRef = useRef(false);
   const selectAllId = useId();
 
   // Games can leave the list after an action, so only count the ones still on screen.
-  const selectedIds = games.filter((game) => checkedIds.has(game.id)).map((game) => game.id);
+  const selectedGames = games.filter((game) => checkedIds.has(game.id));
+  const selectedIds = selectedGames.map((game) => game.id);
 
   const toggle = (gameId: string, isChecked: boolean) => {
     const next = new Set(checkedIds);
@@ -50,15 +58,41 @@ export function ArchiveList({ games, view, now }: ArchiveListProps) {
   // The button that was pressed may be gone, so keep keyboard focus inside the list.
   const focusList = () => headingRef.current?.focus();
 
+  const showMoved = (gameIds: string[], gameMove: GameMove, count: number) => {
+    const title = t(`done.${gameMove}`, { count });
+    if (gameMove !== "trash") {
+      toast.add({ type: "success", title });
+      return;
+    }
+    const toastId = toast.add({
+      type: "success",
+      title,
+      timeout: UNDO_TIMEOUT_MS,
+      actionProps: {
+        children: t("actions.undo"),
+        onClick: () => {
+          toast.close(toastId);
+          move(gameIds, "restore");
+        },
+      },
+    });
+  };
+
   const move = (gameIds: string[], gameMove: GameMove) =>
     run(
       () => moveGames({ gameIds, move: gameMove }),
       (count) => {
         setCheckedIds(new Set());
-        toast.add({ type: "success", title: t(`done.${gameMove}`, { count }) });
+        showMoved(gameIds, gameMove, count);
         focusList();
       }
     );
+
+  const askToDelete = (gamesToConfirm: ArchivedGame[]) => {
+    hasDeletedRef.current = false;
+    setGamesToDelete(gamesToConfirm);
+    setIsConfirmingDelete(true);
+  };
 
   return (
     <section aria-busy={isPending} className="flex flex-col gap-4">
@@ -116,6 +150,17 @@ export function ArchiveList({ games, view, now }: ArchiveListProps) {
                 </Button>
               );
             })}
+            {view === "trash" && (
+              <Button
+                variant="destructive"
+                className="min-h-11 px-3"
+                disabled={isPending}
+                onClick={() => askToDelete(selectedGames)}
+              >
+                <Trash2 data-icon="inline-start" aria-hidden="true" />
+                {t("actions.delete")}
+              </Button>
+            )}
           </div>
         )}
       </div>
@@ -126,16 +171,30 @@ export function ArchiveList({ games, view, now }: ArchiveListProps) {
             <ArchiveCard
               game={game}
               now={now}
-              isTrashed={view === "trash"}
               isSelected={checkedIds.has(game.id)}
               isMoving={isPending}
               onSelect={(isChecked) => toggle(game.id, isChecked)}
               onMove={(gameMove) => move([game.id], gameMove)}
+              onDelete={() => askToDelete([game])}
               onUnfavorite={view === "favorites" ? focusList : undefined}
             />
           </li>
         ))}
       </ul>
+
+      {gamesToDelete.length > 0 && (
+        <DeleteGamesDialog
+          games={gamesToDelete}
+          isOpen={isConfirmingDelete}
+          onOpenChange={setIsConfirmingDelete}
+          onDeleted={() => {
+            hasDeletedRef.current = true;
+            setIsConfirmingDelete(false);
+          }}
+          // The button that opened the dialog is gone once its games are deleted.
+          finalFocus={() => (hasDeletedRef.current ? headingRef.current : true)}
+        />
+      )}
     </section>
   );
 }

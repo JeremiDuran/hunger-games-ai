@@ -2,12 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 vi.mock("@/lib/dal/session", () => ({ getCurrentUser: vi.fn() }));
-vi.mock("@/lib/dal/archives", () => ({ curateGames: vi.fn() }));
+vi.mock("@/lib/dal/archives", () => ({ curateGames: vi.fn(), deleteTrashedGames: vi.fn() }));
 
 import { refresh } from "next/cache";
-import { curateGames } from "@/lib/dal/archives";
+import { curateGames, deleteTrashedGames } from "@/lib/dal/archives";
 import { getCurrentUser } from "@/lib/dal/session";
-import { moveGames, renameGame, setFavorite } from "../actions";
+import { deleteGames, moveGames, renameGame, setFavorite } from "../actions";
 
 const gameId = "0b9f7a52-3c1d-4e8f-9a6b-1c2d3e4f5a6b";
 
@@ -15,6 +15,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(getCurrentUser).mockResolvedValue({ id: "user-1", isAnonymous: false });
   vi.mocked(curateGames).mockResolvedValue(1);
+  vi.mocked(deleteTrashedGames).mockResolvedValue(1);
 });
 
 describe("archive actions", () => {
@@ -39,16 +40,26 @@ describe("archive actions", () => {
     expect(curateGames).toHaveBeenCalledWith("user-1", [gameId], changes);
   });
 
+  it("deletes games for good and refreshes the list", async () => {
+    expect(await deleteGames({ gameIds: [gameId] })).toEqual({ ok: true, count: 1 });
+    expect(deleteTrashedGames).toHaveBeenCalledWith("user-1", [gameId]);
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
   it.each([null, { id: "guest", isAnonymous: true }])("refuses %o", async (user) => {
     vi.mocked(getCurrentUser).mockResolvedValue(user);
     expect(await moveGames({ gameIds: [gameId], move: "trash" })).toEqual({ ok: false, error: "unauthorized" });
+    expect(await deleteGames({ gameIds: [gameId] })).toEqual({ ok: false, error: "unauthorized" });
     expect(curateGames).not.toHaveBeenCalled();
+    expect(deleteTrashedGames).not.toHaveBeenCalled();
   });
 
   it("refuses invalid input", async () => {
     expect(await renameGame({ gameId, title: "x" })).toEqual({ ok: false, error: "invalid" });
     expect(await moveGames({ gameIds: ["not-a-uuid"], move: "trash" })).toEqual({ ok: false, error: "invalid" });
+    expect(await deleteGames({ gameIds: [] })).toEqual({ ok: false, error: "invalid" });
     expect(curateGames).not.toHaveBeenCalled();
+    expect(deleteTrashedGames).not.toHaveBeenCalled();
   });
 
   it("reports a game that is gone, and refreshes the outdated list", async () => {

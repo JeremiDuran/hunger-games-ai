@@ -63,6 +63,7 @@ describe("loadEventNarrative", () => {
     const narrative = await loadEventNarrative(client, ref);
 
     expect(requests[0].url.searchParams.get("game_id")).toBe("eq.game-1");
+    expect(requests[0].url.searchParams.get("game.deleted_at")).toBe("is.null");
     expect(narrative?.savedText).toBe("");
     expect(narrative?.request).toMatchObject({
       simulationTitle: "The Lava Trials",

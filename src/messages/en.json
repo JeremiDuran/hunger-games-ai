@@ -755,7 +755,8 @@
       "heading": "Games",
       "nextPage": "Next page",
       "firstPage": "Back to first page",
-      "pagination": "Pages"
+      "pagination": "Pages",
+      "trashNotice": "Games are deleted forever after {days} days in the trash. Restore a game to open it again."
     },
     "selection": {
       "selectAll": "Select all on this page",
@@ -782,21 +783,26 @@
       "openHub": "Open hub",
       "addFavorite": "Add {title} to favourites",
       "removeFavorite": "Remove {title} from favourites",
-      "moreActions": "More actions for {title}"
+      "moreActions": "More actions for {title}",
+      "timeLeft": "Deleted forever in",
+      "daysLeft": "{days, plural, =0 {Less than a day} one {# day} other {# days}}"
     },
     "actions": {
       "rename": "Rename",
       "archive": "Archive",
       "unarchive": "Move out of archive",
       "trash": "Move to trash",
-      "restore": "Restore"
+      "restore": "Restore",
+      "undo": "Undo",
+      "delete": "Delete forever"
     },
     "done": {
       "archive": "{count, plural, one {Game archived} other {# games archived}}",
       "unarchive": "{count, plural, one {Game moved out of the archive} other {# games moved out of the archive}}",
       "trash": "{count, plural, one {Game moved to trash} other {# games moved to trash}}",
       "restore": "{count, plural, one {Game restored} other {# games restored}}",
-      "rename": "Game renamed"
+      "rename": "Game renamed",
+      "delete": "{count, plural, one {Game deleted forever} other {# games deleted forever}}"
     },
     "rename": {
       "title": "Rename game",
@@ -833,6 +839,17 @@
     "loadError": {
       "title": "Your games could not be loaded",
       "body": "They are still saved. Try again in a moment."
+    },
+    "delete": {
+      "title": "{count, plural, one {Delete “{title}” forever?} other {Delete # games forever?}}",
+      "description": "{count, plural, one {The game, its tributes and its whole story will be deleted. This cannot be undone.} other {The games, their tributes and their stories will be deleted. This cannot be undone.}}",
+      "cancel": "Cancel"
     }
+  },
+  "gameNotFound": {
+    "title": "Game not available",
+    "body": "It may be in your trash, deleted, or belong to another account. If it is yours, sign in to the account that played it.",
+    "openTrash": "Open the trash",
+    "backToLobby": "Back to the lobby"
   }
 }

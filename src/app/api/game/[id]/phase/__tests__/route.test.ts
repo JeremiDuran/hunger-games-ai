@@ -71,7 +71,7 @@ describe("Route Handler: /api/game/[id]/phase", () => {
       from: vi.fn().mockReturnValue({
         select: vi.fn().mockReturnValue({
           eq: vi.fn().mockReturnValue({
-            single: vi.fn().mockResolvedValueOnce({ data: null, error: { message: "Not found" } }),
+            is: vi.fn().mockReturnValue({ single: vi.fn().mockResolvedValueOnce({ data: null, error: { message: "Not found" } }) }),
           }),
         }),
       }),
@@ -95,14 +95,14 @@ describe("Route Handler: /api/game/[id]/phase", () => {
       from: vi.fn().mockReturnValue({
         select: vi.fn().mockReturnValue({
           eq: vi.fn().mockReturnValue({
-            single: vi.fn().mockResolvedValueOnce({
+            is: vi.fn().mockReturnValue({ single: vi.fn().mockResolvedValueOnce({
               data: {
                 id: mockGameId,
                 status: "finished",
                 winner_id: "tribute-1",
               },
               error: null,
-            }),
+            }) }),
           }),
         }),
       }),
@@ -189,7 +189,7 @@ describe("Route Handler: /api/game/[id]/phase", () => {
           return {
             select: vi.fn().mockReturnValue({
               eq: vi.fn().mockReturnValue({
-                single: vi.fn().mockResolvedValue({ data: mockGameRow, error: null }),
+                is: vi.fn().mockReturnValue({ single: vi.fn().mockResolvedValue({ data: mockGameRow, error: null }) }),
               }),
             }),
           };
@@ -280,6 +280,11 @@ describe("Route Handler: /api/game/[id]/phase", () => {
       from: vi.fn().mockReturnValue({
         select: vi.fn().mockReturnValue({
           eq: vi.fn().mockReturnValue({
+            is: vi.fn().mockReturnValue({
+              maybeSingle: vi.fn().mockReturnValue({
+                throwOnError: vi.fn().mockResolvedValue({ data: { id: mockGameId } }),
+              }),
+            }),
             order: vi.fn().mockResolvedValue({ data: mockPhases, error: null }),
           }),
         }),

@@ -65,11 +65,12 @@ export async function POST(req: NextRequest, context: RouteContext) {
     );
   }
 
-  // Row Level Security limits this read to the user's own games.
+  // Row Level Security limits this read to the user's own games. A game in the trash counts as missing.
   const { data: gameRow, error: gameError } = await supabase
     .from("games")
     .select("*")
     .eq("id", gameId)
+    .is("deleted_at", null)
     .single();
 
   if (gameError || !gameRow) {
@@ -175,6 +176,18 @@ export async function GET(req: NextRequest, context: RouteContext) {
         { error: "Unauthorized: User must be signed in to view game history" },
         { status: 401 }
       );
+    }
+
+    const { data: game } = await supabase
+      .from("games")
+      .select("id")
+      .eq("id", gameId)
+      .is("deleted_at", null)
+      .maybeSingle()
+      .throwOnError();
+
+    if (!game) {
+      return NextResponse.json({ error: "Game not found or access denied" }, { status: 404 });
     }
 
     const { data: phases, error: phasesError } = await supabase

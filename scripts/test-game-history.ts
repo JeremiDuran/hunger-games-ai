@@ -9,7 +9,7 @@
 
 import assert from "node:assert/strict";
 import { advanceAndSavePhase, createAndSaveGame, GameWriteError, runPhase } from "../src/lib/persistence/game-writes";
-import { saveNarrative } from "../src/lib/persistence/narratives";
+import { loadEventNarrative, saveNarrative } from "../src/lib/persistence/narratives";
 import { DEFAULT_RULES_STATE } from "../src/lib/schemas/setup";
 import type { ArenaSetupState } from "../src/types/setup";
 import {
@@ -162,6 +162,57 @@ async function checkLockdown(userId: string, gameId: string) {
   pass("the server saves a narrative once and never overwrites it");
 }
 
+/** A trashed game cannot be played or narrated until it is restored. */
+async function checkTrashedGameIsClosed(userId: string, gameId: string) {
+  const { phases, engineState } = await loadGame(gameId);
+  const [event] = await loadPhaseEvents(player, phases[0].id);
+  const ref = { gameId, eventId: event.id };
+
+  await player.from("games").update({ deleted_at: new Date().toISOString() }).eq("id", gameId).throwOnError();
+  assert.equal(await loadEventNarrative(player, ref), null);
+  await assert.rejects(
+    advanceAndSavePhase(admin, { userId, gameState: engineState() }),
+    (error) => error instanceof GameWriteError && error.code === "not_found"
+  );
+
+  await player.from("games").update({ deleted_at: null }).eq("id", gameId).throwOnError();
+  assert.ok(await loadEventNarrative(player, ref));
+  pass("a trashed game cannot be played or narrated until it is restored");
+}
+
+/** Runs the same clean-up as the daily job. */
+async function checkPurge(userId: string) {
+  const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+  const { data: created } = await admin
+    .from("games")
+    .insert(
+      [null, daysAgo(29), daysAgo(31)].map((deleted_at) => ({
+        user_id: userId,
+        title: "Purge check",
+        arena_name: "Purge Arena",
+        arena_description: "Rows that only exist to be purged.",
+        tribute_count: 24,
+        deleted_at,
+      }))
+    )
+    .select("id, deleted_at")
+    .throwOnError();
+
+  const attempt = await player.rpc("purge_trashed_games");
+  assert.equal(attempt.error?.code, "42501");
+
+  await admin.rpc("purge_trashed_games").throwOnError();
+  const { data: left } = await admin
+    .from("games")
+    .select("id")
+    .in("id", created.map((game) => game.id))
+    .throwOnError();
+  const expected = created.filter((game) => !game.deleted_at || Date.parse(game.deleted_at) > Date.parse(daysAgo(30)));
+  assert.equal(expected.length, 2);
+  assert.deepEqual(left.map((game) => game.id).sort(), expected.map((game) => game.id).sort());
+  pass("the clean-up deletes only games trashed over 30 days ago, and players cannot run it");
+}
+
 /** Only a game that is already in the trash can be deleted for good. */
 async function checkPermanentDelete(gameId: string) {
   const early = await player.from("games").delete().eq("id", gameId).select("id").throwOnError();
@@ -257,6 +308,7 @@ async function main() {
 
   try {
     await checkArchivePaging(userId);
+    await checkPurge(userId);
 
     let sawMutt = false;
     for (let round = 1; round <= MAX_GAMES && !sawMutt; round++) {
@@ -266,6 +318,7 @@ async function main() {
       if (round === 1) {
         await checkSaveSafety(userId, gameId);
         await checkLockdown(userId, gameId);
+        await checkTrashedGameIsClosed(userId, gameId);
       }
 
       await playToTheEnd(userId, gameId);

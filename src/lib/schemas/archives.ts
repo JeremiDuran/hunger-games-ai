@@ -62,12 +62,17 @@ export const setFavoriteSchema = z.object({
   isFavorite: z.boolean(),
 });
 
+const gameIdsSchema = z.array(gameIdSchema).min(1).max(MAX_GAMES_PER_ACTION);
+
 export const moveGamesSchema = z.object({
-  gameIds: z.array(gameIdSchema).min(1).max(MAX_GAMES_PER_ACTION),
+  gameIds: gameIdsSchema,
   move: z.enum(["archive", "unarchive", "trash", "restore"]),
 });
+
+export const deleteGamesSchema = z.object({ gameIds: gameIdsSchema });
 
 export type RenameGameInput = z.input<typeof renameGameSchema>;
 export type SetFavoriteInput = z.input<typeof setFavoriteSchema>;
 export type MoveGamesInput = z.input<typeof moveGamesSchema>;
+export type DeleteGamesInput = z.input<typeof deleteGamesSchema>;
 export type GameMove = MoveGamesInput["move"];

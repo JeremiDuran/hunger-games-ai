@@ -20,6 +20,8 @@ export interface ArchivedGame {
   isFavorite: boolean;
   isArchived: boolean;
   lastPlayedAt: string;
+  /** Set while the game is in the trash. */
+  deletedAt: string | null;
   /** Two for a shared win, none for a draw or an unfinished game. */
   victors: z.infer<typeof victorsSchema>;
   rematchOf: { id: string; title: string } | null;
@@ -39,8 +41,9 @@ function toArchivedGame(row: ArchiveRow): ArchivedGame {
     isFavorite: row.is_favorite,
     isArchived: Boolean(row.archived_at),
     lastPlayedAt: row.last_played_at,
+    deletedAt: row.deleted_at,
     victors: victorsSchema.parse(row.victors),
-    // Generated types miss that these two are null for a game that is not a rematch.
+    // Generated types miss that the rematch columns, deleted_at and archived_at can be null.
     rematchOf: row.rematch_of ? { id: row.rematch_of, title: row.rematch_title } : null,
   };
 }
@@ -92,6 +95,20 @@ export async function curateGames(userId: string, gameIds: string[], changes: Ga
     .update(changes)
     .eq("user_id", userId)
     .in("id", gameIds)
+    .select("id")
+    .throwOnError();
+  return data.length;
+}
+
+/** Deletes games for good, with everything in them. Only games in the trash qualify. Returns how many were deleted. */
+export async function deleteTrashedGames(userId: string, gameIds: string[]): Promise<number> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("games")
+    .delete()
+    .eq("user_id", userId)
+    .in("id", gameIds)
+    .not("deleted_at", "is", null)
     .select("id")
     .throwOnError();
   return data.length;

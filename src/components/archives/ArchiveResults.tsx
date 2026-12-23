@@ -2,6 +2,7 @@ import { Archive, SearchX, Trash2, type LucideIcon } from "lucide-react";
 import { getNow, getTranslations } from "next-intl/server";
 import { buttonVariants } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
+import { TRASH_RETENTION_DAYS } from "@/lib/archives/trash";
 import { listArchivedGames } from "@/lib/dal/archives";
 import { archiveHref, type ArchiveSearch } from "@/lib/schemas/archives";
 import { cn } from "@/lib/utils";
@@ -45,6 +46,9 @@ export async function ArchiveResults({ search }: { search: ArchiveSearch }) {
 
   return (
     <div className="flex flex-col gap-6">
+      {search.view === "trash" && (
+        <p className="text-sm text-muted-foreground">{t("list.trashNotice", { days: TRASH_RETENTION_DAYS })}</p>
+      )}
       <ArchiveList games={games} view={search.view} now={now} />
       {(search.after || nextCursor) && (
         <nav aria-label={t("list.pagination")} className="flex flex-wrap justify-center gap-3">

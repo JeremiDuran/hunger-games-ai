@@ -755,7 +755,8 @@
       "heading": "Partidas",
       "nextPage": "Página siguiente",
       "firstPage": "Volver a la primera página",
-      "pagination": "Páginas"
+      "pagination": "Páginas",
+      "trashNotice": "Las partidas se eliminan para siempre tras {days} días en la papelera. Restaura una partida para volver a abrirla."
     },
     "selection": {
       "selectAll": "Seleccionar todas en esta página",
@@ -782,21 +783,26 @@
       "openHub": "Abrir centro",
       "addFavorite": "Añadir {title} a favoritas",
       "removeFavorite": "Quitar {title} de favoritas",
-      "moreActions": "Más acciones para {title}"
+      "moreActions": "Más acciones para {title}",
+      "timeLeft": "Se elimina para siempre en",
+      "daysLeft": "{days, plural, =0 {Menos de un día} one {# día} other {# días}}"
     },
     "actions": {
       "rename": "Cambiar nombre",
       "archive": "Archivar",
       "unarchive": "Sacar del archivo",
       "trash": "Mover a la papelera",
-      "restore": "Restaurar"
+      "restore": "Restaurar",
+      "undo": "Deshacer",
+      "delete": "Eliminar para siempre"
     },
     "done": {
       "archive": "{count, plural, one {Partida archivada} other {# partidas archivadas}}",
       "unarchive": "{count, plural, one {Partida sacada del archivo} other {# partidas sacadas del archivo}}",
       "trash": "{count, plural, one {Partida movida a la papelera} other {# partidas movidas a la papelera}}",
       "restore": "{count, plural, one {Partida restaurada} other {# partidas restauradas}}",
-      "rename": "Nombre cambiado"
+      "rename": "Nombre cambiado",
+      "delete": "{count, plural, one {Partida eliminada para siempre} other {# partidas eliminadas para siempre}}"
     },
     "rename": {
       "title": "Cambiar nombre de la partida",
@@ -833,6 +839,17 @@
     "loadError": {
       "title": "No se pudieron cargar tus partidas",
       "body": "Siguen guardadas. Inténtalo de nuevo en un momento."
+    },
+    "delete": {
+      "title": "{count, plural, one {¿Eliminar «{title}» para siempre?} other {¿Eliminar # partidas para siempre?}}",
+      "description": "{count, plural, one {Se eliminarán la partida, sus tributos y toda su historia. No se puede deshacer.} other {Se eliminarán las partidas, sus tributos y sus historias. No se puede deshacer.}}",
+      "cancel": "Cancelar"
     }
+  },
+  "gameNotFound": {
+    "title": "Partida no disponible",
+    "body": "Puede estar en tu papelera, haberse eliminado o pertenecer a otra cuenta. Si es tuya, inicia sesión con la cuenta que la jugó.",
+    "openTrash": "Abrir la papelera",
+    "backToLobby": "Volver al lobby"
   }
 }

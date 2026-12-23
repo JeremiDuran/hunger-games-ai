@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { parseNextPath } from "@/lib/auth/next-path";
 import type { Database } from "@/types/database";
 
 function redirectWithCookies(
@@ -82,13 +83,8 @@ export async function updateSession(
   if (pathnameWithoutLocale === "/login") {
     const isPermanent = Boolean(user && !user.is_anonymous);
     if (isPermanent) {
-      const nextParam =
-        request.nextUrl.searchParams.get("next") || `${localePrefix}/lobby`;
-      const safeNext =
-        nextParam.startsWith("/") && !nextParam.startsWith("//")
-          ? nextParam
-          : `${localePrefix}/lobby`;
-      return redirectWithCookies(new URL(safeNext, request.url), response);
+      const nextPath = parseNextPath(request.nextUrl.searchParams.get("next"));
+      return redirectWithCookies(new URL(`${localePrefix}${nextPath}`, request.url), response);
     }
   }
 

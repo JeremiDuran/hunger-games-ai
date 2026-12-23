@@ -475,6 +475,7 @@ export type Database = {
           victors: Json
         }[]
       }
+      purge_trashed_games: { Args: never; Returns: number }
     }
     Enums: {
       game_status: "setup" | "in_progress" | "finished"
