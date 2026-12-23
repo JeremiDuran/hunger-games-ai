@@ -5,10 +5,12 @@
 
 import { Tables, TablesInsert, TablesUpdate } from "@/types/database";
 import { TributeData } from "@/types/setup";
+import { narrativeThematicContextSchema } from "@/lib/schemas/narrative";
 import { DEFAULT_RULES_STATE } from "@/lib/schemas/setup";
 import {
   EngineTribute,
   EngineAlliance,
+  EngineEventOutcome,
   EngineGameState,
   EnginePhaseResult,
   EngineGameSettings,
@@ -250,6 +252,27 @@ export function enginePhaseResultToDbPayloads(result: EnginePhaseResult): {
   });
 
   return { phaseRow, eventRows };
+}
+
+/**
+ * Converts a saved `game_phase_events` row back into an engine event.
+ */
+export function dbEventToEngine(row: Tables<"game_phase_events">): EngineEventOutcome {
+  return {
+    eventId: row.id,
+    eventOrder: row.event_order,
+    // Only `enginePhaseResultToDbPayloads` writes these columns, so they hold engine values.
+    eventCategory: row.event_category as EngineEventOutcome["eventCategory"],
+    outcomeType: row.outcome_type as EngineEventOutcome["outcomeType"],
+    stateDeltas: row.state_delta as unknown as EngineEventOutcome["stateDeltas"],
+    tributeIds: row.tribute_ids,
+    killerIds: row.killer_ids,
+    victimIds: row.victim_ids,
+    narrativeText: row.narrative_text,
+    thematicContext: row.thematic_context
+      ? narrativeThematicContextSchema.parse(row.thematic_context)
+      : undefined,
+  };
 }
 
 /** Deterministic seed: the same game ID always replays the same way. */

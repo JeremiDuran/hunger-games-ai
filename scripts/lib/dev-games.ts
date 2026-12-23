@@ -1,0 +1,136 @@
+/**
+ * Shared setup for scripts that play games on Supabase DEV.
+ * Games and narratives are saved with the same code as the app, using the secret key.
+ */
+
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { CANON_74TH_TRIBUTES } from "../../src/config/tribute-presets";
+import { generateNarrativeWithMetadata } from "../../src/lib/ai";
+import { dbGameStateToEngine } from "../../src/lib/engine/adapters";
+import { loadEventNarrative, saveNarrative } from "../../src/lib/persistence/narratives";
+import type { Database, Tables } from "../../src/types/database";
+import type { TributeData } from "../../src/types/setup";
+
+process.loadEnvFile(".env.local");
+
+export type DbClient = SupabaseClient<Database>;
+
+const DEV_PROJECT_REF = "nrnwjtwnqfxlzrgjpzaf";
+// Narrate a few events at once, but stay under OpenRouter's 20 requests/minute limit for free models.
+const NARRATIVE_CONCURRENCY = 4;
+const CLIENT_OPTIONS = { auth: { persistSession: false, autoRefreshToken: false } };
+
+function requireEnv(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`Missing ${name} in .env.local`);
+  return value;
+}
+
+function devUrl(): string {
+  const url = requireEnv("NEXT_PUBLIC_SUPABASE_URL");
+  if (!url.includes(DEV_PROJECT_REF)) throw new Error("This script may only run against the DEV project");
+  return url;
+}
+
+/** Bypasses Row Level Security. */
+export function createDevAdmin(): DbClient {
+  return createClient<Database>(devUrl(), requireEnv("SUPABASE_SECRET_KEY"), CLIENT_OPTIONS);
+}
+
+/** Has the same rights as a visitor's browser. */
+export function createDevVisitor(): DbClient {
+  return createClient<Database>(devUrl(), requireEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"), CLIENT_OPTIONS);
+}
+
+/** The account that owns the games these scripts keep for inspection. */
+export async function findGamemakerId(admin: DbClient): Promise<string> {
+  const email = requireEnv("ADMIN_EMAIL").toLowerCase();
+  const { data, error } = await admin.auth.admin.listUsers({ perPage: 1000 });
+  if (error) throw error;
+  const user = data.users.find((candidate) => candidate.email?.toLowerCase() === email);
+  if (!user) throw new Error("No DEV user has the ADMIN_EMAIL address");
+  return user.id;
+}
+
+/** The canonical roster from AGENTS.md: 26 tributes across 13 districts. */
+export const BENCHMARK_TRIBUTES: TributeData[] = [
+  ...CANON_74TH_TRIBUTES,
+  {
+    id: "larry",
+    name: "Larry the Evil Cat",
+    district: 13,
+    gender: "male",
+    personality: "Chaotic, sinister feline predator with razor-sharp claws, night vision, and zero remorse.",
+    physicalAspect: "Sleek midnight black fur, glowing sulfur-yellow eyes, lethal razor claws.",
+    avatarUrl: null,
+  },
+  {
+    id: "chair",
+    name: "Sentient Plastic Chair",
+    district: 13,
+    gender: "non_binary",
+    personality: "Unwavering stoic plastic monobloc lawn chair, impervious to intimidation, panic, or persuasion.",
+    physicalAspect: "White molded polypropylene monobloc lawn chair, pristine, weatherproof, and virtually indestructible.",
+    avatarUrl: null,
+  },
+];
+
+/** Loads a game the way the phase route does. */
+export async function loadGame(client: DbClient, gameId: string) {
+  const [game, roster, alliances, phases] = await Promise.all([
+    client.from("games").select("*").eq("id", gameId).single().throwOnError(),
+    client.from("tributes").select("*").eq("game_id", gameId).throwOnError(),
+    client.from("game_alliances").select("*").eq("game_id", gameId).throwOnError(),
+    client.from("game_phases").select("*").eq("game_id", gameId).order("phase_order", { ascending: false }).throwOnError(),
+  ]);
+  return {
+    game: game.data,
+    roster: roster.data,
+    phases: phases.data,
+    /** A fresh engine state each time, because the engine changes the one it is given. */
+    engineState: () =>
+      dbGameStateToEngine({
+        gameRow: game.data,
+        tributeRows: roster.data,
+        allianceRows: alliances.data,
+        latestPhaseRow: phases.data[0] ?? null,
+        hasFeastOccurred: phases.data.some((phase) => phase.phase_type === "feast"),
+      }),
+  };
+}
+
+export async function loadPhaseEvents(client: DbClient, phaseId: string) {
+  const { data } = await client
+    .from("game_phase_events")
+    .select("*")
+    .eq("phase_id", phaseId)
+    .order("event_order", { ascending: true })
+    .throwOnError();
+  return data;
+}
+
+/** Generates and saves one narrative. Fallback text is returned but never saved. */
+export async function narrateEvent(admin: DbClient, event: Tables<"game_phase_events">) {
+  const ref = { gameId: event.game_id, eventId: event.id };
+  const narrative = await loadEventNarrative(admin, ref);
+  if (!narrative) throw new Error(`Event ${event.id} does not exist`);
+
+  const result = await generateNarrativeWithMetadata(narrative.request);
+  if (!result.isFallback) await saveNarrative(admin, ref, result.text);
+
+  const source = result.isFallback ? `${result.modelId}, not saved` : result.modelId;
+  console.log(`   [#${event.event_order} ${event.event_category} | ${source}] ${result.text}`);
+  return result;
+}
+
+/** Narrates every event of a phase, a few at a time. */
+export async function narratePhase(admin: DbClient, phaseId: string) {
+  const queue = (await loadPhaseEvents(admin, phaseId)).values();
+  const results: Awaited<ReturnType<typeof narrateEvent>>[] = [];
+  await Promise.all(
+    Array.from({ length: NARRATIVE_CONCURRENCY }, async () => {
+      for (const event of queue) results.push(await narrateEvent(admin, event));
+    })
+  );
+  return results;
+}

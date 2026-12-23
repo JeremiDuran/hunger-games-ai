@@ -169,6 +169,13 @@
       "terminalTitle": "Ajustes de Terminal",
       "terminalDesc": "Inspecciona parámetros de perfil, credenciales de seguridad y gestiona asignaciones de fichas del Capitolio.",
       "terminalCta": "GESTIONAR TERMINAL →"
+    },
+    "continue": {
+      "title": "Continuar",
+      "viewAll": "Todas las partidas sin terminar",
+      "resume": "Reanudar",
+      "loadError": "No se pudieron cargar tus partidas sin terminar. Siguen guardadas.",
+      "summary": "Día {day} • {alive} de {total} con vida • {when}"
     }
   },
   "disclaimer": {
@@ -485,11 +492,16 @@
         "day": "Fase de Día",
         "night": "Fase de Noche",
         "feast": "Banquete de la Cornucopia"
-      }
+      },
+      "backToLobby": "Volver al lobby",
+      "concluded": "Concluido",
+      "day": "Día {day}"
     },
     "navigator": {
       "title": "Fases",
-      "ariaLabel": "Riel de Navegación Cronológica de Fases"
+      "ariaLabel": "Riel de Navegación Cronológica de Fases",
+      "live": "En vivo",
+      "casualties": "{count, plural, one {Cayó # tributo} other {Cayeron # tributos}} en esta fase"
     },
     "viewModes": {
       "narrative": "Narrativa",
@@ -509,7 +521,9 @@
       "streamingNarrative": "Transmitiendo Narrativa...",
       "advanceSimulation": "Avanzar Simulación",
       "simulatingNextRound": "Calculando Resultados de la Ronda...",
-      "eventsProgress": "{revealed} de {total} eventos revelados"
+      "eventsProgress": "{revealed} de {total} eventos revelados",
+      "viewResults": "Ver Resultados",
+      "archivedReview": "Fase archivada"
     },
     "hub": {
       "title": "Centro del Capitolio",
@@ -525,13 +539,17 @@
       "pastPhaseArchive": "Registro de Fase Archivada",
       "activePhaseBroadcast": "Transmisión en Vivo de la Arena",
       "encounters": "Encuentros",
-      "noEvents": "No hay encuentros registrados en esta fase."
+      "noEvents": "No hay encuentros registrados en esta fase.",
+      "openingBloodbath": "El Baño de Sangre Inicial",
+      "phaseHeading": "Día {day} • {phase}",
+      "specialPhase": "Evento de la Arena"
     },
     "status": {
       "connectingTelemetry": "Conectando Telemetría de Vigilancia del Capitolio...",
       "telemetryError": "Transmisión de Telemetría Interrumpida",
       "advanceError": "No se pudo guardar la siguiente fase. No se ha perdido nada, así que puedes intentarlo de nuevo.",
-      "returnLobby": "Volver al Lobby"
+      "returnLobby": "Volver al Lobby",
+      "loadError": "No se pudo cargar esta partida."
     }
   },
   "gamehub": {
@@ -548,20 +566,23 @@
         "watchLive": "Transmisión en Vivo",
         "replay": "Repetir desde el Inicio",
         "setupNew": "Configurar Nueva Partida",
-        "lobby": "Lobby"
+        "lobby": "Lobby",
+        "archives": "Archivos"
       }
     },
     "victorBanner": {
-      "heading": "VÍCTOR CORONADO DE LA ARENA",
-      "subtitle": "Único superviviente en pie tras superar las brutales pruebas del Capitolio",
-      "victorOf": "Víctor de los 74º Juegos del Hambre",
+      "heading": "{count, plural, one {VENCEDOR CORONADO DE LA ARENA} other {VENCEDORES CORONADOS DE LA ARENA}}",
+      "subtitle": "En pie tras superar las brutales pruebas del Capitolio",
+      "victorOf": "Vencedor de {title}",
       "district": "Distrito {district}",
-      "kills": "{count} Bajas Confirmadas",
-      "days": "{count} Días Soportados",
+      "kills": "{count, plural, one {# Baja Confirmada} other {# Bajas Confirmadas}}",
+      "days": "{count, plural, one {# Día Soportado} other {# Días Soportados}}",
       "health": "Salud de Supervivencia",
       "sanity": "Compostura Mental",
       "inventory": "Equipamiento Final",
-      "emptyInventory": "Sin objetos conservados"
+      "emptyInventory": "Sin objetos conservados",
+      "noVictorHeading": "SIN VENCEDOR",
+      "noVictorBody": "{days, plural, one {La arena acabó con todos los tributos en # día. No se coronó a nadie.} other {La arena acabó con todos los tributos en # días. No se coronó a nadie.}}"
     },
     "tabs": {
       "tributes": "Dossier de Tributos",
@@ -569,7 +590,8 @@
       "calendar": "Calendario de Días",
       "items": "Objetos de la Arena",
       "mutts": "Mutaciones y Amenazas",
-      "alliances": "Alianzas e Información"
+      "alliances": "Alianzas e Información",
+      "ariaLabel": "Secciones del centro de la partida"
     },
     "tributes": {
       "title": "Vigilancia de Tributos del Capitolio",
@@ -696,6 +718,121 @@
       "districtEliminated": "ELIMINADO",
       "districtActive": "EN PIE",
       "livingOutOf": "{alive} / {total} vivos"
+    },
+    "status": {
+      "connecting": "Conectando Telemetría Táctica del Capitolio...",
+      "errorTitle": "Telemetría del Capitolio Desconectada",
+      "errorBody": "No se pudo cargar esta partida.",
+      "returnLobby": "Volver al Lobby"
+    }
+  },
+  "archives": {
+    "metaTitle": "Archivos de Partidas — Hunger Games AI",
+    "title": "Archivos de Partidas",
+    "subtitle": "Encuentra, reanuda y organiza todas las partidas que has jugado.",
+    "newGame": "Nueva partida",
+    "backToLobby": "Volver al lobby",
+    "views": {
+      "label": "Filtrar partidas",
+      "all": "Todas",
+      "in_progress": "En curso",
+      "finished": "Terminadas",
+      "favorites": "Favoritas",
+      "archived": "Archivadas",
+      "trash": "Papelera"
+    },
+    "search": {
+      "label": "Buscar por título, arena o tributo",
+      "submit": "Buscar",
+      "clear": "Borrar búsqueda"
+    },
+    "sort": {
+      "label": "Ordenar por última vez jugada",
+      "newest": "Más recientes",
+      "oldest": "Más antiguas"
+    },
+    "list": {
+      "heading": "Partidas",
+      "nextPage": "Página siguiente",
+      "firstPage": "Volver a la primera página",
+      "pagination": "Páginas"
+    },
+    "selection": {
+      "selectAll": "Seleccionar todas en esta página",
+      "selectGame": "Seleccionar {title}",
+      "count": "{count, plural, one {# partida seleccionada} other {# partidas seleccionadas}}",
+      "clear": "Borrar selección"
+    },
+    "status": {
+      "setup": "Sin empezar",
+      "in_progress": "En curso",
+      "finished": "Terminada"
+    },
+    "card": {
+      "day": "Día",
+      "alive": "Con vida",
+      "aliveOf": "{alive} de {total}",
+      "lastPlayed": "Última vez jugada",
+      "victors": "{count, plural, one {Vencedor} other {Vencedores}}",
+      "victor": "{name} (Distrito {district})",
+      "noVictor": "Sin vencedor",
+      "rematchOf": "Revancha de {title}",
+      "resume": "Reanudar",
+      "replay": "Repetir",
+      "openHub": "Abrir centro",
+      "addFavorite": "Añadir {title} a favoritas",
+      "removeFavorite": "Quitar {title} de favoritas",
+      "moreActions": "Más acciones para {title}"
+    },
+    "actions": {
+      "rename": "Cambiar nombre",
+      "archive": "Archivar",
+      "unarchive": "Sacar del archivo",
+      "trash": "Mover a la papelera",
+      "restore": "Restaurar"
+    },
+    "done": {
+      "archive": "{count, plural, one {Partida archivada} other {# partidas archivadas}}",
+      "unarchive": "{count, plural, one {Partida sacada del archivo} other {# partidas sacadas del archivo}}",
+      "trash": "{count, plural, one {Partida movida a la papelera} other {# partidas movidas a la papelera}}",
+      "restore": "{count, plural, one {Partida restaurada} other {# partidas restauradas}}",
+      "rename": "Nombre cambiado"
+    },
+    "rename": {
+      "title": "Cambiar nombre de la partida",
+      "description": "Elige un título nuevo de entre {min} y {max} caracteres.",
+      "label": "Título",
+      "save": "Guardar",
+      "cancel": "Cancelar",
+      "invalid": "El título debe tener entre {min} y {max} caracteres."
+    },
+    "errors": {
+      "invalid": "Ese cambio no es válido.",
+      "unauthorized": "Tu sesión ha terminado. Vuelve a iniciar sesión para organizar tus partidas.",
+      "notFound": "Esta partida ya no existe.",
+      "failed": "No se pudo guardar el cambio. Inténtalo de nuevo."
+    },
+    "empty": {
+      "noGames": {
+        "title": "Todavía no hay partidas",
+        "body": "Cada partida que inicies se guarda aquí automáticamente.",
+        "cta": "Configurar una partida"
+      },
+      "noMatches": {
+        "title": "No se encontraron partidas",
+        "body": "Nada coincide con este filtro o búsqueda.",
+        "cta": "Mostrar todas las partidas"
+      },
+      "trash": {
+        "title": "La papelera está vacía",
+        "body": "Las partidas que muevas a la papelera aparecen aquí.",
+        "cta": "Mostrar todas las partidas"
+      }
+    },
+    "loading": "Cargando tus partidas",
+    "loadError": {
+      "title": "No se pudieron cargar tus partidas",
+      "body": "Siguen guardadas. Inténtalo de nuevo en un momento."
     }
   }
 }

@@ -92,7 +92,7 @@ export interface DistrictSummary {
 
 export function useGameHub(gameId: string) {
   const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [hasLoadError, setHasLoadError] = useState(false);
 
   const [game, setGame] = useState<GameDbRow | null>(null);
   const [rawTributes, setRawTributes] = useState<TributeDbRow[]>([]);
@@ -103,7 +103,7 @@ export function useGameHub(gameId: string) {
   const loadHubData = useCallback(async () => {
     try {
       setIsLoading(true);
-      setLoadError(null);
+      setHasLoadError(false);
 
       const res = await fetch(`/api/game/${gameId}`);
       if (!res.ok) {
@@ -121,7 +121,7 @@ export function useGameHub(gameId: string) {
       setRawPhases(sortedPhases);
     } catch (err) {
       console.error("[useGameHub] Telemetry error:", err);
-      setLoadError(err instanceof Error ? err.message : "Connection failed");
+      setHasLoadError(true);
     } finally {
       setIsLoading(false);
     }
@@ -188,21 +188,11 @@ export function useGameHub(gameId: string) {
     return map;
   }, [tributes]);
 
-  // 3. Victor Candidate
-  const victor = useMemo<EnrichedTribute | null>(() => {
-    if (!game) return null;
-    if (game.winner_id) {
-      return tributesMap.get(game.winner_id) || null;
-    }
-    // Fallback: If status is finished and exactly 1 alive tribute exists
-    if (game.status === "finished") {
-      const living = tributes.filter((t) => t.status === "alive");
-      if (living.length === 1) return living[0];
-      const rankOne = tributes.find((t) => t.placement === 1);
-      if (rankOne) return rankOne;
-    }
-    return null;
-  }, [game, tributes, tributesMap]);
+  // 3. Victors: two for a shared win, none for a draw
+  const victors = useMemo(
+    () => (game?.status === "finished" ? tributes.filter((t) => t.placement === 1) : []),
+    [game?.status, tributes]
+  );
 
   // 4. Living vs Fallen
   const livingTributes = useMemo(
@@ -591,11 +581,11 @@ export function useGameHub(gameId: string) {
 
   return {
     isLoading,
-    loadError,
+    hasLoadError,
     game,
     tributes,
     tributesMap,
-    victor,
+    victors,
     livingTributes,
     fallenTributes,
     leaderboards,

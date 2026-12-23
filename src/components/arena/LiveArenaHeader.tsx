@@ -61,8 +61,8 @@ export function LiveArenaHeader({
         <div className="flex items-center gap-3">
           <Link
             href="/lobby"
-            title="Return to Gamemaker Hub"
-            className="h-8 w-8 rounded-full bg-muted/60 hover:bg-muted border border-border flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors shrink-0"
+            aria-label={t("backToLobby")}
+            className="h-11 w-11 rounded-full bg-muted/60 hover:bg-muted border border-border flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors shrink-0"
           >
             <ArrowLeft className="h-4 w-4" />
           </Link>
@@ -74,7 +74,7 @@ export function LiveArenaHeader({
               </h1>
               {status === "finished" && (
                 <span className="px-2 py-0.5 clip-chamfer-xs bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-mono font-bold uppercase">
-                  CONCLUDED
+                  {t("concluded")}
                 </span>
               )}
             </div>
@@ -88,7 +88,7 @@ export function LiveArenaHeader({
         <div className="flex items-center gap-2.5 self-end sm:self-auto">
           {/* Day Number Pill */}
           <div className="px-3 py-1 clip-chamfer-xs bg-background/90 border border-border text-foreground font-mono font-bold text-xs sm:text-sm tracking-wider uppercase">
-            {dayNumber === 0 ? "DAY 0" : `DAY ${dayNumber}`}
+            {t("day", { day: dayNumber })}
           </div>
 
           {/* Phase Badge */}

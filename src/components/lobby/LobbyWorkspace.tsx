@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useCallback } from "react";
+import React, { useState } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import {
@@ -24,11 +24,10 @@ import { useA11y } from "@/lib/a11y/a11y-context";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { ThemeSidePanel } from "@/components/disclaimer/ThemeSidePanel";
 import { BackgroundConstellation } from "@/components/landing/backgrounds/BackgroundConstellation";
-import { AuthStatusBadge } from "@/components/auth/AuthStatusBadge";
-import { SkipLink } from "@/components/a11y/SkipLink";
-import { KeyboardShortcutsModal } from "@/components/a11y/KeyboardShortcutsModal";
+import { SiteHeader } from "@/components/layout/SiteHeader";
 
-export default function LobbyPage() {
+/** `children` is content rendered on the server, shown between the welcome panel and the actions. */
+export function LobbyWorkspace({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const t = useTranslations("lobby");
   const tAuth = useTranslations("auth");
@@ -54,7 +53,7 @@ export default function LobbyPage() {
 
   const isEmailVerified = Boolean(user?.email_confirmed_at);
 
-  const handleResend = useCallback(async () => {
+  const handleResend = async () => {
     if (!user?.email || isResending) return;
     setIsResending(true);
     setResendStatus("idle");
@@ -74,7 +73,7 @@ export default function LobbyPage() {
       setResendMessage(msg);
       announceAssertive(msg);
     }
-  }, [user?.email, isResending, resendVerificationEmail, t, announcePolite, announceAssertive]);
+  };
 
   useKeyboardShortcuts({
     BACK_HOME: () => router.push("/"),
@@ -82,33 +81,14 @@ export default function LobbyPage() {
 
   return (
     <div className="min-h-screen relative flex flex-col justify-between overflow-x-clip bg-background text-foreground transition-colors duration-500 selection:bg-primary selection:text-primary-foreground">
-      <SkipLink targetId="main-lobby-content" />
       <BackgroundConstellation />
       <ThemeSidePanel />
-      <KeyboardShortcutsModal />
 
-      {/* Header Bar */}
-      <header className="w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 flex items-center justify-between z-20">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2 group cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-        >
-          <div className="h-8 w-8 rounded-full bg-primary/10 border border-primary/40 flex items-center justify-center text-primary shadow-[0_0_10px_var(--theme-glow)] group-hover:scale-105 transition-transform">
-            <Shield className="h-4 w-4" />
-          </div>
-          <span className="font-serif font-bold text-sm sm:text-base tracking-wider text-foreground uppercase">
-            Hunger Games AI
-          </span>
-        </Link>
-
-        <div className="flex items-center gap-3">
-          <AuthStatusBadge />
-        </div>
-      </header>
+      <SiteHeader />
 
       {/* Main Command Hub */}
       <main
-        id="main-lobby-content"
+        id="main-content"
         tabIndex={-1}
         className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 z-20 outline-none"
       >
@@ -217,6 +197,8 @@ export default function LobbyPage() {
             </div>
           )}
         </div>
+
+        {children}
 
         {/* Tactical Action Grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

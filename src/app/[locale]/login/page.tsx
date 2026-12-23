@@ -22,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth/auth-context";
+import { parseNextPath } from "@/lib/auth/next-path";
 import { useThemeEngine } from "@/lib/theme-context";
 import { useA11y } from "@/lib/a11y/a11y-context";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
@@ -36,7 +37,7 @@ import {
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const nextUrl = searchParams.get("next") || "/lobby";
+  const nextUrl = parseNextPath(searchParams.get("next"));
   const initialError = searchParams.get("error");
 
   const t = useTranslations("auth");

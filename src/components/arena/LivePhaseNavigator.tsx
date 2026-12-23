@@ -72,7 +72,7 @@ export function LivePhaseNavigator({
               {/* Casualty Marker (Skull or red dot) */}
               {hasCasualties && (
                 <span
-                  title={`${phase.fallen_tribute_ids?.length} casualty in this phase`}
+                  title={t("casualties", { count: phase.fallen_tribute_ids?.length ?? 0 })}
                   className={`absolute top-1 right-1 flex items-center gap-0.5 text-[10px] ${
                     isSelected ? "text-red-950 font-black" : "text-red-500"
                   }`}
@@ -86,7 +86,7 @@ export function LivePhaseNavigator({
                 <span className="inline-flex items-center gap-1 text-[8px] font-bold tracking-tighter uppercase mt-0.5">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-ping" />
                   <span className={isSelected ? "text-black font-black" : "text-emerald-400"}>
-                    LIVE
+                    {t("live")}
                   </span>
                 </span>
               )}

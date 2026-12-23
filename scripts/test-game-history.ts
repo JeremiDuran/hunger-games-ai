@@ -1,5 +1,5 @@
 /**
- * Live check of game saves against Supabase DEV, using the same save code as the app.
+ * Live check of game saves and database permissions against Supabase DEV, using the same save code as the app.
  *
  * Plays the canonical 26-tribute benchmark to the end as a temporary guest user. No LLM calls.
  * The guest user and every game it owns are always deleted afterwards.
@@ -8,33 +8,27 @@
  */
 
 import assert from "node:assert/strict";
-import { createClient } from "@supabase/supabase-js";
-import { CANON_74TH_TRIBUTES } from "../src/config/tribute-presets";
-import { dbGameStateToEngine } from "../src/lib/engine/adapters";
 import { advanceAndSavePhase, createAndSaveGame, GameWriteError, runPhase } from "../src/lib/persistence/game-writes";
+import { saveNarrative } from "../src/lib/persistence/narratives";
 import { DEFAULT_RULES_STATE } from "../src/lib/schemas/setup";
-import type { Database } from "../src/types/database";
-import type { ArenaSetupState, TributeData } from "../src/types/setup";
+import type { ArenaSetupState } from "../src/types/setup";
+import {
+  BENCHMARK_TRIBUTES,
+  createDevAdmin,
+  createDevVisitor,
+  loadGame as loadGameWith,
+  loadPhaseEvents,
+} from "./lib/dev-games";
 
-process.loadEnvFile(".env.local");
-
-const DEV_PROJECT_REF = "nrnwjtwnqfxlzrgjpzaf";
 const MAX_PHASES = 60;
 // Whether a new mutt appears is random, so try a few games before giving up.
 const MAX_GAMES = 4;
 
-function requireEnv(name: string): string {
-  const value = process.env[name];
-  if (!value) throw new Error(`Missing ${name} in .env.local`);
-  return value;
-}
+const admin = createDevAdmin();
+const player = createDevVisitor();
 
-const url = requireEnv("NEXT_PUBLIC_SUPABASE_URL");
-if (!url.includes(DEV_PROJECT_REF)) throw new Error("This script may only run against the DEV project");
-
-const options = { auth: { persistSession: false, autoRefreshToken: false } };
-const admin = createClient<Database>(url, requireEnv("SUPABASE_SECRET_KEY"), options);
-const player = createClient<Database>(url, requireEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"), options);
+/** Reads the game as its owner, the way the app does. */
+const loadGame = (gameId: string) => loadGameWith(player, gameId);
 
 const arena: ArenaSetupState = {
   simulationTitle: "Save Check Benchmark",
@@ -44,53 +38,8 @@ const arena: ArenaSetupState = {
   hazards: { enableBloodbath: true, enableMuttations: true, enableDisasters: true, enableSponsorDrops: true },
 };
 
-const tributes: TributeData[] = [
-  ...CANON_74TH_TRIBUTES,
-  {
-    id: "larry",
-    name: "Larry the Evil Cat",
-    district: 13,
-    gender: "male",
-    personality: "Chaotic feline predator with zero remorse.",
-    physicalAspect: "Black fur, sulfur-yellow eyes, razor claws.",
-    avatarUrl: null,
-  },
-  {
-    id: "chair",
-    name: "Sentient Plastic Chair",
-    district: 13,
-    gender: "non_binary",
-    personality: "Stoic and impossible to intimidate.",
-    physicalAspect: "White monobloc lawn chair, virtually indestructible.",
-    avatarUrl: null,
-  },
-];
-
 function pass(label: string) {
   console.log(`  PASS  ${label}`);
-}
-
-/** Reads the game as its owner, the way the app does. */
-async function loadGame(gameId: string) {
-  const [game, roster, alliances, phases] = await Promise.all([
-    player.from("games").select("*").eq("id", gameId).single().throwOnError(),
-    player.from("tributes").select("*").eq("game_id", gameId).throwOnError(),
-    player.from("game_alliances").select("*").eq("game_id", gameId).throwOnError(),
-    player.from("game_phases").select("*").eq("game_id", gameId).order("phase_order", { ascending: false }).throwOnError(),
-  ]);
-  return {
-    game: game.data,
-    roster: roster.data,
-    phases: phases.data,
-    state: () =>
-      dbGameStateToEngine({
-        gameRow: game.data,
-        tributeRows: roster.data,
-        allianceRows: alliances.data,
-        latestPhaseRow: phases.data[0] ?? null,
-        hasFeastOccurred: phases.data.some((phase) => phase.phase_type === "feast"),
-      }),
-  };
 }
 
 async function countEvents(gameId: string) {
@@ -104,9 +53,9 @@ async function countEvents(gameId: string) {
 
 async function playToTheEnd(userId: string, gameId: string) {
   for (let i = 0; i < MAX_PHASES; i++) {
-    const { game, state } = await loadGame(gameId);
+    const { game, engineState } = await loadGame(gameId);
     if (game.status === "finished") return;
-    const { nextGameState } = await advanceAndSavePhase(admin, { userId, gameState: state() });
+    const { nextGameState } = await advanceAndSavePhase(admin, { userId, gameState: engineState() });
     const { game: saved } = await loadGame(gameId);
     assert.equal(saved.phase_count, nextGameState.phaseOrder, "phase_count follows the engine");
     assert.equal(saved.current_day, nextGameState.currentDay, "current_day follows the engine");
@@ -121,7 +70,7 @@ async function checkSaveSafety(userId: string, gameId: string) {
   const eventsBefore = await countEvents(gameId);
 
   // The unknown tribute is only noticed after the phase and its events were inserted.
-  const { dbArgs } = runPhase(before.state());
+  const { dbArgs } = runPhase(before.engineState());
   const broken = await admin.rpc("commit_game_phase", {
     p_user_id: userId,
     p_game_id: gameId,
@@ -136,8 +85,8 @@ async function checkSaveSafety(userId: string, gameId: string) {
   pass("a failure in the middle of a save leaves nothing behind");
 
   const attempts = await Promise.allSettled([
-    advanceAndSavePhase(admin, { userId, gameState: before.state() }),
-    advanceAndSavePhase(admin, { userId, gameState: before.state() }),
+    advanceAndSavePhase(admin, { userId, gameState: before.engineState() }),
+    advanceAndSavePhase(admin, { userId, gameState: before.engineState() }),
   ]);
   const rejected = attempts.filter((attempt) => attempt.status === "rejected");
   assert.equal(rejected.length, 1);
@@ -153,6 +102,130 @@ async function checkSaveSafety(userId: string, gameId: string) {
   pass("a signed-in user cannot call the server-only functions");
 }
 
+/** Every statement must be refused by the database, not just match no rows. */
+async function checkLockdown(userId: string, gameId: string) {
+  const { roster, phases } = await loadGame(gameId);
+  const [event] = await loadPhaseEvents(player, phases[0].id);
+  const newId = crypto.randomUUID();
+
+  const attempts = {
+    "finish a game": player.from("games").update({ status: "finished" }).eq("id", gameId),
+    "create a game": player.from("games").insert({
+      user_id: userId,
+      title: "Forged",
+      arena_name: "Forged",
+      arena_description: "",
+      tribute_count: 24,
+    }),
+    "revive a tribute": player.from("tributes").update({ status: "alive" }).eq("id", roster[0].id),
+    "delete a tribute": player.from("tributes").delete().eq("id", roster[0].id),
+    "change a phase": player.from("game_phases").update({ day_number: 9 }).eq("id", phases[0].id),
+    "write a narrative": player.from("game_phase_events").update({ narrative_text: "Forged" }).eq("id", event.id),
+    "add a pact": player.from("game_alliances").insert({
+      id: newId,
+      game_id: gameId,
+      tribute_ids: [roster[0].id, roster[1].id],
+    }),
+  };
+  for (const [action, attempt] of Object.entries(attempts)) {
+    const { error } = await attempt;
+    assert.equal(error?.code, "42501", `a player must not be able to ${action}`);
+  }
+  pass("a player cannot change outcomes, rosters, phases, narratives or pacts");
+
+  const title = "Renamed by its owner";
+  await player.from("games").update({ title, is_favorite: true }).eq("id", gameId).throwOnError();
+  const { game } = await loadGame(gameId);
+  assert.equal(game.title, title);
+  assert.equal(game.is_favorite, true);
+  pass("a player can rename and favourite their game");
+
+  const stranger = createDevVisitor();
+  const { data, error } = await stranger.auth.signInAnonymously();
+  if (error || !data.user) throw new Error(`Could not create the second guest: ${error?.message}`);
+  try {
+    const seen = await stranger.from("games").select("id").eq("id", gameId).throwOnError();
+    const seenEvents = await stranger.from("game_phase_events").select("id").eq("game_id", gameId).throwOnError();
+    const renamed = await stranger.from("games").update({ title: "Stolen" }).eq("id", gameId).select("id").throwOnError();
+    assert.deepEqual([seen.data, seenEvents.data, renamed.data], [[], [], []]);
+    pass("another user can neither see nor rename the game");
+  } finally {
+    const { error: cleanupError } = await admin.auth.admin.deleteUser(data.user.id);
+    if (cleanupError) throw new Error(`CLEANUP FAILED for guest ${data.user.id}: ${cleanupError.message}`);
+  }
+
+  const ref = { gameId, eventId: event.id };
+  await saveNarrative(admin, ref, "First text.");
+  await saveNarrative(admin, ref, "Second text.");
+  const [saved] = await loadPhaseEvents(player, phases[0].id);
+  assert.equal(saved.narrative_text, "First text.");
+  pass("the server saves a narrative once and never overwrites it");
+}
+
+/** Only a game that is already in the trash can be deleted for good. */
+async function checkPermanentDelete(gameId: string) {
+  const early = await player.from("games").delete().eq("id", gameId).select("id").throwOnError();
+  assert.deepEqual(early.data, []);
+
+  await player.from("games").update({ deleted_at: new Date().toISOString() }).eq("id", gameId).throwOnError();
+  const late = await player.from("games").delete().eq("id", gameId).select("id").throwOnError();
+  assert.equal(late.data.length, 1);
+
+  const { count } = await admin
+    .from("game_phase_events")
+    .select("id", { count: "exact", head: true })
+    .eq("game_id", gameId)
+    .throwOnError();
+  assert.equal(count, 0);
+  pass("a player can delete only a trashed game, with everything in it");
+}
+
+/** Pages of the archive list, in both directions, over games that share the same last-played time. */
+async function checkArchivePaging(userId: string) {
+  const label = "Paging 100%";
+  const sharedTime = "2026-01-01T00:00:00.123456+00:00";
+  const { data: created } = await admin
+    .from("games")
+    .insert(
+      Array.from({ length: 7 }, (_, index) => ({
+        user_id: userId,
+        title: `${label} ${index}`,
+        arena_name: "Paging Arena",
+        arena_description: "Rows that only exist to be listed.",
+        tribute_count: 24,
+        status: "in_progress" as const,
+        last_played_at: index < 4 ? sharedTime : `2026-01-0${index}T00:00:00+00:00`,
+      }))
+    )
+    .select("id")
+    .throwOnError();
+  const createdIds = created.map((game) => game.id);
+
+  const listAll = async (newestFirst: boolean, limit: number) => {
+    const ids: string[] = [];
+    let cursor: { p_cursor_played_at: string; p_cursor_id: string } | undefined;
+    for (let page = 0; page <= createdIds.length; page++) {
+      const { data } = await player
+        .rpc("list_game_archive", { p_search: "100%", p_newest_first: newestFirst, p_limit: limit, ...cursor })
+        .throwOnError();
+      ids.push(...data.map((game) => game.id));
+      const last = data.at(-1);
+      if (!last || data.length < limit) return ids;
+      cursor = { p_cursor_played_at: last.last_played_at, p_cursor_id: last.id };
+    }
+    throw new Error("The archive list never ends");
+  };
+
+  const newest = await listAll(true, 2);
+  assert.deepEqual([...newest].sort(), [...createdIds].sort(), "every game appears exactly once");
+  assert.deepEqual(newest, await listAll(true, 51), "small pages give the same order as one big page");
+  assert.deepEqual(await listAll(false, 2), [...newest].reverse(), "oldest first is the exact reverse");
+
+  const { data: wildcard } = await player.rpc("list_game_archive", { p_search: "Paging%0" }).throwOnError();
+  assert.deepEqual(wildcard, [], "a % in a search is not a wildcard");
+  pass("paging has no gaps or repeats, and searches are literal");
+}
+
 async function checkFinishedGame(gameId: string) {
   const { game, roster, phases } = await loadGame(gameId);
   const alive = roster.filter((tribute) => tribute.status === "alive");
@@ -160,8 +233,8 @@ async function checkFinishedGame(gameId: string) {
 
   assert.equal(game.status, "finished");
   assert.ok(game.ended_at);
-  assert.equal(roster.length, tributes.length);
-  assert.equal(game.tribute_count, tributes.length);
+  assert.equal(roster.length, BENCHMARK_TRIBUTES.length);
+  assert.equal(game.tribute_count, BENCHMARK_TRIBUTES.length);
   assert.equal(game.alive_count, alive.length);
   assert.equal(game.phase_count, phases.length);
   assert.deepEqual(
@@ -183,17 +256,23 @@ async function main() {
   const userId = data.user.id;
 
   try {
+    await checkArchivePaging(userId);
+
     let sawMutt = false;
     for (let round = 1; round <= MAX_GAMES && !sawMutt; round++) {
       console.log(`Game ${round}`);
-      const { gameId } = await createAndSaveGame(admin, { userId, arena, rules: DEFAULT_RULES_STATE, tributes });
+      const { gameId } = await createAndSaveGame(admin, { userId, arena, rules: DEFAULT_RULES_STATE, tributes: BENCHMARK_TRIBUTES });
       const { settings } = (await loadGame(gameId)).game;
-      if (round === 1) await checkSaveSafety(userId, gameId);
+      if (round === 1) {
+        await checkSaveSafety(userId, gameId);
+        await checkLockdown(userId, gameId);
+      }
 
       await playToTheEnd(userId, gameId);
       const finished = await checkFinishedGame(gameId);
       assert.deepEqual(finished.settings, settings, "settings never change during play");
       sawMutt = finished.mutts > 0;
+      if (round === 1) await checkPermanentDelete(gameId);
     }
     assert.ok(sawMutt, `No new mutt appeared in ${MAX_GAMES} games, so the main fix was not exercised`);
     pass("a game with new mutts is saved through to its finish");

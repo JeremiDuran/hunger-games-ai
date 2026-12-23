@@ -42,11 +42,11 @@ export function GameHubWorkspace({ gameId }: GameHubWorkspaceProps) {
 
   const {
     isLoading,
-    loadError,
+    hasLoadError,
     game,
     tributes,
     tributesMap,
-    victor,
+    victors,
     livingTributes,
     fallenTributes,
     leaderboards,
@@ -64,30 +64,30 @@ export function GameHubWorkspace({ gameId }: GameHubWorkspaceProps) {
         <div className="relative z-10 flex flex-col items-center gap-3">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
           <h2 className="text-sm font-mono uppercase tracking-widest text-muted-foreground">
-            Connecting Capitol Tactical Telemetry...
+            {t("status.connecting")}
           </h2>
         </div>
       </div>
     );
   }
 
-  if (loadError || !game) {
+  if (hasLoadError || !game) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-background text-foreground space-y-4 p-4">
         <BackgroundArenaHolo />
         <div className="relative z-10 max-w-md w-full p-6 clip-chamfer-md bg-card/90 border border-destructive/60 text-center space-y-4">
           <AlertCircle className="h-10 w-10 text-destructive mx-auto" />
           <h2 className="text-lg font-serif font-bold uppercase text-foreground">
-            Capitol Telemetry Disconnected
+            {t("status.errorTitle")}
           </h2>
           <p className="text-xs font-mono text-muted-foreground">
-            {loadError || "Match record could not be loaded."}
+            {t("status.errorBody")}
           </p>
           <Link
             href="/lobby"
             className="inline-block px-4 py-2 clip-chamfer-xs bg-muted hover:bg-muted/80 text-foreground font-mono font-bold text-xs uppercase"
           >
-            Return to Lobby
+            {t("status.returnLobby")}
           </Link>
         </div>
       </div>
@@ -118,17 +118,18 @@ export function GameHubWorkspace({ gameId }: GameHubWorkspaceProps) {
         id="main-content"
         className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-6 z-20 space-y-8"
       >
-        {/* 1. If Game is Finished: Victor Banner Shown First */}
-        {isFinished && victor && (
+        {/* 1. If Game is Finished: Result Shown First */}
+        {isFinished && (
           <GameHubVictorBanner
-            victor={victor}
+            victors={victors}
+            gameTitle={game.title}
             daysEndured={game.current_day}
           />
         )}
 
         {/* 2. Tactical Navigation Bar Tabs */}
         <nav
-          aria-label="Tactical Hub Navigation"
+          aria-label={t("tabs.ariaLabel")}
           className="flex flex-wrap items-center gap-2 border-b border-border/80 pb-3"
         >
           <button

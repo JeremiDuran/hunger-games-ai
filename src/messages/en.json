@@ -169,6 +169,13 @@
       "terminalTitle": "Terminal Settings",
       "terminalDesc": "Inspect profile parameters, security credentials, and manage Capitol token allocations.",
       "terminalCta": "MANAGE TERMINAL →"
+    },
+    "continue": {
+      "title": "Continue",
+      "viewAll": "All unfinished games",
+      "resume": "Resume",
+      "loadError": "Your unfinished games could not be loaded. They are still saved.",
+      "summary": "Day {day} • {alive} of {total} alive • {when}"
     }
   },
   "disclaimer": {
@@ -485,11 +492,16 @@
         "day": "Day Phase",
         "night": "Night Phase",
         "feast": "Cornucopia Feast"
-      }
+      },
+      "backToLobby": "Back to the lobby",
+      "concluded": "Concluded",
+      "day": "Day {day}"
     },
     "navigator": {
       "title": "Phases",
-      "ariaLabel": "Chronological Phase Navigation Rail"
+      "ariaLabel": "Chronological Phase Navigation Rail",
+      "live": "Live",
+      "casualties": "{count, plural, one {# tribute fell} other {# tributes fell}} in this phase"
     },
     "viewModes": {
       "narrative": "Narrative",
@@ -509,7 +521,9 @@
       "streamingNarrative": "Streaming Broadcast...",
       "advanceSimulation": "Advance Simulation",
       "simulatingNextRound": "Computing Round Outcomes...",
-      "eventsProgress": "{revealed} of {total} events revealed"
+      "eventsProgress": "{revealed} of {total} events revealed",
+      "viewResults": "View Results",
+      "archivedReview": "Archived review"
     },
     "hub": {
       "title": "Capitol Gamehub",
@@ -525,13 +539,17 @@
       "pastPhaseArchive": "Archived Phase Log",
       "activePhaseBroadcast": "Live Arena Broadcast",
       "encounters": "Encounters",
-      "noEvents": "No encounters recorded in this phase."
+      "noEvents": "No encounters recorded in this phase.",
+      "openingBloodbath": "The Opening Bloodbath",
+      "phaseHeading": "Day {day} • {phase}",
+      "specialPhase": "Arena Event"
     },
     "status": {
       "connectingTelemetry": "Connecting Capitol Surveillance Telemetry...",
       "telemetryError": "Telemetry Feed Interrupted",
       "advanceError": "The next phase could not be saved. Nothing was lost, so you can try again.",
-      "returnLobby": "Return to Lobby"
+      "returnLobby": "Return to Lobby",
+      "loadError": "This game could not be loaded."
     }
   },
   "gamehub": {
@@ -548,20 +566,23 @@
         "watchLive": "Live Broadcast",
         "replay": "Replay from Start",
         "setupNew": "Setup New Game",
-        "lobby": "Lobby"
+        "lobby": "Lobby",
+        "archives": "Archives"
       }
     },
     "victorBanner": {
-      "heading": "CROWNED VICTOR OF THE ARENA",
-      "subtitle": "Sole survivor standing after enduring the brutal trials of the Capitol",
-      "victorOf": "Victor of the 74th Hunger Games",
+      "heading": "{count, plural, one {CROWNED VICTOR OF THE ARENA} other {CROWNED VICTORS OF THE ARENA}}",
+      "subtitle": "Still standing after enduring the brutal trials of the Capitol",
+      "victorOf": "Victor of {title}",
       "district": "District {district}",
-      "kills": "{count} Confirmed Kills",
-      "days": "{count} Days Endured",
+      "kills": "{count, plural, one {# Confirmed Kill} other {# Confirmed Kills}}",
+      "days": "{count, plural, one {# Day Endured} other {# Days Endured}}",
       "health": "Survival Health",
       "sanity": "Mental Composure",
       "inventory": "Final Loadout",
-      "emptyInventory": "No items retained"
+      "emptyInventory": "No items retained",
+      "noVictorHeading": "NO VICTOR",
+      "noVictorBody": "{days, plural, one {The arena claimed every tribute in # day. Nobody was crowned.} other {The arena claimed every tribute in # days. Nobody was crowned.}}"
     },
     "tabs": {
       "tributes": "Tribute Dossier",
@@ -569,7 +590,8 @@
       "calendar": "Calendar of Days",
       "items": "Arena Items",
       "mutts": "Mutts & Threats",
-      "alliances": "Alliances & Intel"
+      "alliances": "Alliances & Intel",
+      "ariaLabel": "Game hub sections"
     },
     "tributes": {
       "title": "Capitol Tribute Surveillance",
@@ -696,6 +718,121 @@
       "districtEliminated": "ELIMINATED",
       "districtActive": "STANDING",
       "livingOutOf": "{alive} / {total} alive"
+    },
+    "status": {
+      "connecting": "Connecting Capitol Tactical Telemetry...",
+      "errorTitle": "Capitol Telemetry Disconnected",
+      "errorBody": "This game could not be loaded.",
+      "returnLobby": "Return to Lobby"
+    }
+  },
+  "archives": {
+    "metaTitle": "Game Archives — Hunger Games AI",
+    "title": "Game Archives",
+    "subtitle": "Find, resume and organise every game you have played.",
+    "newGame": "New game",
+    "backToLobby": "Back to the lobby",
+    "views": {
+      "label": "Filter games",
+      "all": "All",
+      "in_progress": "In progress",
+      "finished": "Finished",
+      "favorites": "Favourites",
+      "archived": "Archived",
+      "trash": "Trash"
+    },
+    "search": {
+      "label": "Search by title, arena or tribute",
+      "submit": "Search",
+      "clear": "Clear search"
+    },
+    "sort": {
+      "label": "Sort by last played",
+      "newest": "Newest first",
+      "oldest": "Oldest first"
+    },
+    "list": {
+      "heading": "Games",
+      "nextPage": "Next page",
+      "firstPage": "Back to first page",
+      "pagination": "Pages"
+    },
+    "selection": {
+      "selectAll": "Select all on this page",
+      "selectGame": "Select {title}",
+      "count": "{count, plural, one {# game selected} other {# games selected}}",
+      "clear": "Clear selection"
+    },
+    "status": {
+      "setup": "Not started",
+      "in_progress": "In progress",
+      "finished": "Finished"
+    },
+    "card": {
+      "day": "Day",
+      "alive": "Alive",
+      "aliveOf": "{alive} of {total}",
+      "lastPlayed": "Last played",
+      "victors": "{count, plural, one {Victor} other {Victors}}",
+      "victor": "{name} (District {district})",
+      "noVictor": "No victor",
+      "rematchOf": "Rematch of {title}",
+      "resume": "Resume",
+      "replay": "Replay",
+      "openHub": "Open hub",
+      "addFavorite": "Add {title} to favourites",
+      "removeFavorite": "Remove {title} from favourites",
+      "moreActions": "More actions for {title}"
+    },
+    "actions": {
+      "rename": "Rename",
+      "archive": "Archive",
+      "unarchive": "Move out of archive",
+      "trash": "Move to trash",
+      "restore": "Restore"
+    },
+    "done": {
+      "archive": "{count, plural, one {Game archived} other {# games archived}}",
+      "unarchive": "{count, plural, one {Game moved out of the archive} other {# games moved out of the archive}}",
+      "trash": "{count, plural, one {Game moved to trash} other {# games moved to trash}}",
+      "restore": "{count, plural, one {Game restored} other {# games restored}}",
+      "rename": "Game renamed"
+    },
+    "rename": {
+      "title": "Rename game",
+      "description": "Choose a new title between {min} and {max} characters.",
+      "label": "Title",
+      "save": "Save",
+      "cancel": "Cancel",
+      "invalid": "The title must have between {min} and {max} characters."
+    },
+    "errors": {
+      "invalid": "That change is not valid.",
+      "unauthorized": "Your session has ended. Sign in again to organise your games.",
+      "notFound": "This game no longer exists.",
+      "failed": "The change could not be saved. Try again."
+    },
+    "empty": {
+      "noGames": {
+        "title": "No games yet",
+        "body": "Every game you launch is saved here automatically.",
+        "cta": "Set up a game"
+      },
+      "noMatches": {
+        "title": "No games found",
+        "body": "Nothing matches this filter or search.",
+        "cta": "Show all games"
+      },
+      "trash": {
+        "title": "The trash is empty",
+        "body": "Games you move to the trash appear here.",
+        "cta": "Show all games"
+      }
+    },
+    "loading": "Loading your games",
+    "loadError": {
+      "title": "Your games could not be loaded",
+      "body": "They are still saved. Try again in a moment."
     }
   }
 }

@@ -1,17 +1,22 @@
 /**
- * Hunger Games AI — Narrative Storytelling API Route Handler
- * Next.js 16 App Router POST endpoint for OpenRouter LLM streaming.
+ * POST /api/game/[id]/events/[eventId]/narrative: streams the story text of one saved event.
+ * The server builds the prompt and saves the finished AI text; the browser only displays it.
  */
 
 import { NextRequest, NextResponse } from "next/server";
 import { createTextStreamResponse } from "ai";
-import { z } from "zod";
-import { narrativeRequestSchema, type NarrativeRequest } from "@/lib/schemas/narrative";
-import { streamNarrative, generateBarebonesFallback } from "@/lib/ai";
+import { generateBarebonesFallback, streamNarrative } from "@/lib/ai";
+import { loadEventNarrative, saveNarrative, type EventNarrative } from "@/lib/persistence/narratives";
+import { gameIdSchema } from "@/lib/schemas/game";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
 
-function fallbackResponse(payload: NarrativeRequest, source: "fallback-no-key" | "fallback-error") {
-  return new Response(generateBarebonesFallback(payload), {
-    status: 200,
+interface RouteContext {
+  params: Promise<{ id: string; eventId: string }>;
+}
+
+function textResponse(text: string, source: "saved" | "fallback-no-key" | "fallback-error") {
+  return new Response(text, {
     headers: {
       "Content-Type": "text/plain; charset=utf-8",
       "X-Narrative-Source": source,
@@ -19,72 +24,94 @@ function fallbackResponse(payload: NarrativeRequest, source: "fallback-no-key" |
   });
 }
 
-export async function POST(req: NextRequest) {
-  try {
-    const rawBody: unknown = await req.json();
-    const parseResult = narrativeRequestSchema.safeParse(rawBody);
+export async function POST(_req: NextRequest, context: RouteContext) {
+  const { id: gameId, eventId } = await context.params;
 
-    if (!parseResult.success) {
-      return NextResponse.json(
-        {
-          error: "Invalid narrative event payload",
-          details: z.flattenError(parseResult.error),
-        },
-        { status: 400 }
-      );
-    }
-
-    const payload = parseResult.data;
-    const apiKey = process.env.OPENROUTER_API_KEY;
-
-    // Gracefully handle missing API key by serving barebones fallback immediately
-    if (!apiKey) {
-      return fallbackResponse(payload, "fallback-no-key");
-    }
-
-    const deltas = streamNarrative(payload, { apiKey });
-
-    // Wait for the first text before responding: until then a failure can still become the fallback.
-    let first: IteratorResult<string, void>;
-    try {
-      first = await deltas.next();
-    } catch (error) {
-      console.error("[api/narrative] Generation failed, serving fallback:", error);
-      return fallbackResponse(payload, "fallback-error");
-    }
-
-    const stream = new ReadableStream<string>({
-      start(controller) {
-        if (!first.done) controller.enqueue(first.value);
-      },
-      async pull(controller) {
-        try {
-          const next = await deltas.next();
-          if (next.done) controller.close();
-          else controller.enqueue(next.value);
-        } catch (error) {
-          // Part of the text is already sent. Break the stream so the client doesn't save a cut-off narrative.
-          console.error("[api/narrative] Stream failed midway:", error);
-          controller.error(error);
-        }
-      },
-      async cancel() {
-        await deltas.return();
-      },
-    });
-
-    return createTextStreamResponse({
-      stream,
-      headers: { "X-Narrative-Source": "openrouter" },
-    });
-  } catch (error) {
-    console.error("[api/narrative] Streaming error:", error);
-    return NextResponse.json(
-      {
-        error: "Failed to generate narrative stream",
-        message: error instanceof Error ? error.message : "Unknown error",
-      },
-      { status: 500 }
-    );
+  if (!gameIdSchema.safeParse(gameId).success || !gameIdSchema.safeParse(eventId).success) {
+    return NextResponse.json({ error: "Invalid game or event ID" }, { status: 400 });
   }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !user) {
+    return NextResponse.json({ error: "Unauthorized: User session required" }, { status: 401 });
+  }
+
+  let narrative: EventNarrative | null;
+  try {
+    // Row Level Security limits this read to the user's own games.
+    narrative = await loadEventNarrative(supabase, { gameId, eventId });
+  } catch (error) {
+    console.error("[api/narrative] Failed to load event", { gameId, eventId }, error);
+    return NextResponse.json({ error: "Failed to load the event" }, { status: 500 });
+  }
+
+  if (!narrative) {
+    return NextResponse.json({ error: "Event not found or access denied" }, { status: 404 });
+  }
+
+  const { savedText, request } = narrative;
+  if (savedText) return textResponse(savedText, "saved");
+
+  const apiKey = process.env.OPENROUTER_API_KEY;
+  if (!apiKey) return textResponse(generateBarebonesFallback(request), "fallback-no-key");
+
+  const deltas = streamNarrative(request, { apiKey });
+
+  // Wait for the first text before responding: until then a failure can still become the fallback.
+  let first: IteratorResult<string, void>;
+  try {
+    first = await deltas.next();
+  } catch (error) {
+    console.error("[api/narrative] Generation failed, serving fallback:", error);
+    return textResponse(generateBarebonesFallback(request), "fallback-error");
+  }
+
+  let text = "";
+  const send = (controller: ReadableStreamDefaultController<string>, delta: string) => {
+    text += delta;
+    controller.enqueue(delta);
+  };
+
+  const stream = new ReadableStream<string>({
+    start(controller) {
+      if (!first.done) send(controller, first.value);
+    },
+    async pull(controller) {
+      let next: IteratorResult<string, void>;
+      try {
+        next = await deltas.next();
+      } catch (error) {
+        // Part of the text is already sent. Break the stream so the browser knows it is cut off.
+        console.error("[api/narrative] Stream failed midway:", error);
+        controller.error(error);
+        return;
+      }
+
+      if (!next.done) {
+        send(controller, next.value);
+        return;
+      }
+
+      try {
+        await saveNarrative(createAdminClient(), { gameId, eventId }, text.trim());
+      } catch (error) {
+        // The reader has the full text. The event stays empty, so a later view generates it again.
+        console.error("[api/narrative] Failed to save narrative", { gameId, eventId }, error);
+      }
+      controller.close();
+    },
+    async cancel() {
+      await deltas.return();
+    },
+  });
+
+  return createTextStreamResponse({
+    stream,
+    headers: { "X-Narrative-Source": "openrouter" },
+  });
 }

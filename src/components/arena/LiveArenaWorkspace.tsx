@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect } from "react";
-import { Link } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import { Shield, ExternalLink, Loader2, AlertCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useLiveArena } from "@/lib/arena/use-live-arena";
@@ -14,13 +14,20 @@ import { BackgroundArenaHolo } from "@/components/setup/backgrounds/BackgroundAr
 interface LiveArenaWorkspaceProps {
   gameId: string;
   initialPhaseId?: string;
+  isReplay: boolean;
 }
 
-export function LiveArenaWorkspace({ gameId, initialPhaseId }: LiveArenaWorkspaceProps) {
+/** Every shortcut would get in the way of typing or of an open dialog. */
+const NO_SHORTCUTS_SELECTOR = "input, textarea, select, [contenteditable], [role='dialog']";
+/** These already react to Space or Enter themselves. */
+const PRESSABLE_SELECTOR = "a, button, summary";
+
+export function LiveArenaWorkspace({ gameId, initialPhaseId, isReplay }: LiveArenaWorkspaceProps) {
   const t = useTranslations("arena");
+  const router = useRouter();
   const {
     isLoading,
-    loadError,
+    hasLoadError,
     game,
     tributes,
     tributesMap,
@@ -33,6 +40,7 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId }: LiveArenaWorkspac
     currentEvent,
     narrativesMap,
     pacing,
+    isFinished,
     isViewingPastPhase,
     isCurrentEventComplete,
     isCurrentPhaseComplete,
@@ -46,22 +54,24 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId }: LiveArenaWorkspac
     handlePrevPhase,
     handleNextPhase,
     handleSelectPhase,
-  } = useLiveArena(gameId, initialPhaseId);
+  } = useLiveArena({ gameId, initialPhaseId, isReplay });
+
+  const resultsHref = `/game/${gameId}/hub`;
 
   // Keyboard navigation shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Ignore when user is typing in form inputs
-      if (
-        document.activeElement?.tagName === "INPUT" ||
-        document.activeElement?.tagName === "TEXTAREA"
-      ) {
-        return;
-      }
+      const target = e.target instanceof Element ? e.target : null;
+      if (target?.closest(NO_SHORTCUTS_SELECTOR)) return;
 
       if (e.key === " " || e.key === "Enter") {
+        if (target?.closest(PRESSABLE_SELECTOR)) return;
         e.preventDefault();
-        if (isCurrentPhaseComplete) {
+        if (isViewingPastPhase) {
+          handleNextPhase();
+        } else if (isCurrentPhaseComplete && isFinished) {
+          router.push(resultsHref);
+        } else if (isCurrentPhaseComplete) {
           handleAdvanceSimulation();
         } else if (isCurrentEventComplete && !isStreaming) {
           handleNextEvent();
@@ -78,6 +88,10 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId }: LiveArenaWorkspac
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [
+    router,
+    resultsHref,
+    isFinished,
+    isViewingPastPhase,
     isCurrentPhaseComplete,
     isCurrentEventComplete,
     isStreaming,
@@ -103,7 +117,7 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId }: LiveArenaWorkspac
     );
   }
 
-  if (loadError || !game) {
+  if (hasLoadError || !game) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-background text-foreground space-y-4 p-4">
         <BackgroundArenaHolo />
@@ -113,7 +127,7 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId }: LiveArenaWorkspac
             {t("status.telemetryError")}
           </h2>
           <p className="text-xs font-mono text-muted-foreground">
-            {loadError || "Game could not be located in Capitol registries."}
+            {t("status.loadError")}
           </p>
           <Link
             href="/lobby"
@@ -125,6 +139,12 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId }: LiveArenaWorkspac
       </div>
     );
   }
+
+  const phaseType = selectedPhase?.phase_type;
+  const phaseName =
+    phaseType === "day" || phaseType === "night" || phaseType === "feast"
+      ? t(`header.phases.${phaseType}`)
+      : t("feed.specialPhase");
 
   // Visible events in current phase:
   // - In past phases: show all events.
@@ -156,7 +176,7 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId }: LiveArenaWorkspac
         <LivePhaseNavigator
           phases={phases}
           selectedPhaseId={selectedPhaseId}
-          activeLivePhaseId={activeLivePhaseId}
+          activeLivePhaseId={isFinished ? null : activeLivePhaseId}
           onSelectPhase={handleSelectPhase}
         />
 
@@ -166,14 +186,15 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId }: LiveArenaWorkspac
           <div className="flex items-center justify-between px-1">
             <div>
               <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-muted-foreground">
-                {isViewingPastPhase ? t("feed.pastPhaseArchive") : t("feed.activePhaseBroadcast")}
+                {isViewingPastPhase || isFinished ? t("feed.pastPhaseArchive") : t("feed.activePhaseBroadcast")}
               </span>
               <h2 className="text-lg sm:text-xl font-serif font-black uppercase text-foreground">
                 {selectedPhase?.phase_type === "bloodbath"
-                  ? "The Opening Bloodbath"
-                  : `Day ${selectedPhase?.day_number ?? 0} ${
-                      selectedPhase?.phase_type.toUpperCase() || "PHASE"
-                    }`}
+                  ? t("feed.openingBloodbath")
+                  : t("feed.phaseHeading", {
+                      day: selectedPhase?.day_number ?? game.current_day,
+                      phase: phaseName,
+                    })}
               </h2>
             </div>
 
@@ -232,7 +253,7 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId }: LiveArenaWorkspac
 
             {/* Go to Gamehub CTA */}
             <Link
-              href={`/game/${gameId}/hub`}
+              href={resultsHref}
               className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 clip-chamfer-xs bg-muted/80 hover:bg-muted text-foreground hover:text-primary border border-border font-mono font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer"
             >
               <span>{t("hub.cta")}</span>
@@ -257,6 +278,7 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId }: LiveArenaWorkspac
         canGoPrevPhase={canGoPrevPhase}
         canGoNextPhase={canGoNextPhase}
         isViewingPastPhase={isViewingPastPhase}
+        resultsHref={isFinished ? resultsHref : null}
         isCurrentPhaseComplete={isCurrentPhaseComplete}
         isEventActionReady={isCurrentEventComplete}
         isSimulating={isSimulating}

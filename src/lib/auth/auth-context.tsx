@@ -9,6 +9,7 @@ import React, {
   useMemo,
 } from "react";
 import type { User } from "@supabase/supabase-js";
+import { useRouter } from "@/i18n/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { Tables, Enums } from "@/types/database";
 
@@ -56,6 +57,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
+  const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
 
   const fetchProfile = useCallback(
@@ -354,12 +356,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await supabase.auth.signOut();
       setUser(null);
       setProfile(null);
+      // Pages rendered on the server may still show this user's games.
+      router.refresh();
     } catch (err) {
       console.warn("[Auth] Sign out error:", err);
     } finally {
       setIsLoading(false);
     }
-  }, [supabase]);
+  }, [supabase, router]);
 
   const isAuthenticated = user !== null;
   const isAnonymous = user?.is_anonymous ?? true;

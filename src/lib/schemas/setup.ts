@@ -122,6 +122,8 @@ export function safeParseRulesDraft(raw: unknown): RulesSetupState | null {
   return result.success ? result.data : null;
 }
 
+export const SIMULATION_TITLE_LENGTH = { min: 3, max: 80 };
+
 /**
  * Validation schema for the Arena & Environment Protocol (Step 1 of Setup)
  * Follows strict database length and non-empty string constraints with i18n message keys.
@@ -130,8 +132,8 @@ export const arenaSetupSchema = z.object({
   simulationTitle: z
     .string()
     .trim()
-    .min(3, msg("titleMin"))
-    .max(80, msg("titleMax")),
+    .min(SIMULATION_TITLE_LENGTH.min, msg("titleMin"))
+    .max(SIMULATION_TITLE_LENGTH.max, msg("titleMax")),
   arenaName: z
     .string()
     .trim()

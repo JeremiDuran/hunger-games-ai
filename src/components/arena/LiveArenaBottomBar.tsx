@@ -1,13 +1,16 @@
 "use client";
 
 import React from "react";
-import { ArrowLeft, ArrowRight, FastForward, Play, Loader2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, FastForward, Loader2, Trophy } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 
 interface LiveArenaBottomBarProps {
   canGoPrevPhase: boolean;
   canGoNextPhase: boolean;
   isViewingPastPhase: boolean;
+  /** Set only for a finished game, which has no next round to simulate. */
+  resultsHref: string | null;
   isCurrentPhaseComplete: boolean;
   isEventActionReady: boolean;
   isSimulating: boolean;
@@ -24,6 +27,7 @@ export function LiveArenaBottomBar({
   canGoPrevPhase,
   canGoNextPhase,
   isViewingPastPhase,
+  resultsHref,
   isCurrentPhaseComplete,
   isEventActionReady,
   isSimulating,
@@ -47,8 +51,8 @@ export function LiveArenaBottomBar({
           disabled={!canGoPrevPhase || isSimulating}
           className="px-3.5 sm:px-4 py-2.5 clip-chamfer-xs bg-muted/60 hover:bg-muted text-foreground disabled:opacity-40 disabled:cursor-not-allowed border border-border font-mono font-bold text-xs sm:text-sm uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-1.5"
         >
-          <ArrowLeft className="h-4 w-4" />
-          <span className="hidden sm:inline">{t("prevPhase")}</span>
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <span className="sr-only sm:not-sr-only">{t("prevPhase")}</span>
         </button>
 
         {/* Central Action Zone */}
@@ -93,6 +97,14 @@ export function LiveArenaBottomBar({
                 </>
               )}
             </button>
+          ) : resultsHref ? (
+            <Link
+              href={resultsHref}
+              className="min-h-11 px-6 sm:px-8 py-2.5 sm:py-3 clip-chamfer-xs bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-black font-mono font-black text-xs sm:text-sm uppercase tracking-wider transition-all flex items-center gap-2"
+            >
+              <Trophy className="h-4 w-4" aria-hidden="true" />
+              <span>{t("viewResults")}</span>
+            </Link>
           ) : (
             /* All events completed in active phase -> Advance Simulation CTA */
             <button
@@ -121,7 +133,7 @@ export function LiveArenaBottomBar({
         <div className="flex items-center gap-2">
           {isViewingPastPhase ? (
             <span className="text-[11px] font-mono text-muted-foreground uppercase hidden sm:inline">
-              ARCHIVED REVIEW
+              {t("archivedReview")}
             </span>
           ) : (
             <div className="text-right">
