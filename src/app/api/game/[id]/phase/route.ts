@@ -281,6 +281,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
           victim_ids,
           narrative_text,
           state_delta,
+          thematic_context,
           created_at
         )
       `

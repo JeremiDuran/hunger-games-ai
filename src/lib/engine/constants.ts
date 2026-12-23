@@ -203,4 +203,5 @@ export const LETHALITY_FACTORS = {
   },
 } as const;
 
-
+/** Special rule tag of the nightly event that shows the fallen tributes. */
+export const FALLEN_ANTHEM_RULE = "fallen_anthem_broadcast";

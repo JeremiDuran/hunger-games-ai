@@ -13,6 +13,7 @@ import {
 } from "../types";
 import { synthesizeSingleNpcFromDescription } from "../thematics/npc-generator";
 import {
+  FALLEN_ANTHEM_RULE,
   NIGHT_CAMP_SANITY_RECOVERY,
 } from "../constants";
 import {
@@ -305,7 +306,7 @@ export class NightPhaseResolver implements BasePhaseResolver {
           fallenToday.length > 0
             ? `The Capitol anthem blares across the sky as the faces of ${fallenTodayNames.join(", ")} appear in the stars.`
             : "The Capitol anthem plays in the night sky. No tributes fell today.",
-        specialRulesTriggered: ["fallen_anthem_broadcast"],
+        specialRulesTriggered: [FALLEN_ANTHEM_RULE],
       },
     });
 

@@ -242,6 +242,7 @@ describe("Engine Adapters & Converters", () => {
             victimIds: ["t2"],
             narrativeText: "Katniss shoots an arrow.",
             stateDeltas: {},
+            thematicContext: { locationDescription: "Lake shore", itemContested: "Bow" },
           },
         ],
       };
@@ -260,6 +261,7 @@ describe("Engine Adapters & Converters", () => {
       expect(eventRows[0].event_category).toBe("combat");
       expect(eventRows[0].killer_ids).toEqual(["t1"]);
       expect(eventRows[0].victim_ids).toEqual(["t2"]);
+      expect(eventRows[0].thematic_context).toEqual({ locationDescription: "Lake shore", itemContested: "Bow" });
     });
   });
 

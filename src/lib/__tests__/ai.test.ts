@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   NARRATIVE_SYSTEM_PROMPTS,
   DEFAULT_OPENROUTER_MODEL,
@@ -7,10 +7,12 @@ import {
   getOpenRouterProvider,
   getStorytellingModel,
   generateNarrative,
+  generateNarrativeWithMetadata,
   synthesizeCornucopiaDescription,
   generateCornucopiaDescription,
 } from "../ai";
 import { NarrativeRequest } from "../schemas/narrative";
+import { FALLEN_ANTHEM_RULE } from "../engine/constants";
 
 describe("AI Core Engine (src/lib/ai.ts)", () => {
   const sampleRequest: NarrativeRequest = {
@@ -118,6 +120,25 @@ describe("AI Core Engine (src/lib/ai.ts)", () => {
       );
       expect(prompt).not.toContain("HP");
       expect(prompt).not.toContain("/100");
+    });
+
+    it("states who killed whom when a tribute dies", () => {
+      expect(buildNarrativeUserPrompt(sampleRequest)).toContain(
+        "Marvel killed Rue. State clearly that Rue died."
+      );
+    });
+
+    it("presents tributes in the nightly anthem as dead", () => {
+      const prompt = buildNarrativeUserPrompt({
+        ...sampleRequest,
+        eventCategory: "social",
+        outcomeType: "idle",
+        stateDelta: { fatalities: [], healthChanges: {}, sanityChanges: {} },
+        thematicContext: { specialRulesTriggered: [FALLEN_ANTHEM_RULE] },
+      });
+
+      expect(prompt).toContain("- Rue (District 11) | DEAD");
+      expect(prompt).toContain("not an encounter");
     });
 
     it("handles zero fatalities and peaceful encounters cleanly", () => {
@@ -374,6 +395,33 @@ describe("AI Core Engine (src/lib/ai.ts)", () => {
         models: ["google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free"],
       });
       expect(model).toBeDefined();
+    });
+  });
+
+  describe("generateNarrativeWithMetadata", () => {
+    it("retries a provider timeout reported inside a 200 response", async () => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const fetchMock = vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(Response.json({ error: { message: "Provider timed out", code: 504 } }))
+        .mockResolvedValueOnce(
+          Response.json({
+            id: "gen-1",
+            model: "test/free-model",
+            choices: [
+              { index: 0, message: { role: "assistant", content: "Marvel kills Rue." }, finish_reason: "stop" },
+            ],
+          })
+        );
+      vi.stubGlobal("fetch", fetchMock);
+
+      try {
+        const result = await generateNarrativeWithMetadata(sampleRequest, { apiKey: "test-key" });
+        expect(result).toMatchObject({ text: "Marvel kills Rue.", isFallback: false });
+      } finally {
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+      }
     });
   });
 

@@ -227,11 +227,15 @@ interface TestReport {
   phasesRun: number;
   totalEventsProcessed: number;
   narrativesGenerated: number;
+  narrativeFallbacks: number;
   fatalitiesRecorded: number;
   itemsLooted: number;
   invariantsPassed: number;
   invariantsFailed: number;
 }
+
+// Narrate a few events at once, but stay under OpenRouter's 20 requests/minute limit for free models.
+const NARRATIVE_CONCURRENCY = 4;
 
 let activeGameId: string | null = null;
 let globalSupabase: SupabaseClient<Database> | null = null;
@@ -273,6 +277,7 @@ async function runWholeDaySimulation(): Promise<void> {
     phasesRun: 0,
     totalEventsProcessed: 0,
     narrativesGenerated: 0,
+    narrativeFallbacks: 0,
     fatalitiesRecorded: 0,
     itemsLooted: 0,
     invariantsPassed: 0,
@@ -519,8 +524,8 @@ async function runWholeDaySimulation(): Promise<void> {
     // -------------------------------------------------------------
     console.log(`\n🤖 [Background Worker] Processing AI Narrative Generation for all ${phaseResult.events.length} events...`);
 
-    for (let i = 0; i < phaseResult.events.length; i++) {
-      const event = phaseResult.events[i];
+    const narrateEvent = async (event: (typeof phaseResult.events)[number], i: number): Promise<void> => {
+      const startedAt = Date.now();
       const narrativePayload = serializeEventToNarrativePayload(event, {
         simulationTitle: benchmarkConfig.title,
         arenaName: benchmarkConfig.arena_name,
@@ -529,9 +534,15 @@ async function runWholeDaySimulation(): Promise<void> {
         tributes: currentGameState.tributes,
       });
 
-      const { text: narrativeText, modelId } = await generateNarrativeWithMetadata(narrativePayload, {
+      const { text: narrativeText, modelId, isFallback } = await generateNarrativeWithMetadata(narrativePayload, {
         apiKey: OPENROUTER_API_KEY,
       });
+
+      if (isFallback) {
+        report.narrativeFallbacks++;
+        console.warn(`   [Bg Event ${i + 1}/${phaseResult.events.length}] (Order #${event.eventOrder} | Model: ${modelId}): fallback, not saved`);
+        return;
+      }
 
       // Update database with generated narrative
       const { error: updateNarrativeErr } = await supabase
@@ -546,10 +557,17 @@ async function runWholeDaySimulation(): Promise<void> {
 
       report.narrativesGenerated++;
       const snippet = narrativeText.length > 70 ? narrativeText.slice(0, 67) + "..." : narrativeText;
-      console.log(`   [Bg Event ${i + 1}/${phaseResult.events.length}] (Order #${event.eventOrder} | ${event.eventCategory.toUpperCase()} | Model: ${modelId}): "${snippet}"`);
-    }
+      console.log(`   [Bg Event ${i + 1}/${phaseResult.events.length}] (Order #${event.eventOrder} | ${event.eventCategory.toUpperCase()} | Model: ${modelId} | ${Date.now() - startedAt}ms): "${snippet}"`);
+    };
 
-    console.log(`✅ All ${phaseResult.events.length} event narratives synthesized and stored in Supabase!`);
+    const eventQueue = phaseResult.events.entries();
+    await Promise.all(
+      Array.from({ length: NARRATIVE_CONCURRENCY }, async () => {
+        for (const [i, event] of eventQueue) await narrateEvent(event, i);
+      })
+    );
+
+    console.log(`✅ ${report.narrativesGenerated} AI narratives stored in Supabase, ${report.narrativeFallbacks} fallback(s) left unsaved.`);
 
     // -------------------------------------------------------------
     // 4.5 Whole-Day Presentation / Reveal
@@ -589,11 +607,13 @@ async function runWholeDaySimulation(): Promise<void> {
     console.log(" 🔍 [WHOLE-DAY PHASE INVARIANT AUDIT & PARITY]");
     console.log("=======================================================");
 
-    // Check all events have non-null narrative_text
-    const allEventsHaveNarrative = dbPhaseEvents.every(
-      (e) => typeof e.narrative_text === "string" && e.narrative_text.trim().length > 0
+    // Every AI narrative is saved, and every fallback leaves its event empty for a later retry
+    const savedNarratives = dbPhaseEvents.filter((e) => (e.narrative_text ?? "").trim().length > 0).length;
+    assertInvariant(
+      `Saved narratives (${savedNarratives}) = AI narratives (${report.narrativesGenerated}), fallbacks (${report.narrativeFallbacks}) unsaved`,
+      savedNarratives === report.narrativesGenerated &&
+        savedNarratives + report.narrativeFallbacks === dbPhaseEvents.length
     );
-    assertInvariant("100% of phase events possess cached narrative_text in Supabase", allEventsHaveNarrative);
 
     // Living + Dead count check
     const livingCount = Array.from(phaseResult.updatedTributes.values()).filter((t) => t.status === "alive").length;
@@ -659,7 +679,7 @@ async function runWholeDaySimulation(): Promise<void> {
       phasesInDb?.length === 1
     );
 
-    console.log(`\n🛑 [WHOLE_DAY STEP COMPLETE]: Successfully finished Day 0 Bloodbath phase, generated all ${report.narrativesGenerated} event narratives, revealed all events, and halted.`);
+    console.log(`\n🛑 [WHOLE_DAY STEP COMPLETE]: Successfully finished Day 0 Bloodbath phase, generated ${report.narrativesGenerated} AI narratives (${report.narrativeFallbacks} fallbacks), revealed all events, and halted.`);
 
     console.log(`\n📈 [Session Metrics]:`);
     console.log(`   • Phases Simulated: ${report.phasesRun}`);
@@ -673,7 +693,7 @@ async function runWholeDaySimulation(): Promise<void> {
       throw new Error(`Session failed with ${report.invariantsFailed} invariant violation(s)`);
     }
 
-    console.log(`\n🏆 [VERDICT]: Whole Day Granularity & AI Narrative Flow 100% Verified!`);
+    console.log(`\n🏆 [VERDICT]: Whole Day Granularity & AI Narrative Flow Verified (${report.narrativeFallbacks} of ${report.totalEventsProcessed} events fell back)`);
 
     // -------------------------------------------------------------
     // Step 4.8: Side-by-Side Narrative Comparison with Gamemaker Log

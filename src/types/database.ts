@@ -88,6 +88,7 @@ export type Database = {
           outcome_type: string
           phase_id: string
           state_delta: Json
+          thematic_context: Json | null
           tribute_ids: string[]
           victim_ids: string[] | null
         }
@@ -102,6 +103,7 @@ export type Database = {
           outcome_type: string
           phase_id: string
           state_delta?: Json
+          thematic_context?: Json | null
           tribute_ids?: string[]
           victim_ids?: string[] | null
         }
@@ -116,6 +118,7 @@ export type Database = {
           outcome_type?: string
           phase_id?: string
           state_delta?: Json
+          thematic_context?: Json | null
           tribute_ids?: string[]
           victim_ids?: string[] | null
         }

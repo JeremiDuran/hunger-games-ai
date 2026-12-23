@@ -241,6 +241,7 @@ export function enginePhaseResultToDbPayloads(result: EnginePhaseResult): {
       victim_ids: event.victimIds,
       narrative_text: event.narrativeText ?? "",
       state_delta: event.stateDeltas as unknown as Json,
+      thematic_context: event.thematicContext ?? null,
     };
     if (isUuid) {
       row.id = event.eventId;

@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Tables } from "@/types/database";
 import { GamePacing } from "@/types/setup";
 import { serializeEventToNarrativePayload } from "@/lib/engine/narrative-serializer";
+import { narrativeThematicContextSchema } from "@/lib/schemas/narrative";
 import { NarrativeVoice } from "@/types/setup";
 import { EngineTribute } from "@/lib/engine/types";
 
@@ -159,6 +160,8 @@ export function useLiveArena(gameId: string, initialPhaseId?: string) {
         [event.id]: { text: "", status: "generating" },
       }));
 
+      let accumulatedText = "";
+
       try {
         // Convert to engine format for serializer
         const engineTributesMap = new Map<string, EngineTribute>();
@@ -197,6 +200,9 @@ export function useLiveArena(gameId: string, initialPhaseId?: string) {
           victimIds: event.victim_ids || undefined,
           narrativeText: event.narrative_text || undefined,
           stateDeltas: (event.state_delta as Record<string, any>) || {},
+          thematicContext: event.thematic_context
+            ? narrativeThematicContextSchema.parse(event.thematic_context)
+            : undefined,
         };
 
         const narrativePayload = serializeEventToNarrativePayload(engineOutcome as any, {
@@ -223,7 +229,6 @@ export function useLiveArena(gameId: string, initialPhaseId?: string) {
         }
 
         const decoder = new TextDecoder();
-        let accumulatedText = "";
 
         if (pacing === "instant") {
           // Instant pacing: accumulate entirely before displaying
@@ -261,9 +266,10 @@ export function useLiveArena(gameId: string, initialPhaseId?: string) {
           }));
         }
 
-        // Cache completed text to Supabase
+        // Cache AI text to Supabase. Fallback text is only displayed, so a later view can retry the AI.
         const finalText = accumulatedText.trim();
-        if (finalText.length > 0) {
+        const isFallback = res.headers.get("X-Narrative-Source") !== "openrouter";
+        if (finalText.length > 0 && !isFallback) {
           await supabase
             .from("game_phase_events")
             .update({ narrative_text: finalText })
@@ -271,9 +277,11 @@ export function useLiveArena(gameId: string, initialPhaseId?: string) {
         }
       } catch (err) {
         console.error("[useLiveArena] Narrative generation failed:", err);
+        // Keep text that already streamed on screen. It is not saved, so a later view can retry the AI.
+        const partialText = accumulatedText.trim();
         setNarrativesMap((prev) => ({
           ...prev,
-          [event.id]: { text: "", status: "error" },
+          [event.id]: { text: partialText, status: partialText ? "complete" : "error" },
         }));
       } finally {
         generatingEventIdRef.current = null;

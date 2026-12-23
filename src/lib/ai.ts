@@ -6,10 +6,12 @@
  * The LLM strictly generates sensory, immersive narrative text based on pre-computed events.
  */
 
-import { createOpenRouter } from "@openrouter/ai-sdk-provider";
-import { streamText, generateText, LanguageModel } from "ai";
+import { createOpenRouter, type OpenRouterChatSettings } from "@openrouter/ai-sdk-provider";
+import { APICallError, streamText, generateText, LanguageModel } from "ai";
+import { z } from "zod";
 import { NarrativeVoice } from "@/types/setup";
 import { NarrativeRequest } from "./schemas/narrative";
+import { FALLEN_ANTHEM_RULE } from "./engine/constants";
 
 // ==========================================
 // 1. Constants & Model Configuration
@@ -20,6 +22,16 @@ export const DEFAULT_OPENROUTER_MODEL = "openrouter/free";
 
 // Total budget for a non-streaming narrative, retry included. Generous because free models are often slow.
 const NARRATIVE_TIMEOUT_MS = 45_000;
+
+// Streaming limits: free models sometimes accept a request and then never send anything.
+const NARRATIVE_STREAM_TIMEOUT = {
+  totalMs: NARRATIVE_TIMEOUT_MS,
+  firstChunkMs: 20_000,
+  chunkMs: 10_000,
+} as const;
+
+// One extra try when a provider fails inside a successful response. The AI SDK only retries HTTP errors.
+const NARRATIVE_MAX_ATTEMPTS = 2;
 
 export const NARRATIVE_SYSTEM_PROMPTS = {
   novel_cinematic: `You are the official author and narrator of the Hunger Games arena.
@@ -111,7 +123,10 @@ export function getStorytellingModel(
 
   const candidateModels = options?.models || envModels;
 
-  const settings: Record<string, unknown> = {};
+  const settings: OpenRouterChatSettings = {
+    // Narration is short prose for a pre-computed event. Hidden reasoning only adds latency and tokens.
+    reasoning: { effort: "none" },
+  };
   if (ignoreProviders.length > 0) {
     settings.provider = {
       ignore: ignoreProviders,
@@ -123,7 +138,7 @@ export function getStorytellingModel(
     settings.models = candidateModels.slice(0, 3);
   }
 
-  return openrouter(selectedSlug, Object.keys(settings).length > 0 ? settings : undefined);
+  return openrouter(selectedSlug, settings);
 }
 
 // ==========================================
@@ -161,8 +176,11 @@ export function buildNarrativeUserPrompt(request: NarrativeRequest): string {
     ? `${arenaName} (${arenaLore})`
     : arenaName;
 
+  const isFallenAnthem = thematicContext?.specialRulesTriggered?.includes(FALLEN_ANTHEM_RULE) ?? false;
+
   const participantLines = participants
     .map((p) => {
+      if (isFallenAnthem) return `- ${p.name} (District ${p.district}) | DEAD`;
       const roleStr = p.role ? ` [Role: ${p.role.toUpperCase()}]` : "";
       const invStr =
         p.inventory && p.inventory.length > 0
@@ -181,6 +199,15 @@ export function buildNarrativeUserPrompt(request: NarrativeRequest): string {
           })
           .join(", ")
       : "None";
+
+  const killerNames = participants.filter((p) => p.role === "killer").map((p) => p.name).join(" and ");
+  const victimNames = participants
+    .filter((p) => stateDelta.fatalities?.includes(p.id))
+    .map((p) => p.name)
+    .join(" and ");
+  const deathDirective = victimNames
+    ? `\nDeath to report: ${killerNames ? `${killerNames} killed ${victimNames}` : `${victimNames} died`}. State clearly that ${victimNames} died.`
+    : "";
 
   const physicalUpdates = Object.entries(stateDelta.healthChanges || {})
     .map(([id, delta]) => {
@@ -229,10 +256,15 @@ export function buildNarrativeUserPrompt(request: NarrativeRequest): string {
     );
   }
 
-  const generationDirective =
+  const encounterDirective =
     request.narrativeVoice === "gamemaker_log"
       ? "Generate one short, plain, event-specific event-feed sentence describing this exact encounter. Do not add district labels."
       : "Generate a vivid, sensory narrative describing this exact encounter.";
+
+  // The anthem lists the dead as participants, so without this the model writes them as alive.
+  const generationDirective = isFallenAnthem
+    ? "This is the nightly anthem for the dead, not an encounter. Describe the anthem playing over the arena. Tributes listed as DEAD appear only as faces in the sky: they must not act, speak or be described as alive. If the location says no tributes fell, name no one."
+    : encounterDirective;
 
   return `[SIMULATION CONTEXT]
 Match: ${simulationTitle}
@@ -243,7 +275,7 @@ Event Category: ${eventCategory.toUpperCase()} | Outcome: ${outcomeType.toUpperC
 ${participantLines}
 
 [DETERMINISTIC STATE OUTCOMES]
-Fatalities: ${fatalities}
+Fatalities: ${fatalities}${deathDirective}
 Physical Condition Updates: ${physicalUpdates || "None"}
 Mental State Updates: ${mentalUpdates || "None"}
 ${contextItems.length > 0 ? `\n[ARENA THEMATIC CONTEXT]\n${contextItems.join("\n")}` : ""}
@@ -326,19 +358,55 @@ export function generateBarebonesFallback(request: NarrativeRequest): string {
 
 export interface NarrativeGenerationResult {
   text: string;
+  /** True when `text` is the built-in template. Do not persist it, so the event can be narrated later. */
+  isFallback: boolean;
   modelId: string;
   finishReason?: string;
   rawFinishReason?: string;
   warnings?: unknown[];
 }
 
+const upstreamErrorSchema = z.object({ code: z.coerce.number() });
+
 /**
- * Initiates streaming text generation for an arena event.
+ * True for a temporary provider failure (such as a 504) that OpenRouter reported inside an HTTP 200 response.
+ * Real HTTP errors return false because the AI SDK has already retried them.
  */
-export function streamNarrative(
+function isTransientUpstreamError(error: unknown): boolean {
+  if (APICallError.isInstance(error) && error.statusCode !== 200) return false;
+  const parsed = upstreamErrorSchema.safeParse(APICallError.isInstance(error) ? error.data : error);
+  return parsed.success && (parsed.data.code === 429 || parsed.data.code >= 500);
+}
+
+/**
+ * Streams narrative text deltas for an arena event, retrying a temporary provider failure if no text was sent yet.
+ * Throws on upstream errors, timeouts and empty output, so callers never mistake a failure for a finished narrative.
+ */
+export async function* streamNarrative(
   request: NarrativeRequest,
   options?: StorytellingModelOptions
-) {
+): AsyncGenerator<string, void, undefined> {
+  let hasSentText = false;
+
+  for (let attempt = 1; ; attempt++) {
+    try {
+      for await (const delta of streamNarrativeAttempt(request, options)) {
+        hasSentText = true;
+        yield delta;
+      }
+      return;
+    } catch (error) {
+      const canRetry = !hasSentText && attempt < NARRATIVE_MAX_ATTEMPTS;
+      if (!canRetry || !(error instanceof Error) || !isTransientUpstreamError(error.cause)) throw error;
+      console.warn("[narrative] Provider failed before sending text, retrying:", error.cause);
+    }
+  }
+}
+
+async function* streamNarrativeAttempt(
+  request: NarrativeRequest,
+  options?: StorytellingModelOptions
+): AsyncGenerator<string, void, undefined> {
   const model = getStorytellingModel(
     request.model || options?.model,
     options?.apiKey,
@@ -349,12 +417,40 @@ export function streamNarrative(
     NARRATIVE_SYSTEM_PROMPTS.novel_cinematic;
   const userPrompt = buildNarrativeUserPrompt(request);
 
-  return streamText({
+  const result = streamText({
     model,
     instructions: systemPrompt,
     prompt: userPrompt,
     temperature: request.narrativeVoice === "gamemaker_log" ? 0.8 : 0.7,
+    timeout: NARRATIVE_STREAM_TIMEOUT,
+    // Errors are thrown below and logged by the caller.
+    onError: () => {},
   });
+
+  // Held back until there is visible text, so whitespace-only output counts as empty.
+  let pending = "";
+  let hasVisibleText = false;
+
+  for await (const part of result.stream) {
+    if (part.type === "error") {
+      throw new Error("Narrative stream failed", { cause: part.error });
+    }
+    if (part.type === "abort") {
+      throw new Error(`Narrative stream aborted: ${part.reason ?? "unknown reason"}`);
+    }
+    if (part.type !== "text-delta") continue;
+
+    pending += part.text;
+    hasVisibleText ||= pending.trim().length > 0;
+    if (hasVisibleText && pending) {
+      yield pending;
+      pending = "";
+    }
+  }
+
+  if (!hasVisibleText) {
+    throw new Error("Narrative stream finished without any text");
+  }
 }
 
 /**
@@ -368,6 +464,7 @@ export async function generateNarrativeWithMetadata(
   if (!apiKey) {
     return {
       text: generateBarebonesFallback(request),
+      isFallback: true,
       modelId: "fallback-no-key",
     };
   }
@@ -383,7 +480,7 @@ export async function generateNarrativeWithMetadata(
       NARRATIVE_SYSTEM_PROMPTS.novel_cinematic;
     const userPrompt = buildNarrativeUserPrompt(request);
 
-    const result = await generateText({
+    const generate = () => generateText({
       model,
       instructions: systemPrompt,
       prompt: userPrompt,
@@ -391,6 +488,16 @@ export async function generateNarrativeWithMetadata(
       maxRetries: 1,
       timeout: NARRATIVE_TIMEOUT_MS,
     });
+
+    let result: Awaited<ReturnType<typeof generate>> | undefined;
+    for (let attempt = 1; !result; attempt++) {
+      try {
+        result = await generate();
+      } catch (error) {
+        if (attempt >= NARRATIVE_MAX_ATTEMPTS || !isTransientUpstreamError(error)) throw error;
+        console.warn("[narrative] Provider failed temporarily, retrying:", error);
+      }
+    }
 
     const modelId =
       result.finalStep.response.modelId ||
@@ -414,6 +521,7 @@ export async function generateNarrativeWithMetadata(
       );
       return {
         text: generateBarebonesFallback(request),
+        isFallback: true,
         modelId,
         finishReason: result.finishReason,
         rawFinishReason: result.rawFinishReason,
@@ -423,6 +531,7 @@ export async function generateNarrativeWithMetadata(
 
     return {
       text: rawText,
+      isFallback: false,
       modelId,
       finishReason: result.finishReason,
       rawFinishReason: result.rawFinishReason,
@@ -432,6 +541,7 @@ export async function generateNarrativeWithMetadata(
     console.error("[narrative] failed to generate via OpenRouter:", err);
     return {
       text: generateBarebonesFallback(request),
+      isFallback: true,
       modelId: "fallback-error",
     };
   }
