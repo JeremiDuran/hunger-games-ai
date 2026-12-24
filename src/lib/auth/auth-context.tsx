@@ -16,5 +16,5 @@ export function useAuth() {
   if (viewer === undefined) {
     throw new Error("useAuth must be used within an AuthProvider");
   }
-  return { viewer, isPermanent: viewer?.isGuest === false };
+  return { viewer };
 }

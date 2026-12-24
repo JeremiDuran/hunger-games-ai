@@ -2,11 +2,9 @@
 
 import { setTimeout as sleep } from "node:timers/promises";
 import type { AuthError } from "@supabase/supabase-js";
-import { refresh } from "next/cache";
 import { cookies } from "next/headers";
 import { cameFromEmailLink, checkPassword } from "@/lib/auth/credentials";
-import { getCurrentUser, verifySession } from "@/lib/dal/session";
-import { logError } from "@/lib/log-error";
+import { getCurrentUser } from "@/lib/dal/session";
 import {
   changePasswordSchema,
   deleteAccountSchema,
@@ -23,7 +21,7 @@ import { logSecurityEvent, toAccountCode } from "@/lib/security-log";
 import { getSiteUrl } from "@/lib/site-url";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSessionCookie } from "@/lib/supabase/cookies";
-import { createAuthClient, createClient } from "@/lib/supabase/server";
+import { createAuthClient } from "@/lib/supabase/server";
 
 /** The codes are translated by the forms. None of them says whether an address has an account. */
 export type AuthErrorCode =
@@ -84,20 +82,6 @@ async function deleteSessionCookies() {
   }
 }
 
-/** Gives a new visitor a guest account. Someone who is already signed in keeps their own. */
-export async function startGuestSession(): Promise<AuthResult> {
-  const { user, isUnknown } = await verifySession();
-  if (user) return { ok: true };
-  // A new guest would replace the old one, whose games would be lost.
-  if (isUnknown) return fail("rateLimited");
-
-  const auth = await createAuthClient();
-  const { data, error } = await auth.signInAnonymously();
-  if (error) return failWith("Guest sign-in", error);
-  if (data.user) logSecurityEvent("guest_started", { userId: data.user.id });
-  return { ok: true };
-}
-
 export async function signIn(input: SignInInput): Promise<AuthResult> {
   const parsed = signInSchema.safeParse(input);
   if (!parsed.success) return fail("invalid");
@@ -115,80 +99,30 @@ export async function signIn(input: SignInInput): Promise<AuthResult> {
   return failWith("Sign-in", error);
 }
 
-/** Turns a guest into an account once the link in the email is opened. */
-async function requestUpgrade(user: { id: string }, email: string, password: string, username: string) {
-  const auth = await createAuthClient();
-  const redirect = { emailRedirectTo: emailRedirectTo("/lobby") };
-
-  // Saved first and separately, so the lobby looks the same when the address turns out to have an account.
-  const { error: detailsError } = await auth.updateUser({ data: { username, requested_email: email } });
-  if (detailsError) return detailsError;
-  const supabase = await createClient();
-  const { error: profileError } = await supabase.from("profiles").update({ username }).eq("id", user.id);
-  if (profileError) logError("[auth] Could not save the username", profileError);
-
-  const { error } = await auth.updateUser({ email, password }, redirect);
-  // The guest asks again, with another address but the same password.
-  if (error?.code === "same_password") return (await auth.updateUser({ email }, redirect)).error;
-  return error;
-}
-
-async function requestAccount(email: string, password: string, username: string) {
-  const auth = await createAuthClient();
-  const { error } = await auth.signUp({
-    email,
-    password,
-    options: { data: { username }, emailRedirectTo: emailRedirectTo("/lobby") },
-  });
-  return error;
-}
-
-/** Hides what Supabase says about the address, and only the log shows that no email was sent. */
-function finishEmailRequest(action: string, error: AuthError | null): AuthResult {
-  if (!error) return { ok: true };
-  if (!REVEALING_CODES.has(error.code ?? "")) return failWith(action, error);
-  logSecurityEvent("confirmation_not_sent", { reason: error.code ?? "unknown" });
-  return { ok: true };
-}
-
 /**
- * Sends a confirmation email: the account works after its link is opened. A guest keeps their user ID, and so their
- * games. The answer is the same when the address already has an account, so the form does not reveal who has one.
+ * Sends a confirmation email: the account works after its link is opened. The answer is the same when the address
+ * already has an account, so the form does not reveal who has one.
  */
 export async function register(input: RegisterInput): Promise<AuthResult> {
   const parsed = registerSchema.safeParse(input);
   if (!parsed.success) return fail("invalid");
   const { email, password, username } = parsed.data;
 
-  const { user, isUnknown } = await verifySession();
-  if (user && !user.isAnonymous) return fail("invalid");
-  // Signing up would replace a guest who could not be recognised.
-  if (isUnknown) return fail("rateLimited");
-
-  logSecurityEvent("registration_requested", { account: toAccountCode(email), guest: user !== null });
-  const minimumTime = sleep(MIN_EMAIL_MS);
-  const error = user
-    ? await requestUpgrade(user, email, password, username)
-    : await requestAccount(email, password, username);
-  await minimumTime;
-
-  refresh();
-  return finishEmailRequest("Registration", error);
-}
-
-/** Sends the confirmation email of a guest who is registering once more. */
-export async function resendConfirmation(): Promise<AuthResult> {
-  const user = await getCurrentUser();
-  if (!user?.pendingEmail) return fail("unauthorized");
-
+  logSecurityEvent("registration_requested", { account: toAccountCode(email) });
   const minimumTime = sleep(MIN_EMAIL_MS);
   const auth = await createAuthClient();
-  const { error } = await auth.updateUser(
-    { email: user.pendingEmail },
-    { emailRedirectTo: emailRedirectTo("/lobby") }
-  );
+  const { error } = await auth.signUp({
+    email,
+    password,
+    options: { data: { username }, emailRedirectTo: emailRedirectTo("/lobby") },
+  });
   await minimumTime;
-  return finishEmailRequest("Resending the confirmation", error);
+
+  if (!error) return { ok: true };
+  if (!REVEALING_CODES.has(error.code ?? "")) return failWith("Registration", error);
+  // Only the log shows that no email was sent.
+  logSecurityEvent("confirmation_not_sent", { reason: error.code ?? "unknown" });
+  return { ok: true };
 }
 
 /** Always succeeds for a valid address: the visitor must not learn whether it has an account, or was asked before. */
@@ -210,7 +144,7 @@ export async function changePassword(input: ChangePasswordInput): Promise<AuthRe
   const { currentPassword, password } = parsed.data;
 
   const user = await getCurrentUser();
-  if (!user?.email || user.isAnonymous) return fail("unauthorized");
+  if (!user?.email) return fail("unauthorized");
 
   // Supabase Auth accepts a new password from any open session, so the app asks for proof that this is the owner.
   if (currentPassword === undefined) {
@@ -248,17 +182,14 @@ export async function deleteAccount(input: DeleteAccountInput): Promise<AuthResu
   if (!parsed.success) return fail("invalid");
 
   const user = await getCurrentUser();
-  if (!user) return fail("unauthorized");
+  if (!user?.email) return fail("unauthorized");
 
-  if (!user.isAnonymous) {
-    if (!user.email || parsed.data.password === undefined) return fail("wrongPassword");
-    const check = await checkPassword({ id: user.id, email: user.email }, parsed.data.password);
-    if (!check.ok) return check;
-  }
+  const check = await checkPassword({ id: user.id, email: user.email }, parsed.data.password);
+  if (!check.ok) return check;
 
   const { error } = await createAdminClient().auth.admin.deleteUser(user.id);
   if (error) return failWith("Account deletion", error);
-  logSecurityEvent("account_deleted", { userId: user.id, guest: user.isAnonymous });
+  logSecurityEvent("account_deleted", { userId: user.id });
 
   await deleteSessionCookies();
   return { ok: true };

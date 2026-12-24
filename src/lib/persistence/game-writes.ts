@@ -27,7 +27,6 @@ type AdminClient = SupabaseClient<Database>;
 export type GameWriteErrorCode =
   | "not_found"
   | "conflict"
-  | "active_game"
   | "limit_reached"
   | "storage_full"
   | "unexpected";
@@ -47,7 +46,6 @@ export class GameWriteError extends Error {
 const DB_ERROR_CODES: Record<string, GameWriteErrorCode> = {
   PT404: "not_found",
   PT409: "conflict",
-  PT423: "active_game",
   PT429: "limit_reached",
   PT507: "storage_full",
 };
@@ -65,12 +63,13 @@ function toJson(value: unknown): Json {
   return JSON.parse(text) as Json; // JSON.parse only produces JSON values
 }
 
-function toLimitArgs(limits: GameLimits | null, replaceUnfinished = false) {
+function toLimitArgs(limits: GameLimits | null) {
   return {
     max_daily: limits?.maxDaily ?? null,
     max_stored: limits?.maxStored ?? null,
-    max_unfinished: limits?.maxUnfinished ?? null,
-    replace_unfinished: replaceUnfinished,
+    // TODO: remove both with the migration that drops the guest limits. Until then the database requires them.
+    max_unfinished: null,
+    replace_unfinished: false,
   };
 }
 
@@ -80,11 +79,11 @@ function toLimitArgs(limits: GameLimits | null, replaceUnfinished = false) {
  */
 export async function checkGameLimits(
   admin: AdminClient,
-  params: { userId: string; limits: GameLimits; replaceUnfinished: boolean }
+  params: { userId: string; limits: GameLimits }
 ): Promise<void> {
   const { error } = await admin.rpc("check_game_limits", {
     p_user_id: params.userId,
-    p_limits: toLimitArgs(params.limits, params.replaceUnfinished),
+    p_limits: toLimitArgs(params.limits),
   });
   if (error) throw toGameWriteError(error);
 }
@@ -163,8 +162,6 @@ export interface NewGameInput {
   cornucopiaDescription?: string;
   /** Null only for scripts. */
   limits: GameLimits | null;
-  /** Deletes the player's unfinished games first. */
-  replaceUnfinished?: boolean;
 }
 
 /** Creates a game, its roster and its opening phase in one transaction. */
@@ -215,7 +212,7 @@ export async function createAndSaveGame(admin: AdminClient, input: NewGameInput)
     p_user_id: input.userId,
     p_game: toJson({ id: gameId, ...gameFields, settings, rematch_of: input.rematchOf }),
     p_roster: toJson(Array.from(roster.values(), toRosterRow)),
-    p_limits: toLimitArgs(input.limits, input.replaceUnfinished),
+    p_limits: toLimitArgs(input.limits),
     ...dbArgs,
   });
   if (error) throw toGameWriteError(error);

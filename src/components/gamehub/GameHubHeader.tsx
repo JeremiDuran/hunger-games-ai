@@ -14,7 +14,6 @@ import {
   Award,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useAuth } from "@/lib/auth/auth-context";
 
 interface GameHubHeaderProps {
   gameId: string;
@@ -38,7 +37,6 @@ export function GameHubHeader({
   lobbyRoute,
 }: GameHubHeaderProps) {
   const t = useTranslations("gamehub.header");
-  const { isPermanent } = useAuth();
 
   const getStatusBadge = () => {
     switch (status) {
@@ -131,16 +129,13 @@ export function GameHubHeader({
             </Link>
           )}
 
-          {/* Only registered users have archives */}
-          {isPermanent && (
-            <Link
-              href="/archives"
-              className="inline-flex min-h-11 items-center gap-1.5 px-3 py-2 clip-chamfer-xs bg-muted/80 hover:bg-muted border border-border text-foreground hover:text-primary font-mono font-bold text-xs uppercase tracking-wider transition-colors"
-            >
-              <FolderArchive className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{t("cta.archives")}</span>
-            </Link>
-          )}
+          <Link
+            href="/archives"
+            className="inline-flex min-h-11 items-center gap-1.5 px-3 py-2 clip-chamfer-xs bg-muted/80 hover:bg-muted border border-border text-foreground hover:text-primary font-mono font-bold text-xs uppercase tracking-wider transition-colors"
+          >
+            <FolderArchive className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{t("cta.archives")}</span>
+          </Link>
 
           {/* Setup New Game CTA */}
           <Link

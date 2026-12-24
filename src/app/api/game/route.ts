@@ -3,7 +3,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { ACCOUNT_GAME_LIMITS, GUEST_GAME_LIMITS } from "@/config/limits";
+import { GAME_LIMITS } from "@/config/limits";
 import { describeAiError, generateCornucopiaDescription, type CornucopiaRequest } from "@/lib/ai";
 import { apiError, authorizeRequest, readJsonBody } from "@/lib/api/request";
 import { logError } from "@/lib/log-error";
@@ -19,12 +19,12 @@ const MAX_BODY_BYTES = 256 * 1024;
 type AdminClient = ReturnType<typeof createAdminClient>;
 
 /** Undefined when the AI is not available or its limit is reached. The engine then uses a built-in description. */
-async function describeCornucopia(admin: AdminClient, user: { userId: string; isGuest: boolean }, arena: CornucopiaRequest) {
+async function describeCornucopia(admin: AdminClient, userId: string, arena: CornucopiaRequest) {
   if (!process.env.OPENROUTER_API_KEY) return undefined;
 
-  const claim = await claimAiRequest(admin, { ...user, eventId: null });
+  const claim = await claimAiRequest(admin, { userId, eventId: null });
   if (claim.status !== "granted") {
-    logSecurityEvent("ai_limit_reached", user);
+    logSecurityEvent("ai_limit_reached", { userId });
     return undefined;
   }
 
@@ -42,7 +42,7 @@ async function describeCornucopia(admin: AdminClient, user: { userId: string; is
 export async function POST(req: NextRequest) {
   const auth = await authorizeRequest(req);
   if (!auth.ok) return auth.response;
-  const { supabase, user } = auth;
+  const { user } = auth;
 
   const body = await readJsonBody(req, MAX_BODY_BYTES);
   if (!body.ok) return body.response;
@@ -51,38 +51,18 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return apiError("invalid_request");
 
   const { arena, rules, tributes, rematchOf } = parsed.data;
-  const isGuest = user.isAnonymous;
-  const replaceUnfinished = isGuest && parsed.data.replaceUnfinished === true;
 
   try {
-    // The limits below would refuse this too. Asking first tells the guest which game it is.
-    if (isGuest && !replaceUnfinished) {
-      const { data: unfinished } = await supabase
-        .from("games")
-        .select("id")
-        .neq("status", "finished")
-        .is("deleted_at", null)
-        .limit(1)
-        .maybeSingle()
-        .throwOnError();
-      if (unfinished) return apiError("active_game", { gameId: unfinished.id });
-    }
-
     const admin = createAdminClient();
-    const limits = isGuest ? GUEST_GAME_LIMITS : ACCOUNT_GAME_LIMITS;
     // Before the AI request, which would otherwise be spent on a game that cannot be saved.
-    await checkGameLimits(admin, { userId: user.id, limits, replaceUnfinished });
+    await checkGameLimits(admin, { userId: user.id, limits: GAME_LIMITS });
 
     const cornucopiaDescription = arena.hazards.enableBloodbath
-      ? await describeCornucopia(
-          admin,
-          { userId: user.id, isGuest },
-          {
-            arenaName: arena.arenaName,
-            arenaDescription: arena.arenaDescription,
-            narrativeVoice: rules.narrativeVoice,
-          }
-        )
+      ? await describeCornucopia(admin, user.id, {
+          arenaName: arena.arenaName,
+          arenaDescription: arena.arenaDescription,
+          narrativeVoice: rules.narrativeVoice,
+        })
       : undefined;
 
     const { gameId, phaseResult } = await createAndSaveGame(admin, {
@@ -92,8 +72,7 @@ export async function POST(req: NextRequest) {
       tributes,
       rematchOf,
       cornucopiaDescription,
-      limits,
-      replaceUnfinished,
+      limits: GAME_LIMITS,
     });
 
     return NextResponse.json({
@@ -103,12 +82,9 @@ export async function POST(req: NextRequest) {
       eventsCount: phaseResult.events.length,
     });
   } catch (error) {
-    if (error instanceof GameWriteError) {
-      if (error.code === "active_game") return apiError("active_game");
-      if (error.code === "limit_reached" || error.code === "storage_full") {
-        logSecurityEvent("game_limit_reached", { userId: user.id, reason: error.code, isGuest });
-        return apiError(error.code);
-      }
+    if (error instanceof GameWriteError && (error.code === "limit_reached" || error.code === "storage_full")) {
+      logSecurityEvent("game_limit_reached", { userId: user.id, reason: error.code });
+      return apiError(error.code);
     }
     logError("[api/game] Failed to create game", error, { userId: user.id });
     return apiError("unexpected");

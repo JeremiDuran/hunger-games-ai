@@ -1,8 +1,8 @@
 ---
 name: layered-validation
 description: >-
-  Use this skill when building or modifying forms, API validation boundaries, guest session
-  storage state, or database constraints. Covers Layered Validation (Defense in Depth) across
+  Use this skill when building or modifying forms, API validation boundaries, the setup
+  draft in `sessionStorage`, or database constraints. Covers Layered Validation (Defense in Depth) across
   Next.js (Zod schemas, UI feedback, state transforms) and Supabase PostgreSQL (types, check
   constraints, RLS). Activate when working on form validation, schemas, data transformation,
   or persistence.
@@ -10,7 +10,7 @@ description: >-
 
 # Layered Validation (Defense in Depth) Guidelines
 
-This project enforces a **multi-layer validation architecture** to maintain pristine data integrity while delivering instant, accessible user feedback for both Guest (unauthenticated) and Registered users.
+This project enforces a **multi-layer validation architecture** to maintain pristine data integrity while delivering instant, accessible user feedback.
 
 ---
 
@@ -32,7 +32,7 @@ This project enforces a **multi-layer validation architecture** to maintain pris
                   │
                   ├─── Setup draft ────────► Validate & write to `sessionStorage`
                   │
-                  └─── Everything saved ───► Validate again in the Server Action / route handler (guests and members alike)
+                  └─── Everything saved ───► Validate again in the Server Action / route handler
                                                    │
                                                    ▼
  3. Database Layer (Supabase PostgreSQL)
@@ -47,7 +47,7 @@ This project enforces a **multi-layer validation architecture** to maintain pris
 | Layer | Technology | Primary Responsibilities |
 | :--- | :--- | :--- |
 | **Layer 1: Client UI** | React State / Zod / Shadcn | Instant user feedback, focus management on error, `<label>` & `aria-invalid` bindings, disabling submit/forward navigation. |
-| **Layer 2: Transformation & Schema** | Zod (`src/lib/schemas/`) | Boundary validation, input trimming, sanitization, converting React `camelCase` to database `snake_case`, handling Guest vs Auth mode payloads. |
+| **Layer 2: Transformation & Schema** | Zod (`src/lib/schemas/`) | Boundary validation, input trimming, sanitization, converting React `camelCase` to database `snake_case`. |
 | **Layer 3: Database Constraints** | PostgreSQL / Supabase | Inviolable data integrity: `NOT NULL`, column types, numeric ranges (`CHECK`), foreign keys, and RLS policies. |
 
 ---

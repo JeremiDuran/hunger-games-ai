@@ -12,7 +12,7 @@ export function ArenaPresetSelector() {
   const tPresets = useTranslations("presets");
   const { selectedPresetId, applyPresetById, gameStatus, savedPresets } = useSetup();
   const { isPending, applyPreset } = useApplyPreset();
-  const savedArenas = savedPresets?.filter((preset) => preset.kind === "arena") ?? [];
+  const savedArenas = savedPresets.filter((preset) => preset.kind === "arena");
   const isEditable = gameStatus === "setup";
 
   const handleSelectChange = (e: React.ChangeEvent<HTMLSelectElement>) => {

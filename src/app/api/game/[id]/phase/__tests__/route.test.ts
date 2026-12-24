@@ -15,7 +15,7 @@ vi.mock("@/lib/dal/session", () => ({ verifySession: vi.fn() }));
 import { verifySession } from "@/lib/dal/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { TEST_MEMBER } from "@/test/users";
+import { TEST_USER } from "@/test/users";
 
 type MockSupabaseClient = Awaited<ReturnType<typeof createClient>>;
 
@@ -27,7 +27,7 @@ describe("Route Handler: /api/game/[id]/phase", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     rpc.mockResolvedValue({ error: null });
-    vi.mocked(verifySession).mockResolvedValue({ user: TEST_MEMBER, isUnknown: false });
+    vi.mocked(verifySession).mockResolvedValue({ user: TEST_USER, isUnknown: false });
     vi.mocked(createAdminClient).mockReturnValue({ rpc } as unknown as ReturnType<typeof createAdminClient>);
   });
 

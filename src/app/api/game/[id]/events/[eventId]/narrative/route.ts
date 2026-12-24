@@ -38,7 +38,6 @@ export async function POST(req: NextRequest, context: RouteContext) {
   }
 
   const ref = { gameId, eventId };
-  const isGuest = user.isAnonymous;
   const admin = createAdminClient();
 
   let narrative: EventNarrative | null;
@@ -51,7 +50,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
     if (!process.env.OPENROUTER_API_KEY) {
       return textResponse(generateBarebonesFallback(narrative.request), "fallback-no-key");
     }
-    claim = await claimAiRequest(admin, { userId: user.id, isGuest, eventId });
+    claim = await claimAiRequest(admin, { userId: user.id, eventId });
   } catch (error) {
     logError("[api/narrative] Failed to load event", error, ref);
     return apiError("unexpected");
@@ -59,7 +58,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
 
   const { request } = narrative;
   if (claim.status === "limited") {
-    logSecurityEvent("ai_limit_reached", { userId: user.id, isGuest, eventId });
+    logSecurityEvent("ai_limit_reached", { userId: user.id, eventId });
     return textResponse(generateBarebonesFallback(request), "fallback-limited");
   }
   // "saved": another request finished a moment ago. The browser asks again in both cases and then gets that text.

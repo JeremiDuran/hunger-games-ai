@@ -1,5 +1,5 @@
 import { createServerClient, type CookieMethodsServer } from "@supabase/ssr";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createClient, isAuthRetryableFetchError, type AuthError, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
 import { limitCookieLifetime, SESSION_COOKIE_OPTIONS } from "./cookies";
 import { getSupabasePublicEnv, getSupabaseSecretKey } from "./env";
@@ -17,6 +17,12 @@ export function getVisitorHeaders(requestHeaders: Headers): Record<string, strin
   // Proxies add addresses at the end, so whatever a visitor writes into the header comes before the real address.
   const address = requestHeaders.get(header)?.split(",").at(-1)?.trim();
   return address ? { "sb-forwarded-for": address } : {};
+}
+
+/** Supabase Auth did not answer or was too busy, so the visitor may still have a good session. */
+export function isAuthUnavailable(error: AuthError | null): boolean {
+  if (!error) return false;
+  return isAuthRetryableFetchError(error) || error.status === 429 || (error.status ?? 0) >= 500;
 }
 
 /**
@@ -39,8 +45,7 @@ export function createSessionAuth(cookies: SessionCookies, requestHeaders: Heade
     cookies: {
       getAll: cookies.getAll,
       setAll(cookiesToSet, headers) {
-        // When a renewal gets "too many requests", the library drops a session that is still good. A guest could
-        // never get back in, and would lose their games.
+        // When a renewal gets "too many requests", the library drops a session that is still good.
         if (isRateLimited) return;
         return cookies.setAll(
           cookiesToSet.map((cookie) => ({ ...cookie, options: limitCookieLifetime(cookie.options) })),

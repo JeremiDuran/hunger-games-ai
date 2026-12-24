@@ -76,8 +76,5 @@ export const changePasswordSchema = z
   .refine(passwordsMatch, mismatch);
 export type ChangePasswordInput = z.input<typeof changePasswordSchema>;
 
-export const deleteAccountSchema = z.object({
-  /** Guests have no password. */
-  password: existingPasswordSchema.optional(),
-});
+export const deleteAccountSchema = z.object({ password: existingPasswordSchema });
 export type DeleteAccountInput = z.input<typeof deleteAccountSchema>;

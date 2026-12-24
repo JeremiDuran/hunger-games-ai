@@ -16,16 +16,15 @@ import { useTranslations } from "next-intl";
 import { ThemeSidePanel } from "@/components/disclaimer/ThemeSidePanel";
 import { BackgroundConstellation } from "@/components/landing/backgrounds/BackgroundConstellation";
 import { SiteFooter } from "@/components/layout/SiteFooter";
-import { LEGAL } from "@/config/legal";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useA11y } from "@/lib/a11y/a11y-context";
 import { register, requestPasswordReset, signIn } from "@/lib/auth/actions";
-import { useAuth } from "@/lib/auth/auth-context";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { passwordResetSchema, registerSchema, signInSchema } from "@/lib/schemas/auth";
 import { useThemeEngine } from "@/lib/theme-context";
 import { AuthField } from "./AuthField";
+import { AuthNotice } from "./AuthNotice";
 import { FormMessage } from "./FormMessage";
 import { NewPasswordFields, PasswordField } from "./PasswordField";
 
@@ -38,17 +37,17 @@ interface LoginTerminalProps {
   /** Where to go after signing in: already checked to be a path of this app. */
   nextPath: string;
   hasCallbackError: boolean;
+  initialMode: (typeof TABS)[number];
 }
 
-export function LoginTerminal({ nextPath, hasCallbackError }: LoginTerminalProps) {
+export function LoginTerminal({ nextPath, hasCallbackError, initialMode }: LoginTerminalProps) {
   const t = useTranslations("auth");
   const router = useRouter();
-  const { viewer } = useAuth();
   const { activePalette } = useThemeEngine();
   const { announcePolite } = useA11y();
   const { status, setStatus, isPending, submit } = useAuthForm();
 
-  const [mode, setMode] = useState<Mode>("signin");
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [showCallbackError, setShowCallbackError] = useState(hasCallbackError);
 
   const accentBackground = {
@@ -144,16 +143,6 @@ export function LoginTerminal({ nextPath, hasCallbackError }: LoginTerminalProps
             <p className="text-xs font-mono text-muted-foreground mt-1">{t(`${mode}Subtitle`)}</p>
           </div>
 
-          {viewer?.isGuest && mode === "register" && (
-            <div className="mb-5 p-3.5 clip-chamfer-xs bg-amber-500/10 border border-amber-500/40 text-amber-300 text-xs font-mono flex items-start gap-2.5">
-              <Sparkles className="h-4 w-4 shrink-0 text-amber-400 mt-0.5" aria-hidden="true" />
-              <div>
-                <strong className="block font-bold">{t("progressPreservationActive")}</strong>
-                {t("progressPreservationDescription")}
-              </div>
-            </div>
-          )}
-
           {mode !== "recover" && (
             <div
               role="group"
@@ -220,18 +209,7 @@ export function LoginTerminal({ nextPath, hasCallbackError }: LoginTerminalProps
             )}
             {mode === "register" && <NewPasswordFields invalid={isInvalid} />}
 
-            {mode === "register" && (
-              <p className="text-xs font-mono text-muted-foreground">
-                {t.rich("registerNotice", {
-                  age: LEGAL.minimumAge,
-                  privacy: (chunks) => (
-                    <Link href="/privacy" className="text-primary underline underline-offset-4">
-                      {chunks}
-                    </Link>
-                  ),
-                })}
-              </p>
-            )}
+            {mode === "register" && <AuthNotice />}
 
             <button
               type="submit"
@@ -263,15 +241,6 @@ export function LoginTerminal({ nextPath, hasCallbackError }: LoginTerminalProps
               {t(mode === "signin" ? "forgotPassword" : "backToSignin")}
             </button>
           )}
-
-          <div className="mt-4 pt-4 border-t border-border/50 text-center">
-            <Link
-              href="/setup"
-              className="inline-flex min-h-11 items-center text-xs font-mono text-muted-foreground hover:text-primary transition-colors"
-            >
-              {t("guestBypass")}
-            </Link>
-          </div>
         </div>
       </main>
 

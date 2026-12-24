@@ -4,23 +4,16 @@ import { Link, useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import {
   Shield,
-  Sparkles,
   Swords,
   Coins,
-  Mail,
-  AlertTriangle,
   CheckCircle2,
-  RefreshCw,
   LogOut,
   ArrowRight,
   FolderArchive,
   Terminal,
   User,
 } from "lucide-react";
-import { FormMessage } from "@/components/auth/FormMessage";
-import { resendConfirmation } from "@/lib/auth/actions";
 import { useAuth } from "@/lib/auth/auth-context";
-import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { useSignOut } from "@/lib/auth/use-sign-out";
 import { useThemeEngine } from "@/lib/theme-context";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
@@ -35,10 +28,9 @@ export function LobbyWorkspace({ children }: { children: React.ReactNode }) {
   const t = useTranslations("lobby");
   const tAuth = useTranslations("auth");
 
-  const { viewer, isPermanent } = useAuth();
+  const { viewer } = useAuth();
   const { signOut } = useSignOut();
   const { activePalette } = useThemeEngine();
-  const { status, isPending, run } = useAuthForm();
 
   useKeyboardShortcuts({
     BACK_HOME: () => router.push("/"),
@@ -73,7 +65,7 @@ export function LobbyWorkspace({ children }: { children: React.ReactNode }) {
                 <span>{t("title")}</span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-serif font-bold tracking-wider text-foreground uppercase">
-                {t("welcome", { username: (isPermanent && viewer?.username) || tAuth("badge.guestUser") })}
+                {t("welcome", { username: viewer?.username ?? tAuth("badge.roleCitizen") })}
               </h1>
               <p className="text-xs sm:text-sm font-mono text-muted-foreground mt-1">
                 {t("subtitle")}
@@ -96,53 +88,11 @@ export function LobbyWorkspace({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          {/* A guest who registered, but has not opened the confirmation email yet */}
-          {viewer?.pendingEmail && (
-            <div className="mt-6 p-4 clip-chamfer-xs bg-amber-950/40 border-2 border-amber-500/60 text-amber-200 text-xs font-mono shadow-[0_0_20px_rgba(245,158,11,0.25)]">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <div className="flex items-start gap-3">
-                  <AlertTriangle className="h-5 w-5 text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
-                  <div>
-                    <strong className="block text-sm font-bold text-amber-300 uppercase tracking-wider">
-                      {t("verificationPendingTitle")}
-                    </strong>
-                    <p className="mt-0.5">{t("verificationPendingDesc", { email: viewer.pendingEmail })}</p>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => run(resendConfirmation, () => t("resendSuccess"))}
-                  disabled={isPending}
-                  className="shrink-0 min-h-11 px-3.5 py-2 clip-chamfer-xs bg-amber-500/20 hover:bg-amber-500/30 active:bg-amber-500/40 border border-amber-400 text-amber-200 font-mono font-bold text-xs uppercase tracking-wider transition-colors disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
-                >
-                  {isPending ? (
-                    <RefreshCw className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                  ) : (
-                    <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                  )}
-                  <span>{t(isPending ? "resending" : "resendVerification")}</span>
-                </button>
-              </div>
-              <FormMessage status={status} />
-            </div>
-          )}
-
           {/* Accounts exist only after their email is confirmed */}
-          {isPermanent && (
-            <div className="mt-6 p-3 clip-chamfer-xs bg-emerald-950/30 border border-emerald-500/40 text-emerald-300 text-xs font-mono flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-              <span>{t("verifiedBadge")}</span>
-            </div>
-          )}
-
-          {/* Guest Account Info */}
-          {viewer?.isGuest && (
-            <div className="mt-6 p-3.5 clip-chamfer-xs bg-primary/10 border border-primary/40 text-primary text-xs font-mono flex items-start gap-2.5">
-              <Sparkles className="h-4 w-4 shrink-0 mt-0.5" />
-              <p>{t("guestNotice")}</p>
-            </div>
-          )}
+          <div className="mt-6 p-3 clip-chamfer-xs bg-emerald-950/30 border border-emerald-500/40 text-emerald-300 text-xs font-mono flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+            <span>{t("verifiedBadge")}</span>
+          </div>
         </div>
 
         {children}
@@ -219,16 +169,14 @@ export function LobbyWorkspace({ children }: { children: React.ReactNode }) {
                 <span>{t("actions.terminalCta")}</span>
               </Link>
 
-              {viewer && (
-                <button
-                  type="button"
-                  onClick={signOut}
-                  aria-label={tAuth("badge.logout")}
-                  className="px-3 py-3 clip-chamfer-xs bg-red-950/30 hover:bg-red-950/60 border border-red-500/40 text-red-300 transition-colors cursor-pointer"
-                >
-                  <LogOut className="h-4 w-4" />
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={signOut}
+                aria-label={tAuth("badge.logout")}
+                className="px-3 py-3 clip-chamfer-xs bg-red-950/30 hover:bg-red-950/60 border border-red-500/40 text-red-300 transition-colors cursor-pointer"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
             </div>
           </div>
         </div>

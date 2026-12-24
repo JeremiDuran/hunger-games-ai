@@ -10,7 +10,6 @@ export type SecurityEvent =
   | "cross_site_request_blocked"
   | "data_exported"
   | "game_limit_reached"
-  | "guest_started"
   | "password_changed"
   | "password_check_failed"
   | "password_reset_not_sent"

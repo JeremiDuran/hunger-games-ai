@@ -38,7 +38,7 @@ export function TributeControlsBar() {
   } = useSetup();
   const tPresets = useTranslations("presets");
   const { isPending, applyPreset } = useApplyPreset();
-  const savedRosters = savedPresets?.filter((preset) => preset.kind === "roster") ?? [];
+  const savedRosters = savedPresets.filter((preset) => preset.kind === "roster");
   const isEditable = gameStatus === "setup";
 
   const handleTotalChange = useCallback(

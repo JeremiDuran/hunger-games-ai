@@ -4,11 +4,11 @@ import { PresetList } from "@/components/presets/PresetList";
 import { buttonVariants } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import { listPresets } from "@/lib/dal/presets";
-import { requirePermanentUser } from "@/lib/dal/session";
+import { requireUser } from "@/lib/dal/session";
 import { cn } from "@/lib/utils";
 
 export default async function PresetsPage() {
-  await requirePermanentUser("/presets");
+  await requireUser("/presets");
   const [t, presets] = await Promise.all([getTranslations("presets"), listPresets()]);
 
   return (

@@ -13,9 +13,13 @@ function first(value: string | string[] | undefined): string | null {
 }
 
 export default async function LoginPage({ searchParams }: PageProps<"/[locale]/login">) {
-  const { next, error } = await searchParams;
+  const { next, error, mode } = await searchParams;
 
   return (
-    <LoginTerminal nextPath={parseNextPath(first(next))} hasCallbackError={first(error) === "auth_callback_failed"} />
+    <LoginTerminal
+      nextPath={parseNextPath(first(next))}
+      hasCallbackError={first(error) === "auth_callback_failed"}
+      initialMode={first(mode) === "register" ? "register" : "signin"}
+    />
   );
 }

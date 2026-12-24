@@ -20,13 +20,10 @@ function fakeAdmin(body: unknown, status = 200) {
 }
 
 describe("claimAiRequest", () => {
-  it.each([
-    [true, 100, 150],
-    [false, 150, 400],
-  ])("sends the limits that belong to the player (guest: %s)", async (isGuest, hourly, daily) => {
+  it("sends every limit", async () => {
     const { admin, requests } = fakeAdmin({ status: "granted", claim_id: 7 });
 
-    expect(await claimAiRequest(admin, { userId: "user-1", isGuest, eventId: null })).toEqual({
+    expect(await claimAiRequest(admin, { userId: "user-1", eventId: null })).toEqual({
       status: "granted",
       claim_id: 7,
     });
@@ -34,11 +31,11 @@ describe("claimAiRequest", () => {
       path: "/rest/v1/rpc/claim_ai_request",
       body: {
         p_user_id: "user-1",
-        p_is_guest: isGuest,
+        p_is_guest: false,
         p_event_id: null,
-        p_user_hourly: hourly,
-        p_user_daily: daily,
-        p_guests_daily: 500,
+        p_user_hourly: 150,
+        p_user_daily: 400,
+        p_guests_daily: 0,
         p_app_daily: 1000,
         p_event_attempts: 3,
       },
@@ -47,7 +44,7 @@ describe("claimAiRequest", () => {
 
   it("throws when the database does not answer, so nothing is sent without permission", async () => {
     const { admin } = fakeAdmin({ code: "XX000", message: "down" }, 500);
-    await expect(claimAiRequest(admin, { userId: "user-1", isGuest: true, eventId: null })).rejects.toThrow();
+    await expect(claimAiRequest(admin, { userId: "user-1", eventId: null })).rejects.toThrow();
   });
 });
 

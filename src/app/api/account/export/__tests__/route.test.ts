@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { verifySession } from "@/lib/dal/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { TEST_MEMBER } from "@/test/users";
+import { TEST_USER } from "@/test/users";
 import { GET } from "../route";
 
 vi.mock("@/lib/dal/session", () => ({ verifySession: vi.fn() }));
@@ -37,7 +37,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
-  vi.mocked(verifySession).mockResolvedValue({ user: TEST_MEMBER, isUnknown: false });
+  vi.mocked(verifySession).mockResolvedValue({ user: TEST_USER, isUnknown: false });
   rpc.mockImplementation((name: string) => ({
     throwOnError: async () => ({ data: name === "claim_account_export" ? true : RECORDS }),
   }));
@@ -51,7 +51,7 @@ describe("GET /api/account/export", () => {
     const res = await download();
     expect(res.headers.get("content-disposition")).toContain("attachment");
     expect(await res.json()).toMatchObject({
-      account: { id: "user-1", isGuest: false },
+      account: { id: TEST_USER.id, email: TEST_USER.email },
       serverRecords: RECORDS,
       profile: { username: "Seneca" },
       presets: [{ name: "Mine" }],

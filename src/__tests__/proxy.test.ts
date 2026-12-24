@@ -1,57 +1,33 @@
 import { createServerClient } from "@supabase/ssr";
-import { createClient } from "@supabase/supabase-js";
+import { AuthApiError, AuthSessionMissingError, type AuthError } from "@supabase/supabase-js";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import proxy from "../proxy";
 
 vi.mock("@supabase/ssr", () => ({ createServerClient: vi.fn() }));
-vi.mock("@supabase/supabase-js", () => ({ createClient: vi.fn() }));
 
 const ORIGIN = "https://app.example";
-const GUEST = { id: "guest-1", is_anonymous: true };
-const MEMBER = { id: "member-1", is_anonymous: false };
+const USER = { id: "user-1" };
+const TOO_BUSY = new AuthApiError("Too many requests", 429, "over_request_rate_limit");
 
 type CookieMethods = Parameters<typeof createServerClient>[2]["cookies"];
 
-function token(claims: object) {
-  return `header.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.signature`;
-}
-
 interface Session {
-  user?: { id: string; is_anonymous: boolean } | null;
-  guestGame?: { id: string } | null;
-  gameError?: Error;
-  /** What the session cookie still says about the user. */
-  tokenIsGuest?: boolean;
+  user?: { id: string } | null;
+  error?: AuthError;
   /** Runs when the session is renewed, as `@supabase/ssr` does it. */
   onGetUser?: (cookies: CookieMethods) => void;
 }
 
-function signedInAs({ user = null, guestGame = null, gameError, tokenIsGuest, onGetUser }: Session) {
-  const refreshSession = vi.fn();
-  const query = {
-    select: vi.fn().mockReturnThis(),
-    eq: vi.fn().mockReturnThis(),
-    is: vi.fn().mockReturnThis(),
-    order: vi.fn().mockReturnThis(),
-    limit: vi.fn().mockReturnThis(),
-    maybeSingle: vi.fn().mockResolvedValue({ data: guestGame, error: gameError ?? null }),
-  };
-
+function signedInAs({ user = null, error = user ? undefined : new AuthSessionMissingError(), onGetUser }: Session) {
   vi.mocked(createServerClient).mockImplementation(((_url: string, _key: string, options: { cookies: CookieMethods }) => ({
     auth: {
       getUser: async () => {
         onGetUser?.(options.cookies);
-        return { data: { user } };
+        return { data: { user }, error: error ?? null };
       },
-      getSession: async () => ({
-        data: { session: { access_token: token({ is_anonymous: tokenIsGuest ?? user?.is_anonymous }) } },
-      }),
-      refreshSession,
     },
   })) as unknown as typeof createServerClient);
-  vi.mocked(createClient).mockReturnValue({ from: () => query } as unknown as ReturnType<typeof createClient>);
-  return { query, refreshSession };
 }
 
 async function visit(path: string, headers: Record<string, string> = {}) {
@@ -67,47 +43,67 @@ beforeEach(() => {
 });
 
 describe("where visitors go", () => {
-  it.each([
-    ["a new visitor stays on the landing page", {}, "/", null],
-    ["a new visitor can open the setup", {}, "/setup", null],
-    ["members go from the landing page to the lobby", { user: MEMBER }, "/", "/lobby"],
-    ["members keep their language", { user: MEMBER }, "/es", "/es/lobby"],
-    ["guests return to their game", { user: GUEST, guestGame: { id: "g1" } }, "/", "/game/g1/hub"],
-    ["guests keep their language", { user: GUEST, guestGame: { id: "g1" } }, "/es", "/es/game/g1/hub"],
-    ["guests without a game go to the setup", { user: GUEST }, "/", "/setup"],
-    ["guests go to the setup when their game cannot be read", { user: GUEST, gameError: new Error("down") }, "/", "/setup"],
-    ["guests cannot open the archives", { user: GUEST }, "/archives", "/login?next=%2Farchives"],
-    ["guests cannot open the presets", { user: GUEST }, "/es/presets", "/es/login?next=%2Fes%2Fpresets"],
-    ["guests can open their profile", { user: GUEST }, "/profile", null],
-    ["new visitors have no profile", {}, "/profile", "/login?next=%2Fprofile"],
-    ["members can open the archives", { user: MEMBER }, "/archives", null],
-    ["members skip the login page", { user: MEMBER }, "/login?next=/archives", "/archives"],
-    ["a path that only starts like a protected one is open", {}, "/profiles", null],
-  ] satisfies [string, Session, string, string | null][])("%s", async (_name, session, path, expected) => {
-    signedInAs(session);
-    const { location } = await visit(path);
-    expect(location).toBe(expected && `${ORIGIN}${expected}`);
+  it.each(["/", "/es", "/login", "/es/login", "/privacy", "/es/privacy"])("%s is open to everyone", async (path) => {
+    signedInAs({});
+    expect((await visit(path)).location).toBeNull();
   });
+
+  it.each([
+    "/lobby",
+    "/setup",
+    "/setup?from=g1",
+    "/game/g1",
+    "/game/g1/hub",
+    "/archives?view=trash",
+    "/presets",
+    "/profile",
+    "/a-page-added-later",
+    "/privacy/more",
+    "/login2",
+  ])("%s asks a new visitor to sign in, in their language, and then brings them back", async (path) => {
+    signedInAs({});
+    for (const [prefix, next] of [["", path], ["/es", `/es${path}`]]) {
+      const { location } = await visit(next);
+      expect(location).toBe(`${ORIGIN}${prefix}/login?next=${encodeURIComponent(next)}`);
+    }
+
+    signedInAs({ user: USER });
+    const { location } = await visit(`/login?next=${encodeURIComponent(path)}`);
+    expect(location).toBe(`${ORIGIN}${path}`);
+  });
+
+  it.each([
+    ["/", "/lobby"],
+    ["/es", "/es/lobby"],
+    ["/login", "/lobby"],
+    ["/archives", null],
+    ["/privacy", null],
+  ])("a signed-in visitor of %s goes to %s", async (path, expected) => {
+    signedInAs({ user: USER });
+    expect((await visit(path)).location).toBe(expected && `${ORIGIN}${expected}`);
+  });
+
+  it.each(["/", "/login", "/lobby", "/es/archives", "/game/g1"])(
+    "%s sends nobody away while Supabase is too busy to recognise them",
+    async (path) => {
+      signedInAs({ error: TOO_BUSY });
+      expect((await visit(path)).location).toBeNull();
+    }
+  );
 
   it.each(["/%09/evil.example", "//evil.example", "/%5Cevil.example", "https://evil.example"])(
     "never sends a member to another site for next=%s",
     async (next) => {
-      signedInAs({ user: MEMBER });
+      signedInAs({ user: USER });
       const { location } = await visit(`/login?next=${next}`);
       expect(location).toBe(`${ORIGIN}/lobby`);
     }
   );
-
-  it("does not send guests to a game in the trash", async () => {
-    const { query } = signedInAs({ user: GUEST });
-    await visit("/");
-    expect(query.is).toHaveBeenCalledWith("deleted_at", null);
-  });
 });
 
 describe("the session", () => {
   const renewed = {
-    user: MEMBER,
+    user: USER,
     onGetUser: (cookies: CookieMethods) =>
       cookies.setAll?.(
         [{ name: "sb-mock-auth-token", value: "renewed", options: { httpOnly: true, maxAge: 34_560_000, path: "/" } }],
@@ -139,16 +135,6 @@ describe("the session", () => {
       httpOnly: true,
       sameSite: "lax",
     });
-  });
-
-  it("gets a new token once a guest has confirmed their email elsewhere", async () => {
-    const outdated = signedInAs({ user: MEMBER, tokenIsGuest: true });
-    await visit("/lobby");
-    expect(outdated.refreshSession).toHaveBeenCalledOnce();
-
-    const current = signedInAs({ user: MEMBER });
-    await visit("/lobby");
-    expect(current.refreshSession).not.toHaveBeenCalled();
   });
 });
 

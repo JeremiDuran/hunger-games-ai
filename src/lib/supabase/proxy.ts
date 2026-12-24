@@ -1,65 +1,35 @@
 import type { NextRequest, NextResponse } from "next/server";
 import { parseNextPath } from "@/lib/auth/next-path";
-import { logError } from "@/lib/log-error";
-import { createDataClient, createSessionAuth, type SessionAuth } from "./session";
+import { createSessionAuth, isAuthUnavailable, type SessionAuth } from "./session";
 
-interface Visitor {
-  id: string;
-  isGuest: boolean;
-}
+/** The only pages that open without a session. Every other page, also a new one, asks the visitor to sign in. */
+const PUBLIC_PATHS = new Set(["/", "/login", "/privacy"]);
 
-/** Unverified, so only good for deciding whether the token is out of date. */
-function tokenSaysGuest(accessToken: string): boolean {
-  const claims: { is_anonymous?: boolean } = JSON.parse(
-    Buffer.from(accessToken.split(".")[1], "base64url").toString()
-  );
-  return claims.is_anonymous === true;
-}
+type VisitorState = "signed-in" | "signed-out" | "unknown";
 
 /** Asks Supabase Auth who the visitor is, which also renews an expired session. */
-async function getVisitor(auth: SessionAuth): Promise<Visitor | null> {
+async function getVisitorState(auth: SessionAuth): Promise<VisitorState> {
   const {
     data: { user },
+    error,
   } = await auth.getUser();
-  if (!user) return null;
-
-  // A guest can confirm their email on another device. Until it is renewed, the token here still says "guest",
-  // and the database rules read the token.
-  if (!user.is_anonymous) {
-    const { data } = await auth.getSession();
-    if (data.session && tokenSaysGuest(data.session.access_token)) await auth.refreshSession();
-  }
-  return { id: user.id, isGuest: user.is_anonymous ?? false };
+  if (user) return "signed-in";
+  return isAuthUnavailable(error) ? "unknown" : "signed-out";
 }
 
-async function getLandingPath(auth: SessionAuth, visitor: Visitor): Promise<string> {
-  if (!visitor.isGuest) return "/lobby";
-
-  const { data: game, error } = await createDataClient(auth)
-    .from("games")
-    .select("id")
-    .eq("user_id", visitor.id)
-    .is("deleted_at", null)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  if (error) logError("[proxy] Could not find the guest's game", error);
-  return game ? `/game/${game.id}/hub` : "/setup";
-}
-
-/** Early redirects, to spare the visitor a page that would send them away. Pages and actions check access themselves. */
-async function getRedirect(request: NextRequest, auth: SessionAuth, visitor: Visitor | null): Promise<string | null> {
-  const { pathname, searchParams } = request.nextUrl;
+/**
+ * Early redirects, to spare the visitor a page that would send them away. Pages and actions check access themselves,
+ * so a visitor who could not be recognised passes: the page then shows an error instead of the login form.
+ */
+function getRedirect({ nextUrl }: NextRequest, visitor: VisitorState): string | null {
+  const { pathname, search, searchParams } = nextUrl;
   const path = pathname.replace(/^\/(?:en|es)(?=\/|$)/, "") || "/";
-  const isUnder = (route: string) => path === route || path.startsWith(`${route}/`);
 
-  const needsAccount = isUnder("/archives") || isUnder("/presets");
-  if ((needsAccount && visitor?.isGuest !== false) || (isUnder("/profile") && !visitor)) {
-    return `/login?${new URLSearchParams({ next: pathname })}`;
+  if (visitor === "signed-out" && !PUBLIC_PATHS.has(path)) {
+    return `/login?${new URLSearchParams({ next: pathname + search })}`;
   }
-  if (path === "/login" && visitor?.isGuest === false) return parseNextPath(searchParams.get("next"));
-  if (path === "/" && visitor) return getLandingPath(auth, visitor);
+  if (visitor === "signed-in" && path === "/login") return parseNextPath(searchParams.get("next"));
+  if (visitor === "signed-in" && path === "/") return "/lobby";
   return null;
 }
 
@@ -85,8 +55,7 @@ export async function updateSession(request: NextRequest) {
     request.headers
   );
 
-  const visitor = await getVisitor(auth);
-  const redirectPath = await getRedirect(request, auth, visitor);
+  const redirectPath = getRedirect(request, await getVisitorState(auth));
   const localePrefix = /^\/es(?=\/|$)/.test(request.nextUrl.pathname) ? "/es" : "";
 
   return {

@@ -16,7 +16,7 @@ Hunger Games AI (`hg-ai`) is built on **Next.js 16 App Router** with server-firs
 | **Bundler & Compiler** | Turbopack + TypeScript 6 | Ultra-fast local HMR and compile-time type safety across database schemas, APIs, and components. |
 | **Styling & Design System** | Tailwind CSS v4 + Base UI | High-performance CSS engine with dynamic CSS theme variables (`--primary`, `--accent`, `--theme-glow`) and accessible primitives (`@base-ui/react`). |
 | **Animation Engine** | GSAP 3.15 + `@gsap/react` | 60fps GPU-accelerated cinematic timelines, canvas particle loops (`useGSAP`), and `prefers-reduced-motion` compliance. |
-| **Database & Auth** | Supabase (PostgreSQL + Auth) | Relational database with strict Row-Level Security (RLS), Anonymous Auth (`signInAnonymously()`), and subquery caching. |
+| **Database & Auth** | Supabase (PostgreSQL + Auth) | Relational database with strict Row-Level Security (RLS), server-side Auth, and subquery caching. |
 | **Internationalization** | `next-intl` 4.16 | Full multi-language support from the ground up (`src/app/[locale]/...`, `src/messages/`). |
 | **Data Validation** | Zod 4 (v4.6) | Layered validation (Defense in Depth) across client forms, route handlers, and database payloads. |
 | **Testing Framework** | Vitest 5 (native `resolve.tsconfigPaths`) | High-speed unit, schema contract, and logic test runner with TypeScript path alias support. |

@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
-import { User, Shield, Sparkles, LogOut, ChevronDown, Coins, UserPlus, Save } from "lucide-react";
+import { User, Shield, Sparkles, LogOut, ChevronDown, Coins, LogIn, Save } from "lucide-react";
 import { useAuth } from "@/lib/auth/auth-context";
 import { useSignOut } from "@/lib/auth/use-sign-out";
 import { useThemeEngine } from "@/lib/theme-context";
@@ -19,8 +19,7 @@ export function AuthStatusBadge({ className = "" }: AuthStatusBadgeProps) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const t = useTranslations("auth.badge");
 
-  // Not logged in or anonymous guest: Show only the direct Save Progress / Sign In CTA
-  if (!viewer || viewer.isGuest) {
+  if (!viewer) {
     return (
       <Link
         href="/login"
@@ -29,13 +28,12 @@ export function AuthStatusBadge({ className = "" }: AuthStatusBadgeProps) {
         }}
         className={`inline-flex items-center gap-1.5 px-3 py-1.5 clip-chamfer-xs text-black text-xs font-mono font-bold uppercase tracking-wider shadow-[0_0_12px_var(--theme-glow)] hover:brightness-110 active:translate-y-0.5 transition-all ${className}`}
       >
-        <UserPlus className="h-3.5 w-3.5" />
-        <span>{t("saveProgress")}</span>
+        <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+        <span>{t("signIn")}</span>
       </Link>
     );
   }
 
-  // Permanent Registered User
   const { role, tokensBalance } = viewer;
   const username = viewer.username ?? t("roleCitizen");
   return (

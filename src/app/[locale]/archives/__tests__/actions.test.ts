@@ -7,14 +7,14 @@ vi.mock("@/lib/dal/archives", () => ({ curateGames: vi.fn(), deleteTrashedGames:
 import { refresh } from "next/cache";
 import { curateGames, deleteTrashedGames } from "@/lib/dal/archives";
 import { getCurrentUser } from "@/lib/dal/session";
-import { TEST_GUEST, TEST_MEMBER } from "@/test/users";
+import { TEST_USER } from "@/test/users";
 import { deleteGames, moveGames, renameGame, setFavorite } from "../actions";
 
 const gameId = "0b9f7a52-3c1d-4e8f-9a6b-1c2d3e4f5a6b";
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(getCurrentUser).mockResolvedValue(TEST_MEMBER);
+  vi.mocked(getCurrentUser).mockResolvedValue(TEST_USER);
   vi.mocked(curateGames).mockResolvedValue(1);
   vi.mocked(deleteTrashedGames).mockResolvedValue(1);
 });
@@ -47,8 +47,8 @@ describe("archive actions", () => {
     expect(refresh).toHaveBeenCalledOnce();
   });
 
-  it.each([null, TEST_GUEST])("refuses %o", async (user) => {
-    vi.mocked(getCurrentUser).mockResolvedValue(user);
+  it("refuses a visitor without a session", async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue(null);
     expect(await moveGames({ gameIds: [gameId], move: "trash" })).toEqual({ ok: false, error: "unauthorized" });
     expect(await deleteGames({ gameIds: [gameId] })).toEqual({ ok: false, error: "unauthorized" });
     expect(curateGames).not.toHaveBeenCalled();

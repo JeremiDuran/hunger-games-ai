@@ -13,7 +13,7 @@ import { refresh } from "next/cache";
 import * as dal from "@/lib/dal/presets";
 import { getCurrentUser } from "@/lib/dal/session";
 import { TEST_ARENA, TEST_RULES, TEST_TRIBUTES } from "@/test/game-fixtures";
-import { TEST_GUEST, TEST_MEMBER } from "@/test/users";
+import { TEST_USER } from "@/test/users";
 import { deletePreset, loadPreset, renamePreset, savePreset } from "../actions";
 
 const presetId = "0b9f7a52-3c1d-4e8f-9a6b-1c2d3e4f5a6b";
@@ -22,7 +22,7 @@ const roster = { totalTributes: 24, tributesPerDistrict: 2 as const, districtCou
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(getCurrentUser).mockResolvedValue(TEST_MEMBER);
+  vi.mocked(getCurrentUser).mockResolvedValue(TEST_USER);
   vi.mocked(dal.createPreset).mockResolvedValue("saved");
 });
 
@@ -54,8 +54,8 @@ describe("preset actions", () => {
     expect(await savePreset(arenaPreset)).toEqual({ ok: false, error: refusal });
   });
 
-  it.each([null, TEST_GUEST])("refuses %o", async (user) => {
-    vi.mocked(getCurrentUser).mockResolvedValue(user);
+  it("refuses a visitor without a session", async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue(null);
     const refused = { ok: false, error: "unauthorized" };
     expect(await savePreset(arenaPreset)).toEqual(refused);
     expect(await renamePreset({ presetId, name: "New" })).toEqual(refused);

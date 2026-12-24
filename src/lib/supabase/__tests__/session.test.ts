@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createDataClient, createSessionAuth, getVisitorHeaders } from "../session";
+import { createDataClient, createSessionAuth, getVisitorHeaders, isAuthUnavailable } from "../session";
 
 const COOKIE = "sb-mock-auth-token";
 const fetchMock = vi.fn<typeof fetch>();
@@ -12,14 +12,14 @@ function base64(value: object) {
 /** A session as the browser holds it. One that has expired must be renewed before it can be used. */
 function sessionCookie({ isExpired }: { isExpired: boolean }) {
   const expiresAt = Math.floor(Date.now() / 1000) + (isExpired ? -60 : 3600);
-  const accessToken = `${base64({ alg: "HS256" })}.${base64({ sub: "guest-1", exp: expiresAt })}.signature`;
+  const accessToken = `${base64({ alg: "HS256" })}.${base64({ sub: "user-1", exp: expiresAt })}.signature`;
   const session = {
     access_token: accessToken,
     refresh_token: "refresh-1",
     token_type: "bearer",
     expires_in: 3600,
     expires_at: expiresAt,
-    user: { id: "guest-1", is_anonymous: true },
+    user: { id: "user-1" },
   };
   return { accessToken, cookie: { name: COOKIE, value: `base64-${base64(session)}` } };
 }
@@ -70,6 +70,27 @@ describe("renewing an expired session", () => {
   });
 });
 
+describe("isAuthUnavailable", () => {
+  const askWith = async (answer: typeof fetch) => {
+    fetchMock.mockImplementation(answer);
+    return (await createAuth([sessionCookie({ isExpired: false }).cookie]).getUser()).error;
+  };
+
+  it.each([429, 500, 503])("is true for status %i", async (status) => {
+    expect(isAuthUnavailable(await askWith(async () => Response.json({ msg: "busy" }, { status })))).toBe(true);
+  });
+
+  it("is true when Supabase cannot be reached", async () => {
+    expect(isAuthUnavailable(await askWith(async () => Promise.reject(new TypeError("fetch failed"))))).toBe(true);
+  });
+
+  it("is false for a session that is over, and without one", async () => {
+    const isOver = { code: 403, error_code: "session_not_found", msg: "Not found" };
+    expect(isAuthUnavailable(await askWith(async () => Response.json(isOver, { status: 403 })))).toBe(false);
+    expect(isAuthUnavailable((await createAuth([]).getUser()).error)).toBe(false);
+  });
+});
+
 describe("the visitor's address", () => {
   it("is taken from the end of the header, where the hosting platform writes it", () => {
     vi.stubEnv("CLIENT_IP_HEADER", "x-forwarded-for");
@@ -87,7 +108,7 @@ describe("the visitor's address", () => {
 
   it("goes along with every request to Supabase Auth", async () => {
     vi.stubEnv("CLIENT_IP_HEADER", "x-real-ip");
-    fetchMock.mockImplementation(async () => Response.json({ id: "guest-1" }));
+    fetchMock.mockImplementation(async () => Response.json({ id: "user-1" }));
 
     await createAuth([sessionCookie({ isExpired: false }).cookie], { "x-real-ip": "203.0.113.7" }).getUser();
 
