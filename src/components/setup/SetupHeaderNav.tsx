@@ -7,7 +7,6 @@ import { Trees, Users, Sliders, ShieldCheck, ArrowLeft } from "lucide-react";
 import { useSetup } from "@/lib/setup/setup-context";
 import { SetupTab } from "@/types/setup";
 import { useThemeEngine } from "@/lib/theme-context";
-import { useAuth } from "@/lib/auth/auth-context";
 import { AuthStatusBadge } from "@/components/auth/AuthStatusBadge";
 
 export function SetupHeaderNav() {
@@ -24,7 +23,6 @@ export function SetupHeaderNav() {
     validateTributesStep,
   } = useSetup();
   const { activePalette } = useThemeEngine();
-  const { isPermanent } = useAuth();
 
   const handleTabClick = useCallback(
     (tabId: SetupTab) => {
@@ -103,19 +101,15 @@ export function SetupHeaderNav() {
   return (
     <header className="w-full border-b border-border/70 bg-card/60 backdrop-blur-md sticky top-0 z-30 shadow-xs">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-2.5 flex flex-col md:flex-row items-center justify-between gap-3">
-        {/* Left: Back Link (Permanent Users only) or empty container */}
+        {/* Left: Back Link */}
         <div className="flex items-center gap-2">
-          {isPermanent ? (
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 text-xs font-mono text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1.5 clip-chamfer-xs bg-muted/40 hover:bg-muted/80 border border-border"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Perimeter</span>
-            </Link>
-          ) : (
-            <div className="hidden md:block w-4" />
-          )}
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-xs font-mono text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1.5 clip-chamfer-xs bg-muted/40 hover:bg-muted/80 border border-border"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Perimeter</span>
+          </Link>
         </div>
 
         {/* Center: Staging Tabs */}

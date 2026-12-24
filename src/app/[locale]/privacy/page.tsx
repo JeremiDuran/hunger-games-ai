@@ -74,7 +74,6 @@ export default async function PrivacyPage() {
             {t.rich("sections.retention.body", {
               li: item,
               trashDays: LEGAL.trashDays,
-              guestDays: LEGAL.inactiveGuestDays,
               usageDays: LEGAL.usageRecordDays,
               sessionDays: SESSION_COOKIE_DAYS,
             })}

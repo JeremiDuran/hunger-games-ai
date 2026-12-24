@@ -3,7 +3,6 @@ import { getFormatter, getNow, getTranslations } from "next-intl/server";
 import { buttonVariants } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import { listUnfinishedGames, type ArchivedGame } from "@/lib/dal/archives";
-import { getCurrentUser } from "@/lib/dal/session";
 import { cn } from "@/lib/utils";
 
 const MAX_GAMES = 3;
@@ -19,9 +18,6 @@ async function loadUnfinishedGames(): Promise<ArchivedGame[] | null> {
 }
 
 export async function ContinueGames() {
-  const user = await getCurrentUser();
-  if (!user) return null;
-
   const games = await loadUnfinishedGames();
   if (games?.length === 0) return null;
 
@@ -33,14 +29,12 @@ export async function ContinueGames() {
         <h2 id="continue-heading" className="text-lg font-serif font-bold uppercase tracking-wider">
           {t("title")}
         </h2>
-        {!user.isAnonymous && (
-          <Link
-            href={{ pathname: "/archives", query: { view: "in_progress" } }}
-            className="inline-flex min-h-11 items-center text-sm font-mono text-primary underline-offset-4 hover:underline"
-          >
-            {t("viewAll")}
-          </Link>
-        )}
+        <Link
+          href={{ pathname: "/archives", query: { view: "in_progress" } }}
+          className="inline-flex min-h-11 items-center text-sm font-mono text-primary underline-offset-4 hover:underline"
+        >
+          {t("viewAll")}
+        </Link>
       </div>
 
       {games ? (

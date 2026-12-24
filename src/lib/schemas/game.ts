@@ -15,8 +15,6 @@ export const createGameRequestSchema = z.object({
     .refine((roster) => roster.length % 2 === 0, { error: "The number of tributes must be even" }),
   /** The game this one replays. The database only keeps the link when both have the same owner. */
   rematchOf: gameIdSchema.optional(),
-  /** The guest agreed to delete their unfinished game. Ignored for accounts, which may have several. */
-  replaceUnfinished: z.boolean().optional(),
 });
 
 export type CreateGameRequest = z.infer<typeof createGameRequestSchema>;

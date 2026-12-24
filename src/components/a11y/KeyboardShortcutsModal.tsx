@@ -18,8 +18,8 @@ export function KeyboardShortcutsModal() {
     { ...SHORTCUTS.ESCAPE, descKey: "items.escape" },
   ];
   const landingShortcuts = [
-    { ...SHORTCUTS.GUEST_PLAY, descKey: "items.guestPlay" },
     { ...SHORTCUTS.REGISTER, descKey: "items.register" },
+    { ...SHORTCUTS.SIGN_IN, descKey: "items.signIn" },
   ];
   const storyShortcuts = [
     { ...SHORTCUTS.STORY_FORWARD, descKey: "items.storyForward" },

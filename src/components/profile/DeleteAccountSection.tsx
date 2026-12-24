@@ -20,7 +20,7 @@ import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { deleteAccountSchema } from "@/lib/schemas/auth";
 import { clearSetupDrafts } from "@/lib/setup/draft-storage";
 
-export function DeleteAccountSection({ isGuest }: { isGuest: boolean }) {
+export function DeleteAccountSection() {
   const t = useTranslations("profile.delete");
   const locale = useLocale();
   const { status, setStatus, isPending, submit } = useAuthForm();
@@ -29,7 +29,7 @@ export function DeleteAccountSection({ isGuest }: { isGuest: boolean }) {
     event.preventDefault();
     const password = new FormData(event.currentTarget).get("password");
 
-    submit(deleteAccountSchema, { password: isGuest ? undefined : String(password ?? "") }, deleteAccount, () => {
+    submit(deleteAccountSchema, { password: String(password ?? "") }, deleteAccount, () => {
       clearSetupDrafts();
       // A full page load, so nothing of the deleted account stays in memory.
       window.location.assign(getPathname({ href: "/", locale }));
@@ -39,7 +39,7 @@ export function DeleteAccountSection({ isGuest }: { isGuest: boolean }) {
   return (
     <AlertDialog onOpenChange={() => setStatus(null)}>
       <AlertDialogTrigger render={<Button variant="destructive" className="min-h-11 px-4" />}>
-        {t(isGuest ? "guestCta" : "cta")}
+        {t("cta")}
       </AlertDialogTrigger>
       <AlertDialogContent>
         <form onSubmit={handleSubmit} noValidate className="grid gap-4">
@@ -48,15 +48,13 @@ export function DeleteAccountSection({ isGuest }: { isGuest: boolean }) {
             <AlertDialogDescription>{t("confirmDescription")}</AlertDialogDescription>
           </AlertDialogHeader>
           <FormMessage status={status} />
-          {!isGuest && (
-            <PasswordField
-              id="delete-password"
-              name="password"
-              label={t("password")}
-              autoComplete="current-password"
-              aria-invalid={status?.type === "error"}
-            />
-          )}
+          <PasswordField
+            id="delete-password"
+            name="password"
+            label={t("password")}
+            autoComplete="current-password"
+            aria-invalid={status?.type === "error"}
+          />
           <AlertDialogFooter>
             <AlertDialogCancel className="min-h-11 px-4">{t("cancel")}</AlertDialogCancel>
             <Button type="submit" variant="destructive" disabled={isPending} className="min-h-11 px-4">

@@ -8,7 +8,7 @@
  */
 
 import assert from "node:assert/strict";
-import { GUEST_GAME_LIMITS } from "../src/config/limits";
+import { GAME_LIMITS } from "../src/config/limits";
 import { advanceAndSavePhase, createAndSaveGame, GameWriteError, runPhase } from "../src/lib/persistence/game-writes";
 import { loadEventNarrative, saveNarrative } from "../src/lib/persistence/narratives";
 import { DEFAULT_RULES_STATE } from "../src/lib/schemas/setup";
@@ -145,31 +145,28 @@ async function checkLockdown(userId: string, gameId: string) {
   pass("a player can rename and favourite their game");
 
   const stranger = createDevVisitor();
-  const { data, error } = await stranger.auth.signInAnonymously();
-  if (error || !data.user) throw new Error(`Could not create the second guest: ${error?.message}`);
+  const strangerId = await signInTestMember(admin, stranger);
   try {
     const seen = await stranger.from("games").select("id").eq("id", gameId).throwOnError();
     const seenEvents = await stranger.from("game_phase_events").select("id").eq("game_id", gameId).throwOnError();
     const renamed = await stranger.from("games").update({ title: "Stolen" }).eq("id", gameId).select("id").throwOnError();
     assert.deepEqual([seen.data, seenEvents.data, renamed.data], [[], [], []]);
     const { gameId: copyId } = await createAndSaveGame(admin, {
-      userId: data.user.id,
+      userId: strangerId,
       arena,
       rules: DEFAULT_RULES_STATE,
       tributes: BENCHMARK_TRIBUTES,
       rematchOf: gameId,
-      limits: GUEST_GAME_LIMITS,
+      limits: GAME_LIMITS,
     });
     assert.equal((await loadGameWith(stranger, copyId)).game.rematch_of, null);
     pass("another user can neither see nor rename the game, nor link a rematch to it");
 
-    const ownRenamed = await stranger.from("games").update({ title: "Guest title" }).eq("id", copyId).select("id").throwOnError();
-    assert.deepEqual(ownRenamed.data, []);
-    const preset = { user_id: data.user.id, kind: "arena", name: "Guest preset", payload: {} };
+    const preset = { user_id: userId, kind: "arena", name: "Forged preset", payload: {} };
     assert.equal((await stranger.from("user_presets").insert(preset)).error?.code, "42501");
-    pass("a guest can neither rename games nor save presets");
+    pass("another user cannot save presets in the name of this one");
   } finally {
-    await deleteTestUser(admin, data.user.id);
+    await deleteTestUser(admin, strangerId);
   }
 
   const ref = { gameId, eventId: event.id };

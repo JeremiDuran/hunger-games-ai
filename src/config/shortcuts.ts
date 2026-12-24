@@ -5,8 +5,8 @@
 
 export interface ShortcutDefinition {
   id: string;
-  keys: string[]; // e.g. ['KeyG', 'Space'] or ['Slash', 'KeyH']
-  label: string;  // e.g. 'G' or '?'
+  keys: string[]; // e.g. ['KeyR', 'Space'] or ['Slash', 'KeyH']
+  label: string;  // e.g. 'R' or '?'
   description: string;
   category: 'global' | 'landing' | 'auth' | 'story' | 'setup';
 }
@@ -29,18 +29,18 @@ export const SHORTCUTS = {
   },
 
   // Landing Page shortcuts
-  GUEST_PLAY: {
-    id: 'GUEST_PLAY',
-    keys: ['KeyG'],
-    label: 'G',
-    description: 'Continue as Guest / Enter Local Arena',
-    category: 'landing',
-  },
   REGISTER: {
     id: 'REGISTER',
     keys: ['KeyR'],
     label: 'R',
     description: 'Apply as Gamemaker / Create Account',
+    category: 'landing',
+  },
+  SIGN_IN: {
+    id: 'SIGN_IN',
+    keys: ['KeyL'],
+    label: 'L',
+    description: 'Sign In',
     category: 'landing',
   },
 
@@ -97,6 +97,6 @@ export function matchesShortcut(event: KeyboardEvent, shortcut: ShortcutDefiniti
     }
   }
 
-  // Check code match (e.g. event.code === 'KeyG')
+  // Check code match (e.g. event.code === 'KeyR')
   return shortcut.keys.includes(event.code);
 }

@@ -33,7 +33,7 @@ async function runAction<Schema extends z.ZodType>(
   if (!parsed.success) return { ok: false, error: "invalid" };
 
   const user = await getCurrentUser();
-  if (!user || user.isAnonymous) return { ok: false, error: "unauthorized" };
+  if (!user) return { ok: false, error: "unauthorized" };
 
   try {
     const count = await save(user.id, parsed.data);

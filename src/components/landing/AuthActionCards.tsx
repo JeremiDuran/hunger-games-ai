@@ -1,56 +1,35 @@
 "use client";
 
-import React, { useState, useCallback } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
-import { UserPlus, Play, Sparkles, Flame, ArrowRight, RefreshCw } from "lucide-react";
+import { ArrowRight, Flame, LogIn, Sparkles, UserPlus } from "lucide-react";
 import { useThemeEngine } from "@/lib/theme-context";
-import { GuestNotice } from "@/components/auth/GuestNotice";
-import { startGuestSession } from "@/lib/auth/actions";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { useA11y } from "@/lib/a11y/a11y-context";
 
-interface AuthActionCardsProps {
-  className?: string;
-}
+const REGISTER_HREF = { pathname: "/login", query: { mode: "register" } };
 
-export function AuthActionCards({ className = "" }: AuthActionCardsProps) {
+export function AuthActionCards() {
   const router = useRouter();
   const { activePalette } = useThemeEngine();
   const { announcePolite } = useA11y();
-  const [isStartingGuest, setIsStartingGuest] = useState(false);
   const t = useTranslations("landing");
 
-  const handleGuestEntry = useCallback(async () => {
-    if (isStartingGuest) return;
-    announcePolite(t("announcements.enteringGuest"));
-
-    setIsStartingGuest(true);
-    try {
-      await startGuestSession();
-    } catch (error) {
-      // Setup works without a session. Launching the game asks for one again, and reports a failure there.
-      console.error("[landing] Could not start a guest session", error);
-    } finally {
-      setIsStartingGuest(false);
-    }
-    router.push("/setup");
-  }, [isStartingGuest, router, announcePolite, t]);
-
-  const handleRegisterEntry = useCallback(() => {
-    announcePolite(t("announcements.navigatingRegister"));
-    router.push("/login");
-  }, [router, announcePolite, t]);
-
-  // Bind Landing shortcuts [G] and [R]
+  // Bind Landing shortcuts [R] and [L]
   useKeyboardShortcuts({
-    GUEST_PLAY: () => handleGuestEntry(),
-    REGISTER: () => handleRegisterEntry(),
+    REGISTER: () => {
+      announcePolite(t("announcements.navigatingRegister"));
+      router.push(REGISTER_HREF);
+    },
+    SIGN_IN: () => {
+      announcePolite(t("announcements.navigatingSignin"));
+      router.push("/login");
+    },
   });
 
   return (
     <div
-      className={`grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8 w-full max-w-4xl mx-auto ${className}`}
+      className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8 w-full max-w-4xl mx-auto"
     >
       {/* ===================================================================
           CARD 1: CREATE YOUR ACCOUNT (Cloud Citizen Access)
@@ -87,8 +66,8 @@ export function AuthActionCards({ className = "" }: AuthActionCardsProps) {
 
         {/* CTA Button */}
         <Link
-          href="/login"
-          aria-keyshortcuts="KeyR"
+          href={REGISTER_HREF}
+          aria-keyshortcuts="R"
           style={{
             background: `linear-gradient(to right, ${activePalette.accentHex}, ${activePalette.highlightHex})`,
           }}
@@ -104,7 +83,7 @@ export function AuthActionCards({ className = "" }: AuthActionCardsProps) {
       </div>
 
       {/* ===================================================================
-          CARD 2: CONTINUE AS GUEST (Zero-Friction Fast Play)
+          CARD 2: SIGN IN (Returning Gamemakers)
           =================================================================== */}
       <div className="relative group flex flex-col justify-between p-6 sm:p-8 clip-chamfer-md border-2 border-border/70 bg-card/75 backdrop-blur-md shadow-[0_15px_40px_rgba(0,0,0,0.4)] hover:border-primary/50 hover:bg-card/85 transition-all duration-300">
         {/* Top Decorative Indicator */}
@@ -115,47 +94,35 @@ export function AuthActionCards({ className = "" }: AuthActionCardsProps) {
           <div className="flex items-center justify-between gap-2">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 clip-chamfer-xs bg-muted/60 border border-border text-muted-foreground text-xs font-mono font-bold uppercase tracking-wider">
               <Flame className="h-3.5 w-3.5 text-primary" />
-              <span>{t("cards.guestBadge")}</span>
+              <span>{t("cards.signinBadge")}</span>
             </div>
             <span className="text-[11px] font-mono text-muted-foreground uppercase">
-              {t("cards.guestTier")}
+              {t("cards.signinTier")}
             </span>
           </div>
 
           {/* Title & Description */}
           <h2 className="text-xl sm:text-2xl font-serif font-bold text-foreground tracking-wide">
-            {t("cards.guestTitle")}
+            {t("cards.signinTitle")}
           </h2>
           <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-            {t("cards.guestDescription")}
+            {t("cards.signinDescription")}
           </p>
         </div>
 
         {/* CTA Button */}
-        <button
-          type="button"
-          onClick={handleGuestEntry}
-          disabled={isStartingGuest}
-          aria-keyshortcuts="KeyG"
-          className="w-full flex items-center justify-center gap-2 py-3.5 px-6 clip-chamfer-sm bg-muted/80 hover:bg-primary/20 text-foreground font-mono font-bold text-xs sm:text-sm tracking-wider uppercase border border-border hover:border-primary shadow-sm hover:shadow-[0_0_20px_var(--theme-glow)] active:translate-y-0.5 disabled:opacity-50 transition-all duration-200 cursor-pointer"
+        <Link
+          href="/login"
+          aria-keyshortcuts="L"
+          className="w-full flex items-center justify-center gap-2 py-3.5 px-6 clip-chamfer-sm bg-muted/80 hover:bg-primary/20 text-foreground font-mono font-bold text-xs sm:text-sm tracking-wider uppercase border border-border hover:border-primary shadow-sm hover:shadow-[0_0_20px_var(--theme-glow)] active:translate-y-0.5 transition-all duration-200 cursor-pointer"
         >
-          {isStartingGuest ? (
-            <>
-              <RefreshCw className="h-4 w-4 animate-spin text-primary" />
-              <span>{t("cards.guestLoading")}</span>
-            </>
-          ) : (
-            <>
-              <Play className="h-4 w-4 text-primary" />
-              <span>{t("cards.guestCta")}</span>
-              <kbd className="hidden sm:inline-block ml-1 px-1.5 py-0.5 text-[10px] bg-background/80 text-muted-foreground border border-border rounded font-mono font-semibold">
-                G
-              </kbd>
-              <ArrowRight className="h-4 w-4 ml-1" />
-            </>
-          )}
-        </button>
-        <GuestNotice className="mt-3 text-left" />
+          <LogIn className="h-4 w-4 text-primary" />
+          <span>{t("cards.signinCta")}</span>
+          <kbd className="hidden sm:inline-block ml-1 px-1.5 py-0.5 text-[10px] bg-background/80 text-muted-foreground border border-border rounded font-mono font-semibold">
+            L
+          </kbd>
+          <ArrowRight className="h-4 w-4 ml-1" />
+        </Link>
       </div>
     </div>
   );

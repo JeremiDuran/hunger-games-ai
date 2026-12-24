@@ -13,7 +13,6 @@ const ERROR_STATUS = {
   not_found: 404,
   conflict: 409,
   game_finished: 409,
-  active_game: 409,
   busy: 409,
   too_large: 413,
   limit_reached: 429,
@@ -23,8 +22,8 @@ const ERROR_STATUS = {
 
 export type ApiErrorCode = keyof typeof ERROR_STATUS;
 
-export function apiError(code: ApiErrorCode, details?: Record<string, string>) {
-  return NextResponse.json({ error: code, ...details }, { status: ERROR_STATUS[code] });
+export function apiError(code: ApiErrorCode) {
+  return NextResponse.json({ error: code }, { status: ERROR_STATUS[code] });
 }
 
 /** Browsers add this header themselves and pages cannot change it. Other clients do not send it. */

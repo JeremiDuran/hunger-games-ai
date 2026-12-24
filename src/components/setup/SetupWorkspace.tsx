@@ -339,7 +339,7 @@ function SetupStagingContent({ source }: { source?: SetupSource }) {
 
 interface SetupWorkspaceProps {
   source?: SetupSource;
-  savedPresets: PresetSummary[] | null;
+  savedPresets: PresetSummary[];
 }
 
 export function SetupWorkspace({ source, savedPresets }: SetupWorkspaceProps) {

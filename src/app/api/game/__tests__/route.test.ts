@@ -4,9 +4,8 @@ import { generateCornucopiaDescription } from "@/lib/ai";
 import { verifySession, type CurrentUser } from "@/lib/dal/session";
 import { claimAiRequest, finishAiRequest } from "@/lib/persistence/ai-requests";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
 import { TEST_ARENA, TEST_RULES, TEST_TRIBUTES } from "@/test/game-fixtures";
-import { TEST_GUEST, TEST_MEMBER } from "@/test/users";
+import { TEST_USER } from "@/test/users";
 import { POST } from "../route";
 
 vi.mock("@/lib/dal/session", () => ({ verifySession: vi.fn() }));
@@ -19,7 +18,6 @@ vi.mock("@/lib/ai", async (importOriginal) => ({
 vi.mock("@/lib/persistence/ai-requests", () => ({ claimAiRequest: vi.fn(), finishAiRequest: vi.fn() }));
 
 const rpc = vi.fn();
-const findUnfinishedGame = vi.fn();
 const usage = { model: "test/free-model", inputTokens: 10, outputTokens: 5 };
 const validBody = { arena: TEST_ARENA, rules: TEST_RULES, tributes: TEST_TRIBUTES };
 
@@ -28,18 +26,6 @@ const argsOf = (name: string) => rpc.mock.calls.filter(([fn]) => fn === name).ma
 
 function signIn(user: CurrentUser | null) {
   vi.mocked(verifySession).mockResolvedValue({ user, isUnknown: false });
-  // Only the part of the client this route uses.
-  const query = {
-    select: () => query,
-    neq: () => query,
-    is: () => query,
-    limit: () => query,
-    maybeSingle: () => query,
-    throwOnError: findUnfinishedGame,
-  };
-  vi.mocked(createClient).mockResolvedValue({
-    from: () => query,
-  } as unknown as Awaited<ReturnType<typeof createClient>>);
 }
 
 function post(body: string) {
@@ -49,9 +35,8 @@ function post(body: string) {
 describe("POST /api/game", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    signIn(TEST_MEMBER);
+    signIn(TEST_USER);
     rpc.mockResolvedValue({ error: null });
-    findUnfinishedGame.mockResolvedValue({ data: null });
     vi.stubEnv("OPENROUTER_API_KEY", "test-key");
     vi.mocked(claimAiRequest).mockResolvedValue({ status: "granted", claim_id: 7 });
     vi.mocked(generateCornucopiaDescription).mockResolvedValue({ text: "A glittering golden horn.", usage });
@@ -126,7 +111,7 @@ describe("POST /api/game", () => {
 
   it("records the AI request for the Cornucopia", async () => {
     await post(JSON.stringify(validBody));
-    expect(claimAiRequest).toHaveBeenCalledWith(expect.anything(), { userId: "user-1", isGuest: false, eventId: null });
+    expect(claimAiRequest).toHaveBeenCalledWith(expect.anything(), { userId: "user-1", eventId: null });
     expect(finishAiRequest).toHaveBeenCalledExactlyOnceWith(expect.anything(), 7, usage);
     expect(argsOf("create_game")[0].p_game.settings.cornucopia_description).toBe("A glittering golden horn.");
   });
@@ -147,44 +132,17 @@ describe("POST /api/game", () => {
     expect(finishAiRequest).toHaveBeenCalledExactlyOnceWith(expect.anything(), 7, null);
   });
 
-  it("applies the account limits to an account, which may not replace games", async () => {
-    await post(JSON.stringify({ ...validBody, replaceUnfinished: true }));
+  it("applies the limits of a player", async () => {
+    await post(JSON.stringify(validBody));
     expect(argsOf("create_game")[0].p_limits).toEqual({
       max_daily: 20,
       max_stored: 100,
       max_unfinished: null,
       replace_unfinished: false,
     });
-    expect(findUnfinishedGame).not.toHaveBeenCalled();
-  });
-
-  it("asks a guest what to do with an unfinished game before calling the AI", async () => {
-    signIn(TEST_GUEST);
-    findUnfinishedGame.mockResolvedValue({ data: { id: "game-7" } });
-
-    const res = await post(JSON.stringify(validBody));
-
-    expect(res.status).toBe(409);
-    expect(await res.json()).toEqual({ error: "active_game", gameId: "game-7" });
-    expect(generateCornucopiaDescription).not.toHaveBeenCalled();
-    expect(rpc).not.toHaveBeenCalled();
-  });
-
-  it("replaces a guest's unfinished game when they agree", async () => {
-    signIn(TEST_GUEST);
-    findUnfinishedGame.mockResolvedValue({ data: { id: "game-7" } });
-
-    expect((await post(JSON.stringify({ ...validBody, replaceUnfinished: true }))).status).toBe(200);
-    expect(argsOf("create_game")[0].p_limits).toEqual({
-      max_daily: 5,
-      max_stored: 10,
-      max_unfinished: 1,
-      replace_unfinished: true,
-    });
   });
 
   it.each([
-    ["PT423", 409, "active_game"],
     ["PT429", 429, "limit_reached"],
     ["PT507", 507, "storage_full"],
   ])("answers database error %s with status %i", async (code, status, error) => {

@@ -27,7 +27,7 @@
       "items": {
         "help": "Mostrar u ocultar guía de atajos de teclado",
         "escape": "Cerrar modal activo / Volver a la vista anterior",
-        "guestPlay": "Continuar como invitado",
+        "signIn": "Iniciar Sesión",
         "register": "Postularse como Creador de Juegos / Crear cuenta",
         "backHome": "Volver al Perímetro (Inicio)",
         "storyForward": "Avanzar al siguiente evento o fase",
@@ -72,16 +72,15 @@
       "accountTitle": "Crea Tu Cuenta",
       "accountDescription": "Asegura una ciudadanía permanente en el Capitolio. Guarda crónicas de juegos, crea listas personalizadas de tributos y desbloquea archivos permanentes.",
       "accountCta": "POSTULARSE COMO CREADOR DE JUEGOS",
-      "guestBadge": "Simulación Instantánea",
-      "guestTier": "Sin Registro Requerido",
-      "guestTitle": "Continuar como Invitado",
-      "guestDescription": "Ingresa directamente a la arena sin registrarte. Configura tus primeros Juegos del Hambre y experimenta el combate procesal autónomo.",
-      "guestCta": "ENTRAR COMO INVITADO",
-      "guestLoading": "INICIALIZANDO SESIÓN DE INVITADO..."
+      "signinBadge": "Creador de Juegos Registrado",
+      "signinTier": "Correo y Frase de Seguridad",
+      "signinTitle": "Retoma Tus Juegos",
+      "signinDescription": "Inicia sesión para continuar tus partidas sin terminar, volver a tus archivos y reutilizar tus arenas y listas guardadas.",
+      "signinCta": "INICIAR SESIÓN"
     },
     "announcements": {
-      "enteringGuest": "Entrando a la arena como invitado...",
-      "navigatingRegister": "Navegando al registro de Creadores de Juegos..."
+      "navigatingRegister": "Navegando al registro de Creadores de Juegos...",
+      "navigatingSignin": "Navegando al inicio de sesión..."
     }
   },
   "auth": {
@@ -100,8 +99,6 @@
     "recoverCta": "ENVIAR ENLACE",
     "forgotPassword": "¿Olvidaste tu frase de seguridad?",
     "backToSignin": "Volver a iniciar sesión",
-    "progressPreservationActive": "Preservación de Progreso Activa",
-    "progressPreservationDescription": "Registrarte ahora vinculará directamente tus credenciales a tu sesión de invitado actual, preservando tus juegos activos, configuraciones y tributos.",
     "tabSignin": "Iniciar Sesión",
     "tabRegister": "Postularse / Registrarse",
     "usernameLabel": "Identificativo / Nombre de Usuario",
@@ -116,15 +113,13 @@
     "showPassword": "Mostrar frase de seguridad",
     "hidePassword": "Ocultar frase de seguridad",
     "submitting": "AUTENTICANDO CON EL CAPITOLIO...",
-    "guestBypass": "Omitir autenticación y jugar como Invitado →",
-    "guestNotice": "Al continuar confirmas que tienes al menos {age} años y que has leído el <privacy>aviso de privacidad</privacy>.",
     "registerNotice": "Al registrarte confirmas que tienes al menos {age} años y que has leído el <privacy>aviso de privacidad</privacy>.",
     "privacyLink": "Privacidad y aviso legal",
     "footerNotice": "Protocolo IA de Los Juegos del Hambre • Directiva de Seguridad 14 del Capitolio",
     "messages": {
       "callbackFailed": "Ese enlace ha caducado, ya se usó o se abrió en un navegador distinto del que lo pidió. Si estabas confirmando tu correo, prueba a iniciar sesión. Si no, pide un enlace nuevo aquí.",
       "signinSuccess": "Acceso concedido. Inicializando sesión del Capitolio...",
-      "confirmEmail": "Si {email} se puede registrar, te hemos enviado un enlace de confirmación. Ábrelo en este navegador para terminar: conservas tus partidas y tributos. ¿No llega? Quizá ya tengas una cuenta: prueba a iniciar sesión.",
+      "confirmEmail": "Si {email} se puede registrar, te hemos enviado un enlace de confirmación. Ábrelo en este navegador para terminar. ¿No llega? Quizá ya tengas una cuenta: prueba a iniciar sesión.",
       "resetSent": "Si {email} tiene una cuenta, te hemos enviado un enlace de recuperación. Ábrelo en este navegador antes de una hora.",
       "signOutFailed": "No se pudo cerrar la sesión. Revisa tu conexión e inténtalo de nuevo.",
       "invalid": "Revisa el formulario e inténtalo de nuevo.",
@@ -144,8 +139,7 @@
       "passwordMismatch": "Las frases de seguridad no coinciden. Por favor verifica ambos campos."
     },
     "badge": {
-      "guestUser": "Creador Invitado",
-      "saveProgress": "Guardar Progreso / Iniciar Sesión",
+      "signIn": "Iniciar Sesión",
       "roleAdmin": "Jefe de Creadores",
       "roleCitizen": "Ciudadano del Capitolio",
       "tokens": "{count} Fichas",
@@ -161,12 +155,6 @@
     "welcome": "Bienvenido de nuevo, {username}",
     "roleAdmin": "Autorización de Jefe de Creadores",
     "roleCitizen": "Autorización de Ciudadano del Capitolio",
-    "guestNotice": "Estás operando bajo autorización de Invitado. Inicia sesión o regístrate para guardar simulaciones permanentemente.",
-    "verificationPendingTitle": "Verificación de Correo Pendiente",
-    "verificationPendingDesc": "Se envió un correo de confirmación a {email}. Abre su enlace en este navegador para que tu cuenta sea permanente.",
-    "resendVerification": "Reenviar Correo de Verificación",
-    "resending": "Transmitiendo...",
-    "resendSuccess": "¡Correo de verificación reenviado! Revisa tu bandeja de entrada.",
     "verifiedBadge": "Autorización de Ciudadano Verificado",
     "tokensAvailable": "{count} Fichas de Simulación",
     "actions": {
@@ -429,21 +417,6 @@
         "districtDuoDesc": "Si los dos últimos tributos supervivientes son del mismo Distrito, ambos son proclamados Vencedores.",
         "noVictors": "Sin Vencedores / Aniquilación Total",
         "noVictorsDesc": "El Capitolio no permite supervivientes. Si los tributos se niegan a luchar o expira el tiempo, todos perecen."
-      },
-      "summary": {
-        "heading": "Verificación de Preparación Pre-Vuelo",
-        "subheading": "Revisa los subsistemas inicializados antes de hacer sonar el cañón inaugural",
-        "arenaReady": "Entorno de Arena Fijado",
-        "rosterReady": "Lista de Tributos Validada",
-        "rulesReady": "Directivas Armadas",
-        "allReady": "TODOS LOS PROTOCOLOS VERIFICADOS",
-        "incompleteWarning": "RESUELVE LOS ERRORES DE CONFIGURACIÓN",
-        "guestNotice": "Sesión de invitado activa • Tus partidas se guardan en una cuenta temporal de invitado que solo este navegador puede abrir",
-        "registeredNotice": "Cuenta del Capitolio Activa • Sincronización en la nube habilitada",
-        "launchCta": "SONAR EL CAÑÓN E INGRESAR A LA ARENA",
-        "launching": "INICIALIZANDO PLATAFORMAS DE LANZAMIENTO...",
-        "editArena": "Editar Arena",
-        "editTributes": "Editar Lista"
       }
     },
     "summary": {
@@ -482,13 +455,6 @@
       "launchError": "No se pudo crear la partida. Inténtalo de nuevo.",
       "limitReached": "Has creado el máximo de partidas permitido en 24 horas. Inténtalo de nuevo más tarde.",
       "storageFull": "Has alcanzado el máximo de partidas que puedes guardar. Elimina algunas de tu archivo, incluida la papelera, e inténtalo de nuevo.",
-      "activeGame": {
-        "title": "Ya tienes una partida en curso",
-        "description": "Los invitados solo pueden tener una partida sin terminar. Continúala, o elimínala para siempre y empieza esta nueva.",
-        "continue": "Continuar mi partida",
-        "replace": "Eliminarla y empezar",
-        "cancel": "Volver a la configuración"
-      },
       "returnLobbyCta": "Volver al Centro de Creadores",
       "compactDossierTooltip": "Distrito {district} • {name}",
       "unnamedTribute": "Tributo {number}",
@@ -875,6 +841,10 @@
       "cancel": "Cancelar"
     }
   },
+  "pageError": {
+    "title": "Esta página no ha respondido",
+    "body": "Puede que el servicio esté ocupado. Tus partidas guardadas no se ven afectadas. Inténtalo de nuevo en un momento."
+  },
   "notFound": {
     "title": "Página no encontrada",
     "body": "No hay nada en esta dirección. Puede que el enlace sea antiguo o esté mal escrito.",
@@ -950,8 +920,6 @@
     "backToLobby": "Volver al centro de comando",
     "title": "Expediente de Creador",
     "subtitle": "Tu cuenta, tus datos y tus credenciales de seguridad.",
-    "guestSubtitle": "Juegas como invitado. Tus partidas pertenecen a este navegador hasta que te registres.",
-    "guestRegister": "Registrarme para conservar mis partidas",
     "account": {
       "title": "Cuenta",
       "username": "Nombre de usuario",
@@ -971,11 +939,8 @@
     },
     "delete": {
       "title": "Eliminar la cuenta",
-      "guestTitle": "Eliminar mis datos",
       "description": "Elimina de inmediato tu cuenta, tus ajustes guardados y todas las partidas. No se puede deshacer.",
-      "guestDescription": "Elimina de inmediato tu cuenta de invitado y todas las partidas. No se puede deshacer.",
       "cta": "Eliminar la cuenta",
-      "guestCta": "Eliminar mis datos",
       "confirmTitle": "¿Eliminar todo para siempre?",
       "confirmDescription": "Después no podrás recuperar tus partidas. Descarga antes tus datos si quieres conservar una copia.",
       "password": "Tu frase de seguridad",
@@ -1000,7 +965,7 @@
       },
       "data": {
         "title": "Qué guardamos",
-        "body": "<li>Como invitado: un identificador aleatorio y las partidas que creas.</li><li>Con una cuenta: también tu correo, tu nombre de usuario y una versión transformada de tu frase de seguridad, que no permite recuperarla.</li><li>En tus partidas: los nombres, descripciones, direcciones de imágenes y textos de arena que escribes, y lo que ocurre en la partida.</li><li>Por seguridad: tu dirección IP, tu tipo de navegador, cuándo inicias sesión y cuántas partidas, textos y descargas pides.</li>"
+        "body": "<li>Tu cuenta: tu correo, tu nombre de usuario y una versión transformada de tu frase de seguridad, que no permite recuperarla.</li><li>En tus partidas: los nombres, descripciones, direcciones de imágenes y textos de arena que escribes, y lo que ocurre en la partida.</li><li>Por seguridad: tu dirección IP, tu tipo de navegador, cuándo inicias sesión y cuántas partidas, textos y descargas pides.</li>"
       },
       "realPeople": {
         "title": "No introduzcas personas reales",
@@ -1020,7 +985,7 @@
       },
       "retention": {
         "title": "Cuánto tiempo los conservamos",
-        "body": "<li>Cuenta y partidas: hasta que las elimines.</li><li>Partidas en la papelera: {trashDays} días.</li><li>Invitados que dejan de jugar: {guestDays} días; después se eliminan la cuenta de invitado y sus partidas.</li><li>Registros de las partidas, textos y descargas que pides: {usageDays} días.</li><li>Registros de tus inicios de sesión, con dirección IP y tipo de navegador: hasta que cierres la sesión, o {sessionDays} días después de tu última visita. Para los invitados, hasta que se elimine la cuenta de invitado.</li><li>Las copias de seguridad pueden conservar datos eliminados un poco más de tiempo.</li>"
+        "body": "<li>Cuenta y partidas: hasta que las elimines.</li><li>Partidas en la papelera: {trashDays} días.</li><li>Registros de las partidas, textos y descargas que pides: {usageDays} días.</li><li>Registros de tus inicios de sesión, con dirección IP y tipo de navegador: hasta que cierres la sesión, o {sessionDays} días después de tu última visita.</li><li>Las copias de seguridad pueden conservar datos eliminados un poco más de tiempo.</li>"
       },
       "cookies": {
         "title": "Cookies y almacenamiento del navegador",
@@ -1028,7 +993,7 @@
       },
       "rights": {
         "title": "Tus derechos",
-        "body": "Puedes descargar o eliminar tus datos en cualquier momento en <profile>tu perfil</profile>, también como invitado. También puedes pedirnos acceso, rectificación, supresión, limitación o una copia, u oponerte al uso de tus datos. Si no estás conforme, puedes reclamar ante tu autoridad de protección de datos."
+        "body": "Puedes descargar o eliminar tus datos en cualquier momento en <profile>tu perfil</profile>. También puedes pedirnos acceso, rectificación, supresión, limitación o una copia, u oponerte al uso de tus datos. Si no estás conforme, puedes reclamar ante tu autoridad de protección de datos."
       }
     },
     "legalTitle": "Proyecto de fans"

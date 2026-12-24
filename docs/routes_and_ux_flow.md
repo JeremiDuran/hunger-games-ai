@@ -1,7 +1,7 @@
 # Hunger Games AI — Routes, UX Flow & Auth Architecture
 
 > **Document Status**: Approved Architecture Specification  
-> **Last Updated**: 2026-09-02  
+> **Last Updated**: 2026-12-24  
 > **Related Documents**: [`simulation_engine_reference.md`](./simulation_engine_reference.md), [`technical_stack.md`](./technical_stack.md), [`database_schema.md`](./database_schema.md), [`live_arena_design.md`](./live_arena_design.md)
 
 ---
@@ -10,11 +10,9 @@
 
 ```mermaid
 flowchart TD
-    A["1. Hunger Games Ad-Infinitum Landing (/)"] -->|"Quick Play (Guest)"| B["Guest Session Initialized"]
-    A -->|"Create Account / Sign In"| C["Capitol Auth (/login)"]
-    
-    B --> D["2. Simulation Setup Wizard (/setup)"]
-    C --> D
+    A["1. Hunger Games Ad-Infinitum Landing (/)"] -->|"Create Account / Sign In"| B["Capitol Auth (/login)"]
+    B --> C["Capitol Command Hub (/lobby)"]
+    C --> D["2. Simulation Setup Wizard (/setup)"]
     
     subgraph SetupWizard ["Simulation Setup (/setup)"]
         D1["Step 1: Arena & Environment Protocol"] --> D2["Step 2: District & Tribute Customizer"]
@@ -40,16 +38,16 @@ flowchart TD
 
 | Route Path | Type | Access Level | Description & Purpose |
 |---|---|---|---|
-| `/` | Page (Client) | Public | **Hunger Games Ad-Infinitum Landing**: Introductory landing page with 3 brainstorm drafts, GSAP background visuals, and Account vs. Guest onboarding cards. |
-| `/lobby` | Page (RSC + Client) | Public / Guest | **Capitol Command Hub**: Central menu to launch a new simulation, resume in-progress games, view guest vs. member perks, and access lore/archives. |
-| `/login` | Page (Client) | Public | **Dedicated Auth Portal**: Sign-in, registration and password reset with email and password. |
+| `/` | Page (Client) | Public | **Hunger Games Ad-Infinitum Landing**: Introductory landing page with GSAP background visuals and the cards to create an account or sign in. |
+| `/lobby` | Page (RSC + Client) | Session | **Capitol Command Hub**: Central menu to launch a new simulation, resume in-progress games and open the archives. |
+| `/login` | Page (Client) | Public | **Dedicated Auth Portal**: Sign-in, registration (`?mode=register`) and password reset with email and password. |
 | `/api/auth/callback` | Route Handler | Public | Exchanges the code of an email link for a session, see [`auth_architecture.md`](./auth_architecture.md). |
-| `/setup` | Page (Client) | Public / Guest | **3-Step Game Setup Wizard**: Arena and lore configurator, rules/hazard toggles, and interactive District tribute roster editor with randomizers. |
+| `/setup` | Page (Client) | Session | **3-Step Game Setup Wizard**: Arena and lore configurator, rules/hazard toggles, and interactive District tribute roster editor with randomizers. |
 | `/game/[id]` | Page (Client + Streaming) | Owner | **Live Arena Orchestrator**: The main game interface displaying real-time events, health/status monitors, LLM-streamed flavor narratives, and phase transitions. |
 | `/game/[id]/hub` | Page (Client) | Owner | **Gamehub**: roster, statistics, timeline and, after the end, the winner. |
-| `/archives` | Page (RSC) | Registered | **Capitol Archives**: saved games, favorites and trash (members only). |
-| `/presets` | Page (RSC) | Registered | Saved arenas and rosters (members only). |
-| `/profile` | Page (RSC + Client) | Guest / Registered | Account details, password change, data export and account deletion. |
+| `/archives` | Page (RSC) | Session | **Capitol Archives**: saved games, favorites and trash. |
+| `/presets` | Page (RSC) | Session | Saved arenas and rosters. |
+| `/profile` | Page (RSC + Client) | Session | Account details, password change, data export and account deletion. |
 | `/privacy` | Page (RSC) | Public | Privacy policy and legal notice. |
 | `/api/game` | Route Handler | Session | Creates a game. |
 | `/api/game/[id]` | Route Handler | Owner | Reads one saved game. |
@@ -59,23 +57,10 @@ flowchart TD
 
 ---
 
-## 3. Auth Architecture: Guest vs. Registered User Strategy
+## 3. Accounts
 
-### A. The Two User Tiers
-
-```
-+------------------------------------+------------------------------------+
-|            GUEST TIER              |          REGISTERED USER           |
-+------------------------------------+------------------------------------+
-| • 1 active game in progress        | • Unlimited saved games & history  |
-| • Stored via Anonymous Auth        | • Token balance management         |
-| • Full access to game simulation   | • Custom tribute presets & export  |
-| • Can upgrade to account anytime   | • Capitol Archives access          |
-+------------------------------------+------------------------------------+
-```
-
-### B. Accounts
-Guests, registration, sign-in and sessions are described in [`auth_architecture.md`](./auth_architecture.md).
+There is one kind of user: everything beyond `/`, `/login` and `/privacy` needs an account. Registration, sign-in,
+sessions and route protection are described in [`auth_architecture.md`](./auth_architecture.md).
 
 ---
 
@@ -166,18 +151,13 @@ sequenceDiagram
 - **Pre-Flight Readiness Review**:
   - Modular synopsis cards for Arena, Roster Capacity, and Directives.
   - 1-click edit shortcuts back to steps 1 and 2.
-  - Guest Anonymous vs. Capitol Cloud Account status.
 - **Final Launch Action**:
   - **`[ SOUND THE CANNON & ENTER ARENA ]`** (with `Ctrl+Enter` / `Cmd+Enter` accelerator) → Serializes payload into DB / storage and initiates `/game/[id]`.
 
 ---
 
-## 5. Transition Flow from Disclaimer Page (`/`)
+## 5. Transition Flow from the Landing Page (`/`)
 
-1. **User lands on `/`**: Reads legal disclaimer and selects visual aesthetic theme (Mockingjay, Fire, Revolt, Serpent, Reaping).
-2. **User checks acknowledgment and clicks "Enter the Simulation"**:
-   - Smooth GSAP exit transition routes user to `/lobby`.
-3. **On `/lobby`**:
-   - Top banner welcomes the user as a Capitol Gamemaker.
-   - Primary Hero Action: **"INITIALIZE NEW GAMES"** (Takes user to `/setup`).
-   - Secondary Actions: **"SIGN IN WITH GOOGLE"** (for saving games) or **"VIEW RULES & LORE"**.
+1. **Without a session**, the landing page offers two ways in: create an account or sign in. A visitor who opens any
+   other page first goes to `/login` and returns to that page after signing in.
+2. **With a session**, `/` and `/login` lead to `/lobby`, where the primary action starts a new game (`/setup`).

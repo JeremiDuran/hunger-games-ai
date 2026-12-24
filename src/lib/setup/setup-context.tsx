@@ -205,8 +205,7 @@ interface SetupContextValue {
   // Saved games and presets
   /** Game that this setup replays, if any. */
   rematchOf: string | undefined;
-  /** Null for guests, who cannot save presets. */
-  savedPresets: PresetSummary[] | null;
+  savedPresets: PresetSummary[];
   applyDraft: (draft: Partial<SetupDraft>) => void;
 
   // Global Setup Meta
@@ -222,7 +221,7 @@ interface SetupProviderProps {
   children: ReactNode;
   /** Shown first when given. The user's own draft stays in storage until they change something. */
   source?: SetupSource;
-  savedPresets: PresetSummary[] | null;
+  savedPresets: PresetSummary[];
 }
 
 function getInitialTab(source: SetupSource | undefined): SetupTab {

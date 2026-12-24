@@ -27,7 +27,7 @@
       "items": {
         "help": "Toggle Keyboard Shortcuts Guide",
         "escape": "Close active modal / Return to previous view",
-        "guestPlay": "Continue as Guest",
+        "signIn": "Sign In",
         "register": "Apply as Gamemaker / Create Account",
         "backHome": "Return to Perimeter (Home)",
         "storyForward": "Advance to next event or phase",
@@ -72,16 +72,15 @@
       "accountTitle": "Create Your Account",
       "accountDescription": "Secure persistent Capitol citizenship. Save game chronicles, build bespoke tribute rosters, and unlock permanent archives.",
       "accountCta": "APPLY AS GAMEMAKER",
-      "guestBadge": "Instant Simulation",
-      "guestTier": "Zero Login Required",
-      "guestTitle": "Continue as Guest",
-      "guestDescription": "Jump directly into the arena without registering. Configure your first Hunger Games and experience autonomous procedural combat.",
-      "guestCta": "ENTER AS GUEST",
-      "guestLoading": "INITIALIZING GUEST SESSION..."
+      "signinBadge": "Returning Gamemaker",
+      "signinTier": "Email & Passphrase",
+      "signinTitle": "Resume Your Games",
+      "signinDescription": "Sign in to continue unfinished games, reopen your archives and reuse your saved arenas and rosters.",
+      "signinCta": "SIGN IN"
     },
     "announcements": {
-      "enteringGuest": "Entering the arena as guest...",
-      "navigatingRegister": "Navigating to Gamemaker registration..."
+      "navigatingRegister": "Navigating to Gamemaker registration...",
+      "navigatingSignin": "Navigating to sign-in..."
     }
   },
   "auth": {
@@ -100,8 +99,6 @@
     "recoverCta": "SEND RECOVERY LINK",
     "forgotPassword": "Forgot your passphrase?",
     "backToSignin": "Back to sign in",
-    "progressPreservationActive": "Progress Preservation Active",
-    "progressPreservationDescription": "Registering now directly attaches credentials to your ongoing guest session, preserving your active games, presets, and tributes.",
     "tabSignin": "Sign In",
     "tabRegister": "Apply / Register",
     "usernameLabel": "Gamemaker Call-sign / Username",
@@ -116,15 +113,13 @@
     "showPassword": "Show passphrase",
     "hidePassword": "Hide passphrase",
     "submitting": "AUTHENTICATING WITH CAPITOL...",
-    "guestBypass": "Skip authentication and play as Guest →",
-    "guestNotice": "By continuing you confirm that you are at least {age} years old and have read the <privacy>privacy notice</privacy>.",
     "registerNotice": "By registering you confirm that you are at least {age} years old and have read the <privacy>privacy notice</privacy>.",
     "privacyLink": "Privacy and legal notice",
     "footerNotice": "Hunger Games AI Protocol • Capitol Security Directive 14",
     "messages": {
       "callbackFailed": "That link has expired, was already used, or was opened in a different browser than the one that asked for it. If you were confirming your email, try signing in. Otherwise ask for a new link here.",
       "signinSuccess": "Access granted. Initializing Capitol session...",
-      "confirmEmail": "If {email} can be registered, a confirmation link is on its way. Open it in this browser to finish: your games and tributes stay with you. No email? You may already have an account, so try signing in.",
+      "confirmEmail": "If {email} can be registered, a confirmation link is on its way. Open it in this browser to finish. No email? You may already have an account, so try signing in.",
       "resetSent": "If {email} has an account, a recovery link is on its way. Open it in this browser within one hour.",
       "signOutFailed": "You could not be signed out. Check your connection and try again.",
       "invalid": "Please check the form and try again.",
@@ -144,8 +139,7 @@
       "passwordMismatch": "Passphrases do not match. Please verify both fields."
     },
     "badge": {
-      "guestUser": "Guest Gamemaker",
-      "saveProgress": "Save Progress / Sign In",
+      "signIn": "Sign In",
       "roleAdmin": "Head Gamemaker",
       "roleCitizen": "Capitol Citizen",
       "tokens": "{count} Tokens",
@@ -161,12 +155,6 @@
     "welcome": "Welcome back, {username}",
     "roleAdmin": "Head Gamemaker Clearance",
     "roleCitizen": "Capitol Citizen Clearance",
-    "guestNotice": "You are operating under Guest Clearance. Sign in or register to persist simulations permanently to cloud archives.",
-    "verificationPendingTitle": "Email Verification Pending",
-    "verificationPendingDesc": "A confirmation email was sent to {email}. Open its link in this browser to make your account permanent.",
-    "resendVerification": "Resend Verification Email",
-    "resending": "Transmitting...",
-    "resendSuccess": "Verification email resent! Please check your inbox.",
     "verifiedBadge": "Verified Citizen Clearance",
     "tokensAvailable": "{count} Simulation Tokens",
     "actions": {
@@ -429,21 +417,6 @@
         "districtDuoDesc": "If the final two surviving tributes are from the same District, both are declared Victors.",
         "noVictors": "No Victors / Total Annihilation",
         "noVictorsDesc": "The Capitol allows zero survivors. If tributes refuse to fight or time expires, all perish in mutual destruction."
-      },
-      "summary": {
-        "heading": "Pre-Flight Readiness Check",
-        "subheading": "Review initialized subsystems before sounding the opening cannon",
-        "arenaReady": "Arena Environment Locked",
-        "rosterReady": "Tribute Roster Validated",
-        "rulesReady": "Directives Armed",
-        "allReady": "ALL PROTOCOLS VERIFIED",
-        "incompleteWarning": "RESOLVE SETUP ERRORS",
-        "guestNotice": "Guest Session Active • Your games are saved to a temporary guest account that only this browser can open",
-        "registeredNotice": "Capitol Account Active • Cloud synchronization enabled",
-        "launchCta": "SOUND THE CANNON & ENTER ARENA",
-        "launching": "INITIALIZING ARENA PODS...",
-        "editArena": "Edit Arena",
-        "editTributes": "Edit Roster"
       }
     },
     "summary": {
@@ -482,13 +455,6 @@
       "launchError": "The game could not be created. Please try again.",
       "limitReached": "You have created the most games allowed in 24 hours. Please try again later.",
       "storageFull": "You have reached the most games you can keep. Delete some from your archive, including the trash, and try again.",
-      "activeGame": {
-        "title": "You already have a game in progress",
-        "description": "Guests can have one unfinished game at a time. Continue it, or delete it for good and start this new one.",
-        "continue": "Continue my game",
-        "replace": "Delete it and start",
-        "cancel": "Back to setup"
-      },
       "returnLobbyCta": "Return to Gamemaker Hub",
       "compactDossierTooltip": "District {district} • {name}",
       "unnamedTribute": "Tribute {number}",
@@ -875,6 +841,10 @@
       "cancel": "Cancel"
     }
   },
+  "pageError": {
+    "title": "This page did not answer",
+    "body": "The service may be busy. Your saved games are not affected. Try again in a moment."
+  },
   "notFound": {
     "title": "Page not found",
     "body": "There is nothing at this address. The link may be old or misspelled.",
@@ -950,8 +920,6 @@
     "backToLobby": "Back to lobby",
     "title": "Gamemaker Dossier",
     "subtitle": "Your account, your data and your security credentials.",
-    "guestSubtitle": "You are playing as a guest. Your games belong to this browser until you register.",
-    "guestRegister": "Register to keep my games",
     "account": {
       "title": "Account",
       "username": "Username",
@@ -971,11 +939,8 @@
     },
     "delete": {
       "title": "Delete account",
-      "guestTitle": "Delete my data",
       "description": "Deletes your account, presets and every game right away. This cannot be undone.",
-      "guestDescription": "Deletes your guest account and every game right away. This cannot be undone.",
       "cta": "Delete account",
-      "guestCta": "Delete my data",
       "confirmTitle": "Delete everything forever?",
       "confirmDescription": "Your games cannot be recovered afterwards. Download your data first if you want to keep a copy.",
       "password": "Your passphrase",
@@ -1000,7 +965,7 @@
       },
       "data": {
         "title": "What we store",
-        "body": "<li>As a guest: a random identifier and the games you create.</li><li>With an account: also your email address, your username and a scrambled form of your passphrase, which cannot be turned back into it.</li><li>In your games: the names, descriptions, image addresses and arena texts you type, and what happens in the game.</li><li>For security: your IP address, your browser type, the times you sign in, and how many games, texts and downloads you ask for.</li>"
+        "body": "<li>Your account: your email address, your username and a scrambled form of your passphrase, which cannot be turned back into it.</li><li>In your games: the names, descriptions, image addresses and arena texts you type, and what happens in the game.</li><li>For security: your IP address, your browser type, the times you sign in, and how many games, texts and downloads you ask for.</li>"
       },
       "realPeople": {
         "title": "Do not enter real people",
@@ -1020,7 +985,7 @@
       },
       "retention": {
         "title": "How long we keep it",
-        "body": "<li>Account and games: until you delete them.</li><li>Games in the trash: {trashDays} days.</li><li>Guests who stop playing: {guestDays} days, then the guest account and its games are deleted.</li><li>Records of the games, texts and downloads you ask for: {usageDays} days.</li><li>Records of your sign-ins, with IP address and browser type: until you sign out, or {sessionDays} days after your last visit. For guests, until the guest account is deleted.</li><li>Backups can keep deleted data for a short time longer.</li>"
+        "body": "<li>Account and games: until you delete them.</li><li>Games in the trash: {trashDays} days.</li><li>Records of the games, texts and downloads you ask for: {usageDays} days.</li><li>Records of your sign-ins, with IP address and browser type: until you sign out, or {sessionDays} days after your last visit.</li><li>Backups can keep deleted data for a short time longer.</li>"
       },
       "cookies": {
         "title": "Cookies and browser storage",
@@ -1028,7 +993,7 @@
       },
       "rights": {
         "title": "Your rights",
-        "body": "You can download or delete your data at any time in <profile>your profile</profile>, also as a guest. You can also ask us for access, correction, deletion, restriction or a copy, or object to the use of your data. If you are not satisfied, you can complain to your data protection authority."
+        "body": "You can download or delete your data at any time in <profile>your profile</profile>. You can also ask us for access, correction, deletion, restriction or a copy, or object to the use of your data. If you are not satisfied, you can complain to your data protection authority."
       }
     },
     "legalTitle": "Fan project"

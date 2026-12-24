@@ -5,13 +5,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import {
-  ACCOUNT_AI_LIMITS,
-  ALL_GUESTS_DAILY_AI_LIMIT,
-  APP_DAILY_AI_LIMIT,
-  GUEST_AI_LIMITS,
-  MAX_AI_ATTEMPTS_PER_EVENT,
-} from "@/config/limits";
+import { APP_DAILY_AI_LIMIT, MAX_AI_ATTEMPTS_PER_EVENT, PLAYER_AI_LIMITS } from "@/config/limits";
 import type { AiUsage } from "@/lib/ai";
 import { logError } from "@/lib/log-error";
 import type { Database } from "@/types/database";
@@ -28,21 +22,20 @@ export type AiClaim = z.infer<typeof claimSchema>;
 
 interface AiClaimRequest {
   userId: string;
-  isGuest: boolean;
   /** Null for the Cornucopia of a game that does not exist yet. */
   eventId: string | null;
 }
 
-export async function claimAiRequest(admin: AdminClient, { userId, isGuest, eventId }: AiClaimRequest): Promise<AiClaim> {
-  const limits = isGuest ? GUEST_AI_LIMITS : ACCOUNT_AI_LIMITS;
+export async function claimAiRequest(admin: AdminClient, { userId, eventId }: AiClaimRequest): Promise<AiClaim> {
   const { data } = await admin
     .rpc("claim_ai_request", {
       p_user_id: userId,
-      p_is_guest: isGuest,
+      // TODO: remove both guest arguments with the migration that drops them from the function, which requires them.
+      p_is_guest: false,
+      p_guests_daily: 0,
       p_event_id: eventId as string, // Generated types cannot express nullable function arguments.
-      p_user_hourly: limits.hourly,
-      p_user_daily: limits.daily,
-      p_guests_daily: ALL_GUESTS_DAILY_AI_LIMIT,
+      p_user_hourly: PLAYER_AI_LIMITS.hourly,
+      p_user_daily: PLAYER_AI_LIMITS.daily,
       p_app_daily: APP_DAILY_AI_LIMIT,
       p_event_attempts: MAX_AI_ATTEMPTS_PER_EVENT,
     })

@@ -6,12 +6,12 @@ import { ArchiveListSkeleton } from "@/components/archives/ArchiveListSkeleton";
 import { ArchiveResults } from "@/components/archives/ArchiveResults";
 import { buttonVariants } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
-import { requirePermanentUser } from "@/lib/dal/session";
+import { requireUser } from "@/lib/dal/session";
 import { archiveSearchParamsSchema } from "@/lib/schemas/archives";
 import { cn } from "@/lib/utils";
 
 export default async function ArchivesPage({ searchParams }: PageProps<"/[locale]/archives">) {
-  await requirePermanentUser("/archives");
+  await requireUser("/archives");
 
   const search = archiveSearchParamsSchema.parse(await searchParams);
   const t = await getTranslations("archives");

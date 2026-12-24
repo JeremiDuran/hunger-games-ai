@@ -24,11 +24,7 @@ import {
 } from "lucide-react";
 import { SavePresetSection } from "@/components/presets/SavePresetSection";
 import { useSetup } from "@/lib/setup/setup-context";
-import { GuestNotice } from "@/components/auth/GuestNotice";
-import { startGuestSession } from "@/lib/auth/actions";
-import { useAuth } from "@/lib/auth/auth-context";
 import { useThemeEngine } from "@/lib/theme-context";
-import { ActiveGameDialog } from "./ActiveGameDialog";
 import { CompactTributeFormation } from "./CompactTributeFormation";
 
 type LaunchError = "launchError" | "limitReached" | "storageFull";
@@ -54,13 +50,10 @@ export function SetupSummaryWorkspace() {
     validateArenaStep,
     validateTributesStep,
     rematchOf,
-    savedPresets,
   } = useSetup();
-  const { isPermanent } = useAuth();
   const { activePalette } = useThemeEngine();
   const [isLaunching, setIsLaunching] = useState(false);
   const [launchError, setLaunchError] = useState<LaunchError | null>(null);
-  const [activeGameId, setActiveGameId] = useState<string | null>(null);
   const [showLore, setShowLore] = useState(false);
   const router = useRouter();
   const isEditable = gameStatus === "setup";
@@ -80,7 +73,7 @@ export function SetupSummaryWorkspace() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, [setActiveTab]);
 
-  const launch = useCallback(async (replaceUnfinished: boolean) => {
+  const launch = useCallback(async () => {
     const isArenaOk = validateArenaStep();
     if (!isArenaOk) {
       setActiveTab("arena");
@@ -95,37 +88,28 @@ export function SetupSummaryWorkspace() {
 
     setIsLaunching(true);
     setLaunchError(null);
-    setActiveGameId(null);
 
     try {
-      // 1. Make sure there is a session: visitors without one become guests
-      const session = await startGuestSession();
-      if (!session.ok) {
-        setLaunchError(session.error === "rateLimited" ? "limitReached" : "launchError");
-        setIsLaunching(false);
-        return;
-      }
-
-      // 2. Create the game on the server
       const res = await fetch("/api/game", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ arena: arenaState, rules: rulesState, tributes, rematchOf, replaceUnfinished }),
+        body: JSON.stringify({ arena: arenaState, rules: rulesState, tributes, rematchOf }),
       });
 
-      const data: { gameId?: string; error?: string } = await res.json();
-      if (data.error === "active_game" && data.gameId) {
-        setActiveGameId(data.gameId);
-        setIsLaunching(false);
+      if (res.status === 401) {
+        // The session ended while the setup was open. The draft stays in this tab, so signing in brings it back.
+        const { pathname, search } = window.location;
+        router.push({ pathname: "/login", query: { next: pathname + search } });
         return;
       }
+
+      const data: { gameId?: string; error?: string } = await res.json();
       if (!res.ok || !data.gameId) {
         setLaunchError(LAUNCH_ERRORS[data.error ?? ""] ?? "launchError");
         setIsLaunching(false);
         return;
       }
 
-      // 3. Navigate to Live Arena View
       router.push(`/game/${data.gameId}`);
     } catch (err) {
       console.error("[SetupSummary] Launch error:", err);
@@ -505,16 +489,14 @@ export function SetupSummaryWorkspace() {
         </div>
       </section>
 
-      {savedPresets && <SavePresetSection />}
+      <SavePresetSection />
 
       {/* 4. Centered Command Action Zone at the Bottom */}
       <div className="pt-6 flex flex-col items-center justify-center space-y-4">
-        {!isPermanent && <GuestNotice className="max-w-xl text-center" />}
-
         {/* Main Launch Button */}
         <button
           type="button"
-          onClick={() => launch(false)}
+          onClick={launch}
           disabled={!isLaunchReady || isLaunching}
           style={{
             background: `linear-gradient(to right, ${activePalette.accentHex}, ${activePalette.highlightHex})`,
@@ -530,18 +512,14 @@ export function SetupSummaryWorkspace() {
           <ArrowRight className="h-5 w-5 text-black" />
         </button>
 
-        {/* Registered User: Return to Gamemaker Lobby */}
-        {isPermanent && (
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 text-xs font-mono font-bold tracking-wider uppercase text-muted-foreground hover:text-primary transition-colors px-4 py-2 clip-chamfer-xs bg-muted/40 hover:bg-muted/80 border border-border"
-          >
-            <Home className="h-3.5 w-3.5" />
-            <span>{t("returnLobbyCta")}</span>
-          </Link>
-        )}
+        <Link
+          href="/"
+          className="inline-flex items-center gap-2 text-xs font-mono font-bold tracking-wider uppercase text-muted-foreground hover:text-primary transition-colors px-4 py-2 clip-chamfer-xs bg-muted/40 hover:bg-muted/80 border border-border"
+        >
+          <Home className="h-3.5 w-3.5" />
+          <span>{t("returnLobbyCta")}</span>
+        </Link>
       </div>
-      <ActiveGameDialog gameId={activeGameId} onClose={() => setActiveGameId(null)} onReplace={() => launch(true)} />
     </div>
   );
 }

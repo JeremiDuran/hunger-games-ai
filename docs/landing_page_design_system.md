@@ -12,9 +12,9 @@ The landing page (`/`) serves as the primary gateway into **Hunger Games Ad-Infi
 
 ### Core Goals:
 1. **Immediate Brand Impact**: Prominently feature the title **"Hunger Games Ad-Infinitum"** with a rich Capitol / Panem aesthetic.
-2. **Zero-Friction Entry**: Always present two primary pathways:
+2. **Clear Entry**: The app needs an account, so always present two primary pathways:
    - **"Create Your Account"**: Cloud persistence, custom tribute creator studio, Capitol archives, token balance management.
-   - **"Continue as Guest"**: 1-click immediate play, anonymous session initialization, zero login requirements.
+   - **"Resume Your Games"**: sign-in for people who already have an account.
 3. **Draft Brainstorm Swapper**: An interactive, live switcher allowing developers and stakeholders to preview and compare three distinct design philosophies with tailored GSAP visual engines.
 
 ---
@@ -73,7 +73,7 @@ graph TD
 2. **3B. Split Console (`ChronicleSplitDeck`)**:
    - 2-Column cockpit layout.
    - Left: Title, narrative lore summary, stacked feature pills, and mini telemetry badge.
-   - Right: Stacked Capitol Citizen registration card and Continue as Guest card.
+   - Right: Stacked Capitol Citizen registration card and sign-in card.
 
 3. **3C. Tabbed Console (`ChronicleInteractiveDeck`)**:
    - Interactive 3-tab game hub (`01. Launch & Auth`, `02. Engine Pillars`, `03. Live Telemetry`).
@@ -84,18 +84,16 @@ graph TD
 
 ---
 
-## 3. Mandatory Account vs. Guest Card Matrix
+## 3. Entry Cards
 
-Across all three drafts, the two onboarding cards remain the primary actionable call-to-actions:
+Across all three drafts, the two cards remain the primary actionable call-to-actions. The page around them must keep
+describing the app and linking to the privacy policy: it may not become a bare login form.
 
-| Capability | Continue as Guest Card | Create Your Account Card |
+| | Create Your Account Card | Sign In Card |
 |---|---|---|
-| **Entry Friction** | **Zero** (1-click play) | **Minimal** (OAuth Google/Discord/Email) |
-| **Active Games** | 1 session in local storage / anonymous DB | Unlimited cloud-saved simulations |
-| **Tribute Customizer** | Standard presets & randomizer | Custom tribute studio with saved rosters |
-| **Capitol Archives** | Cleared on browser reset | Permanent historical victor chronicle |
-| **Token Balances** | Free tier community allocation | Persistent AI token replenishment & passes |
-| **Primary CTA** | `[ QUICK PLAY AS GUEST ]` $\rightarrow$ `/setup` | `[ INITIALIZE CITIZEN PROFILE ]` $\rightarrow$ `/login` |
+| **For** | New visitors | People with an account |
+| **Primary CTA** | `[ APPLY AS GAMEMAKER ]` $\rightarrow$ `/login?mode=register` | `[ SIGN IN ]` $\rightarrow$ `/login` |
+| **Shortcut** | `R` | `L` |
 
 ---
 
@@ -121,7 +119,7 @@ src/
 ├── components/
 │   ├── landing/
 │   │   ├── DraftSwitcherBar.tsx     # Floating brainstorm swapper bar
-│   │   ├── AuthActionCards.tsx      # Dual Account vs Guest cards
+│   │   ├── AuthActionCards.tsx      # Create account and sign-in cards
 │   │   ├── drafts/
 │   │   │   ├── DraftMinimalist.tsx       # Draft 1 Component
 │   │   │   ├── DraftCapitolTerminal.tsx  # Draft 2 Component

@@ -23,7 +23,7 @@ async function runAction<Schema extends z.ZodType, Result>(
   if (!parsed.success) return { ok: false, error: "invalid" };
 
   const user = await getCurrentUser();
-  if (!user || user.isAnonymous) return { ok: false, error: "unauthorized" };
+  if (!user) return { ok: false, error: "unauthorized" };
 
   try {
     return await action(user.id, parsed.data);

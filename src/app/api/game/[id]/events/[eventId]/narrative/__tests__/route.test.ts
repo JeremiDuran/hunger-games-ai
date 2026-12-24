@@ -4,7 +4,7 @@ import { claimAiRequest, finishAiRequest } from "@/lib/persistence/ai-requests";
 import { loadEventNarrative, saveNarrative } from "@/lib/persistence/narratives";
 import { narrativeRequestSchema } from "@/lib/schemas/narrative";
 import { verifySession, type CurrentUser } from "@/lib/dal/session";
-import { TEST_GUEST, TEST_MEMBER } from "@/test/users";
+import { TEST_USER } from "@/test/users";
 import { POST } from "../route";
 
 vi.mock("@/lib/dal/session", () => ({ verifySession: vi.fn() }));
@@ -42,7 +42,7 @@ describe("POST /api/game/[id]/events/[eventId]/narrative", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     delete process.env.OPENROUTER_API_KEY;
-    signIn(TEST_MEMBER);
+    signIn(TEST_USER);
     vi.mocked(loadEventNarrative).mockResolvedValue({ savedText: "", request });
     vi.mocked(claimAiRequest).mockResolvedValue({ status: "granted", claim_id: 7 });
   });
@@ -113,13 +113,6 @@ describe("POST /api/game/[id]/events/[eventId]/narrative", () => {
 
     afterEach(() => {
       vi.unstubAllGlobals();
-    });
-
-    it("claims the request for a guest as a guest", async () => {
-      signIn(TEST_GUEST);
-      vi.mocked(claimAiRequest).mockResolvedValue({ status: "busy" });
-      await post();
-      expect(claimAiRequest).toHaveBeenCalledWith("admin-client", { userId: "guest-1", isGuest: true, eventId: EVENT_ID });
     });
 
     it("streams the complete model text and saves it once", async () => {

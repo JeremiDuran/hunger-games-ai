@@ -39,7 +39,7 @@ export async function* exportAccount(user: CurrentUser): AsyncGenerator<string> 
 
   const account = {
     exportedAt: new Date().toISOString(),
-    account: { id: user.id, email: user.email, pendingEmail: user.pendingEmail, isGuest: user.isAnonymous },
+    account: { id: user.id, email: user.email },
     serverRecords: records.data,
     profile: profile.data,
     presets: presets.data,
