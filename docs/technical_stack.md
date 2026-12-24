@@ -111,7 +111,7 @@ export default nextConfig;
 ### B. Dual Database Environments (Dev & Prod)
 The project connects to two distinct Supabase environments via dedicated Model Context Protocol (MCP) servers:
 - **DEV (`supabase` in `.mcp.json`)**: Full read/write access for SQL migration authoring, procedural testing, and development. Local `.env.local` points here.
-- **PROD (`supabase-hunger-games-ai-prod`)**: Strict read-only access for monitoring live logs and advisors. Not in `.mcp.json` yet.
+- **PROD (`supabase-hunger-games-ai-prod` in `.mcp.json`)**: Strict read-only access (`read_only=true`) for live logs, advisors and schema inspection.
 
 ### C. Agent Devtools MCP (`.mcp.json`)
 The `next-devtools-mcp` server provides real-time access to Next.js 16 compiler diagnostics:

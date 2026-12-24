@@ -8,6 +8,10 @@
       "type": "http",
       "url": "https://mcp.supabase.com/mcp?project_ref=nrnwjtwnqfxlzrgjpzaf&features=docs%2Caccount%2Cdatabase%2Cdebugging%2Cdevelopment%2Cfunctions%2Cbranching%2Cfeedback%2Cnotebooks"
     },
+    "supabase-hunger-games-ai-prod": {
+      "type": "http",
+      "url": "https://mcp.supabase.com/mcp?project_ref=ngnsucskdnourzzafcfa&read_only=true&features=docs%2Cdatabase%2Cdebugging"
+    },
     "zod": {
       "type": "http",
       "url": "https://mcp.inkeep.com/zod/mcp"
