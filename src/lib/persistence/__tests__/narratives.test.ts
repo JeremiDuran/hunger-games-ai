@@ -87,11 +87,11 @@ describe("loadEventNarrative", () => {
 describe("saveNarrative", () => {
   it("only writes to an event that has no narrative yet", async () => {
     const { client, requests } = fakeClient({});
-    await saveNarrative(client, ref, "Cato wins.");
+    await saveNarrative(client, ref, { text: "Cato wins.", model: "test/free-model" });
 
     const [{ method, url, body }] = requests;
     expect(method).toBe("PATCH");
-    expect(body).toEqual({ narrative_text: "Cato wins." });
+    expect(body).toEqual({ narrative_text: "Cato wins.", narrative_model: "test/free-model" });
     expect(Object.fromEntries(url.searchParams)).toMatchObject({
       id: "eq.event-1",
       game_id: "eq.game-1",

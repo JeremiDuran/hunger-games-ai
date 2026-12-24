@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState, memo, useMemo } from "react";
-import Image from "next/image";
+import React, { memo, useMemo } from "react";
 import { User, AlertCircle } from "lucide-react";
+import { TributePortrait } from "@/components/tributes/TributePortrait";
 import { TributeData } from "@/types/setup";
 import { useSetup } from "@/lib/setup/setup-context";
 
@@ -21,7 +21,6 @@ const CompactTributePod = memo(function CompactTributePod({
   onSelect?: (id: string) => void;
 }) {
   const { tributeErrors } = useSetup();
-  const [imgError, setImgError] = useState(false);
 
   const errors = tributeErrors[tribute.id] || {};
   const hasError = Boolean(errors.name) || !tribute.name.trim();
@@ -52,20 +51,17 @@ const CompactTributePod = memo(function CompactTributePod({
     >
       {/* Holographic Avatar Thumbnail */}
       <div className="relative w-full aspect-4/5 clip-chamfer-xs bg-muted/40 border border-border/70 group-hover:border-primary/60 overflow-hidden flex items-center justify-center transition-colors">
-        {tribute.avatarUrl && !imgError ? (
-          <Image
-            src={tribute.avatarUrl}
-            alt={displayName}
-            fill
-            sizes="(max-width: 640px) 48px, (max-width: 768px) 56px, 64px"
-            className="object-cover object-top transition-transform duration-300 group-hover:scale-105"
-            onError={() => setImgError(true)}
-          />
-        ) : (
-          <div className="flex flex-col items-center justify-center text-muted-foreground/45 group-hover:text-primary/70 transition-colors">
-            <User className="h-5 w-5 sm:h-6 sm:w-6" />
-          </div>
-        )}
+        <TributePortrait
+          src={tribute.avatarUrl}
+          alt={displayName}
+          sizes="(max-width: 640px) 48px, (max-width: 768px) 56px, 64px"
+          className="object-cover object-top transition-transform duration-300 group-hover:scale-105"
+          fallback={
+            <div className="flex flex-col items-center justify-center text-muted-foreground/45 group-hover:text-primary/70 transition-colors">
+              <User className="h-5 w-5 sm:h-6 sm:w-6" />
+            </div>
+          }
+        />
 
         {/* Hover Highlight Overlay */}
         <div className="absolute inset-0 bg-primary/10 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />

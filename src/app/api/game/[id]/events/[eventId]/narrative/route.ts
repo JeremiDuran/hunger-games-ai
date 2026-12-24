@@ -3,19 +3,22 @@
  * The server builds the prompt and saves the finished AI text; the browser only displays it.
  */
 
-import { NextRequest, NextResponse } from "next/server";
+import { after, type NextRequest } from "next/server";
 import { createTextStreamResponse } from "ai";
-import { generateBarebonesFallback, streamNarrative } from "@/lib/ai";
+import { describeAiError, generateBarebonesFallback, streamNarrative, type AiUsage } from "@/lib/ai";
+import { apiError, authorizeRequest } from "@/lib/api/request";
+import { logError } from "@/lib/log-error";
+import { claimAiRequest, finishAiRequest, type AiClaim } from "@/lib/persistence/ai-requests";
 import { loadEventNarrative, saveNarrative, type EventNarrative } from "@/lib/persistence/narratives";
 import { gameIdSchema } from "@/lib/schemas/game";
+import { logSecurityEvent } from "@/lib/security-log";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
 
 interface RouteContext {
   params: Promise<{ id: string; eventId: string }>;
 }
 
-function textResponse(text: string, source: "saved" | "fallback-no-key" | "fallback-error") {
+function textResponse(text: string, source: "saved" | "fallback-no-key" | "fallback-limited" | "fallback-error") {
   return new Response(text, {
     headers: {
       "Content-Type": "text/plain; charset=utf-8",
@@ -24,91 +27,99 @@ function textResponse(text: string, source: "saved" | "fallback-no-key" | "fallb
   });
 }
 
-export async function POST(_req: NextRequest, context: RouteContext) {
+export async function POST(req: NextRequest, context: RouteContext) {
+  const auth = await authorizeRequest(req);
+  if (!auth.ok) return auth.response;
+  const { supabase, user } = auth;
+
   const { id: gameId, eventId } = await context.params;
-
   if (!gameIdSchema.safeParse(gameId).success || !gameIdSchema.safeParse(eventId).success) {
-    return NextResponse.json({ error: "Invalid game or event ID" }, { status: 400 });
+    return apiError("invalid_request");
   }
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    return NextResponse.json({ error: "Unauthorized: User session required" }, { status: 401 });
-  }
+  const ref = { gameId, eventId };
+  const isGuest = user.isAnonymous;
+  const admin = createAdminClient();
 
   let narrative: EventNarrative | null;
+  let claim: AiClaim;
   try {
     // Row Level Security limits this read to the user's own games.
-    narrative = await loadEventNarrative(supabase, { gameId, eventId });
+    narrative = await loadEventNarrative(supabase, ref);
+    if (!narrative) return apiError("not_found");
+    if (narrative.savedText) return textResponse(narrative.savedText, "saved");
+    if (!process.env.OPENROUTER_API_KEY) {
+      return textResponse(generateBarebonesFallback(narrative.request), "fallback-no-key");
+    }
+    claim = await claimAiRequest(admin, { userId: user.id, isGuest, eventId });
   } catch (error) {
-    console.error("[api/narrative] Failed to load event", { gameId, eventId }, error);
-    return NextResponse.json({ error: "Failed to load the event" }, { status: 500 });
+    logError("[api/narrative] Failed to load event", error, ref);
+    return apiError("unexpected");
   }
 
-  if (!narrative) {
-    return NextResponse.json({ error: "Event not found or access denied" }, { status: 404 });
+  const { request } = narrative;
+  if (claim.status === "limited") {
+    logSecurityEvent("ai_limit_reached", { userId: user.id, isGuest, eventId });
+    return textResponse(generateBarebonesFallback(request), "fallback-limited");
   }
+  // "saved": another request finished a moment ago. The browser asks again in both cases and then gets that text.
+  if (claim.status !== "granted") return apiError("busy");
 
-  const { savedText, request } = narrative;
-  if (savedText) return textResponse(savedText, "saved");
-
-  const apiKey = process.env.OPENROUTER_API_KEY;
-  if (!apiKey) return textResponse(generateBarebonesFallback(request), "fallback-no-key");
-
-  const deltas = streamNarrative(request, { apiKey });
+  const claimId = claim.claim_id;
+  const deltas = streamNarrative(request);
 
   // Wait for the first text before responding: until then a failure can still become the fallback.
-  let first: IteratorResult<string, void>;
+  let first: IteratorResult<string, AiUsage>;
   try {
     first = await deltas.next();
   } catch (error) {
-    console.error("[api/narrative] Generation failed, serving fallback:", error);
+    console.error("[api/narrative] Generation failed, serving fallback", ref, describeAiError(error));
+    await finishAiRequest(admin, claimId, null);
     return textResponse(generateBarebonesFallback(request), "fallback-error");
   }
 
-  let text = "";
-  const send = (controller: ReadableStreamDefaultController<string>, delta: string) => {
-    text += delta;
-    controller.enqueue(delta);
-  };
-
+  // Null once the reader has left. The text is still finished and saved, because the request is already paid for.
+  let reader: ReadableStreamDefaultController<string> | null = null;
   const stream = new ReadableStream<string>({
     start(controller) {
-      if (!first.done) send(controller, first.value);
+      reader = controller;
     },
-    async pull(controller) {
-      let next: IteratorResult<string, void>;
-      try {
-        next = await deltas.next();
-      } catch (error) {
-        // Part of the text is already sent. Break the stream so the browser knows it is cut off.
-        console.error("[api/narrative] Stream failed midway:", error);
-        controller.error(error);
-        return;
-      }
-
-      if (!next.done) {
-        send(controller, next.value);
-        return;
-      }
-
-      try {
-        await saveNarrative(createAdminClient(), { gameId, eventId }, text.trim());
-      } catch (error) {
-        // The reader has the full text. The event stays empty, so a later view generates it again.
-        console.error("[api/narrative] Failed to save narrative", { gameId, eventId }, error);
-      }
-      controller.close();
-    },
-    async cancel() {
-      await deltas.return();
+    cancel() {
+      reader = null;
     },
   });
+
+  const writeStory = async () => {
+    let text = "";
+    let usage: AiUsage;
+    try {
+      let next = first;
+      for (; !next.done; next = await deltas.next()) {
+        text += next.value;
+        reader?.enqueue(next.value);
+      }
+      usage = next.value;
+    } catch (error) {
+      // Part of the text is already sent. Break the stream so the browser knows it is cut off.
+      console.error("[api/narrative] Stream failed midway", ref, describeAiError(error));
+      await finishAiRequest(admin, claimId, null);
+      reader?.error(new Error("The story was cut off"));
+      return;
+    }
+
+    try {
+      await saveNarrative(admin, ref, { text: text.trim(), model: usage.model });
+    } catch (error) {
+      // The reader has the full text. The event stays empty, so a later view generates it again.
+      logError("[api/narrative] Failed to save narrative", error, ref);
+    }
+    await finishAiRequest(admin, claimId, usage);
+    reader?.close();
+  };
+
+  // Keeps the server running until the text is saved, even if the reader leaves.
+  const story = writeStory();
+  after(() => story);
 
   return createTextStreamResponse({
     stream,

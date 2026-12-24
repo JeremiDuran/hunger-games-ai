@@ -1,8 +1,7 @@
 "use client";
 
-import React, { useRef, useState, useEffect, useCallback, useSyncExternalStore } from "react";
+import React, { useRef, useEffect, useCallback, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import Image from "next/image";
 import { useTranslations } from "next-intl";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
@@ -19,6 +18,7 @@ import {
   AlertCircle,
   Trash2,
 } from "lucide-react";
+import { TributePortrait } from "@/components/tributes/TributePortrait";
 import { TributeData, TributeGender } from "@/types/setup";
 import { useSetup } from "@/lib/setup/setup-context";
 
@@ -74,7 +74,6 @@ function TributeEditorBody({
   const isEditable = gameStatus === "setup";
 
   const nameInputRef = useRef<HTMLInputElement>(null);
-  const [imageError, setImageError] = useState(false);
 
   useEffect(() => {
     if (isEditable) {
@@ -85,6 +84,7 @@ function TributeEditorBody({
   const errors = tributeErrors[tribute.id] || {};
   const isTouched = tributesTouched[tribute.id] || false;
   const hasNameError = isTouched && Boolean(errors.name);
+  const avatarError = isTouched && errors.avatarUrl;
 
   const handleNameChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -121,7 +121,6 @@ function TributeEditorBody({
   const handleAvatarUrlChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
       if (!isEditable) return;
-      setImageError(false);
       updateTribute(tribute.id, { avatarUrl: e.target.value.trim() || null });
     },
     [tribute.id, updateTribute, isEditable]
@@ -129,7 +128,6 @@ function TributeEditorBody({
 
   const handleClearAvatar = useCallback(() => {
     if (!isEditable) return;
-    setImageError(false);
     updateTribute(tribute.id, { avatarUrl: null });
   }, [tribute.id, updateTribute, isEditable]);
 
@@ -208,27 +206,23 @@ function TributeEditorBody({
           {/* Left: Avatar Portrait & URL Input */}
           <div className="w-full md:w-60 shrink-0 space-y-3.5">
             <div className="relative w-full aspect-3/4 max-w-[200px] mx-auto md:max-w-none clip-chamfer-sm bg-background/90 border-2 border-border shadow-inner overflow-hidden flex items-center justify-center group">
-              {tribute.avatarUrl && !imageError ? (
-                <Image
-                  src={tribute.avatarUrl}
-                  alt={tribute.name || "Tribute Portrait"}
-                  fill
-                  sizes="(max-width: 768px) 200px, 224px"
-                  className="object-cover object-top transition-transform duration-300 group-hover:scale-105"
-                  onError={() => setImageError(true)}
-                  unoptimized
-                />
-              ) : (
-                <div className="flex flex-col items-center justify-center p-4 text-center text-muted-foreground/60">
-                  <User className="h-12 w-12 mb-2 text-primary/40" />
-                  <span className="text-[10px] font-mono uppercase tracking-wider leading-tight">
-                    {t("noPortrait")}
-                  </span>
-                  <span className="text-[9px] font-mono text-muted-foreground/40 mt-1">
-                    {t("livePreview")}
-                  </span>
-                </div>
-              )}
+              <TributePortrait
+                src={tribute.avatarUrl}
+                alt={tribute.name || "Tribute Portrait"}
+                sizes="(max-width: 768px) 200px, 224px"
+                className="object-cover object-top transition-transform duration-300 group-hover:scale-105"
+                fallback={
+                  <div className="flex flex-col items-center justify-center p-4 text-center text-muted-foreground/60">
+                    <User className="h-12 w-12 mb-2 text-primary/40" />
+                    <span className="text-[10px] font-mono uppercase tracking-wider leading-tight">
+                      {t("noPortrait")}
+                    </span>
+                    <span className="text-[9px] font-mono text-muted-foreground/40 mt-1">
+                      {t("livePreview")}
+                    </span>
+                  </div>
+                }
+              />
 
               {/* Corner Capitol Tech Stamp */}
               <div className="absolute top-0 right-0 w-4 h-4 bg-primary/40 clip-chamfer-xs pointer-events-none" />
@@ -266,9 +260,23 @@ function TributeEditorBody({
                   onChange={handleAvatarUrlChange}
                   disabled={!isEditable}
                   placeholder="https://..."
-                  className="w-full px-3 py-1.5 clip-chamfer-xs bg-background/90 text-xs font-mono text-foreground placeholder:text-muted-foreground/40 border border-border focus:border-primary focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed"
+                  maxLength={512}
+                  aria-invalid={Boolean(avatarError)}
+                  aria-describedby={avatarError ? `modal-avatar-err-${tribute.id}` : undefined}
+                  className={`w-full px-3 py-1.5 clip-chamfer-xs bg-background/90 text-xs font-mono text-foreground placeholder:text-muted-foreground/40 border focus:border-primary focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed ${
+                    avatarError ? "border-red-500" : "border-border"
+                  }`}
                 />
               </div>
+              {avatarError && (
+                <p
+                  id={`modal-avatar-err-${tribute.id}`}
+                  className="text-[11px] font-mono text-red-400 flex items-center gap-1"
+                >
+                  <AlertCircle className="h-3 w-3 shrink-0" />
+                  <span>{tVal(avatarError)}</span>
+                </p>
+              )}
             </div>
           </div>
 

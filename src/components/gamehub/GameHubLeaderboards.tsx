@@ -1,9 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import Image from "next/image";
 import { Trophy, Skull, Heart, Brain, Package, Swords, Medal } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { TributePortrait } from "@/components/tributes/TributePortrait";
 import { LeaderboardEntry } from "@/lib/arena/use-game-hub";
 
 interface GameHubLeaderboardsProps {
@@ -169,19 +169,17 @@ export function GameHubLeaderboards({
                 </div>
 
                 <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-current p-0.5 bg-background">
-                  {entry.tribute.avatarUrl ? (
-                    <Image
-                      src={entry.tribute.avatarUrl}
-                      alt={entry.tribute.name}
-                      width={64}
-                      height={64}
-                      className="w-full h-full object-cover rounded-full"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center font-mono font-bold text-sm text-muted-foreground">
-                      D{entry.tribute.district}
-                    </div>
-                  )}
+                  <TributePortrait
+                    src={entry.tribute.avatarUrl}
+                    alt={entry.tribute.name}
+                    size={64}
+                    className="w-full h-full object-cover rounded-full"
+                    fallback={
+                      <div className="w-full h-full flex items-center justify-center font-mono font-bold text-sm text-muted-foreground">
+                        D{entry.tribute.district}
+                      </div>
+                    }
+                  />
                 </div>
 
                 <div>

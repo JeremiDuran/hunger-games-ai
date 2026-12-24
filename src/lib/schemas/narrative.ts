@@ -1,6 +1,6 @@
 /**
  * Hunger Games AI — Narrative Storytelling Schemas
- * Layered validation for /api/narrative endpoint and AI prompt generation.
+ * The event data that the AI prompt is built from.
  */
 
 import { z } from "zod";
@@ -118,7 +118,6 @@ export const narrativeRequestSchema = z.object({
     sanityChanges: {},
   }),
   thematicContext: narrativeThematicContextSchema.optional(),
-  model: z.string().optional(),
 });
 
 export type NarrativeRequest = z.infer<typeof narrativeRequestSchema>;

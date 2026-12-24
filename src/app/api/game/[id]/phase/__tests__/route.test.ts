@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { POST, GET } from "../route";
+import { POST } from "../route";
 import { NextRequest } from "next/server";
 
 // Mock Supabase server client
@@ -10,9 +10,12 @@ vi.mock("@/lib/supabase/server", () => {
 });
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
+vi.mock("@/lib/dal/session", () => ({ verifySession: vi.fn() }));
 
+import { verifySession } from "@/lib/dal/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { TEST_MEMBER } from "@/test/users";
 
 type MockSupabaseClient = Awaited<ReturnType<typeof createClient>>;
 
@@ -24,36 +27,40 @@ describe("Route Handler: /api/game/[id]/phase", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     rpc.mockResolvedValue({ error: null });
+    vi.mocked(verifySession).mockResolvedValue({ user: TEST_MEMBER, isUnknown: false });
     vi.mocked(createAdminClient).mockReturnValue({ rpc } as unknown as ReturnType<typeof createAdminClient>);
   });
 
-  it.each([
-    ["invalid JSON", "{"],
-    ["an unknown phase type", JSON.stringify({ customPhaseType: "picnic" })],
-  ])("returns 400 for %s", async (_label, body) => {
-    const req = new NextRequest(`http://localhost:3000/api/game/${mockGameId}/phase`, { method: "POST", body });
-    const res = await POST(req, { params: Promise.resolve({ id: mockGameId }) });
-    expect(res.status).toBe(400);
-  });
-
   it("returns 400 when game ID is not a valid UUID", async () => {
-    const req = new NextRequest("http://localhost:3000/api/game/invalid-uuid/phase", {
-      method: "POST",
-    });
+    mockRunningGame();
+    const req = new NextRequest("http://localhost:3000/api/game/invalid-uuid/phase", { method: "POST" });
 
     const res = await POST(req, { params: Promise.resolve({ id: "invalid-uuid" }) });
     expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "invalid_request" });
+  });
 
-    const data = await res.json();
-    expect(data.error).toContain("Invalid or malformed game UUID");
+  it("checks the session before anything else", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.mocked(verifySession).mockResolvedValue({ user: null, isUnknown: false });
+
+    const req = new NextRequest("http://localhost:3000/api/game/invalid-uuid/phase", { method: "POST", body: "{" });
+    expect((await POST(req, { params: Promise.resolve({ id: "invalid-uuid" }) })).status).toBe(401);
+  });
+
+  it("ignores a phase type chosen by the client", async () => {
+    mockRunningGame();
+    const req = new NextRequest(`http://localhost:3000/api/game/${mockGameId}/phase`, {
+      method: "POST",
+      body: JSON.stringify({ customPhaseType: "cataclysm" }),
+    });
+
+    const res = await POST(req, { params: Promise.resolve({ id: mockGameId }) });
+    expect((await res.json()).phase.phaseType).toBe("bloodbath");
   });
 
   it("returns 401 when user is not authenticated", async () => {
-    vi.mocked(createClient).mockResolvedValueOnce({
-      auth: {
-        getUser: vi.fn().mockResolvedValueOnce({ data: { user: null }, error: { message: "No session" } }),
-      },
-    } as unknown as MockSupabaseClient);
+    vi.mocked(verifySession).mockResolvedValue({ user: null, isUnknown: false });
 
     const req = new NextRequest(`http://localhost:3000/api/game/${mockGameId}/phase`, {
       method: "POST",
@@ -65,9 +72,6 @@ describe("Route Handler: /api/game/[id]/phase", () => {
 
   it("returns 404 when game does not exist in DB", async () => {
     const mockSupabase = {
-      auth: {
-        getUser: vi.fn().mockResolvedValueOnce({ data: { user: { id: "user-1" } }, error: null }),
-      },
       from: vi.fn().mockReturnValue({
         select: vi.fn().mockReturnValue({
           eq: vi.fn().mockReturnValue({
@@ -87,11 +91,8 @@ describe("Route Handler: /api/game/[id]/phase", () => {
     expect(res.status).toBe(404);
   });
 
-  it("returns 400 when game is already finished", async () => {
+  it("returns 409 when game is already finished", async () => {
     const mockSupabase = {
-      auth: {
-        getUser: vi.fn().mockResolvedValueOnce({ data: { user: { id: "user-1" } }, error: null }),
-      },
       from: vi.fn().mockReturnValue({
         select: vi.fn().mockReturnValue({
           eq: vi.fn().mockReturnValue({
@@ -115,10 +116,8 @@ describe("Route Handler: /api/game/[id]/phase", () => {
     });
 
     const res = await POST(req, { params: Promise.resolve({ id: mockGameId }) });
-    expect(res.status).toBe(400);
-
-    const data = await res.json();
-    expect(data.error).toContain("Game is already finished");
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "game_finished" });
   });
 
   function mockRunningGame() {
@@ -181,9 +180,6 @@ describe("Route Handler: /api/game/[id]/phase", () => {
     ];
 
     const mockSupabase = {
-      auth: {
-        getUser: vi.fn().mockResolvedValue({ data: { user: { id: "user-1" } }, error: null }),
-      },
       from: vi.fn((table: string) => {
         if (table === "games") {
           return {
@@ -256,52 +252,5 @@ describe("Route Handler: /api/game/[id]/phase", () => {
     const res = await advance();
     expect(res.status).toBe(status);
     expect(await res.text()).not.toContain("secret constraint name");
-  });
-
-  it("GET endpoint returns chronological phases and events", async () => {
-    const mockPhases = [
-      {
-        id: "p-1",
-        game_id: mockGameId,
-        day_number: 0,
-        phase_type: "bloodbath",
-        phase_order: 1,
-        fallen_tribute_ids: [],
-        status: "completed",
-        created_at: "2026-09-01T00:00:00Z",
-        game_phase_events: [],
-      },
-    ];
-
-    const mockSupabase = {
-      auth: {
-        getUser: vi.fn().mockResolvedValue({ data: { user: { id: "user-1" } }, error: null }),
-      },
-      from: vi.fn().mockReturnValue({
-        select: vi.fn().mockReturnValue({
-          eq: vi.fn().mockReturnValue({
-            is: vi.fn().mockReturnValue({
-              maybeSingle: vi.fn().mockReturnValue({
-                throwOnError: vi.fn().mockResolvedValue({ data: { id: mockGameId } }),
-              }),
-            }),
-            order: vi.fn().mockResolvedValue({ data: mockPhases, error: null }),
-          }),
-        }),
-      }),
-    };
-
-    vi.mocked(createClient).mockResolvedValue(mockSupabase as unknown as MockSupabaseClient);
-
-    const req = new NextRequest(`http://localhost:3000/api/game/${mockGameId}/phase`, {
-      method: "GET",
-    });
-
-    const res = await GET(req, { params: Promise.resolve({ id: mockGameId }) });
-    expect(res.status).toBe(200);
-
-    const data = await res.json();
-    expect(data.success).toBe(true);
-    expect(data.phases).toHaveLength(1);
   });
 });

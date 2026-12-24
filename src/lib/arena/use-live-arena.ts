@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Tables } from "@/types/database";
 import { GamePacing } from "@/types/setup";
+import { fetchGame, type GameData } from "./fetch-game";
 import { getAdjacentPhases } from "./phase-navigation";
 
 export type GameDbRow = Tables<"games">;
@@ -14,8 +15,15 @@ export type GameEventDbRow = Tables<"game_phase_events">;
 
 export interface EventNarrativeState {
   text: string;
-  status: "idle" | "generating" | "streaming" | "complete" | "error";
+  /** "interrupted": the connection broke off, so the text on screen is not the whole story. */
+  status: "idle" | "generating" | "streaming" | "complete" | "interrupted" | "error";
+  /** False for the built-in text that the server sends when the AI cannot write one. */
+  isAi: boolean;
 }
+
+// Together a little longer than the server needs at most: a first try of 20 seconds without an answer, then one of 45.
+const BUSY_RETRY_MS = 2000;
+const MAX_BUSY_RETRIES = 35;
 
 interface LiveArenaOptions {
   gameId: string;
@@ -78,68 +86,48 @@ export function useLiveArena({ gameId, initialPhaseId, isReplay }: LiveArenaOpti
     return (settings.pacing as GamePacing) || "cinematic";
   }, [game?.settings]);
 
-  // 1. Initial Data Fetch
-  const loadGameData = useCallback(async (openPhase: "requested" | "latest") => {
-    try {
-      setIsLoading(true);
-      setHasLoadError(false);
-
-      const res = await fetch(`/api/game/${gameId}`);
-      if (!res.ok) {
-        throw new Error("Failed to load match telemetry");
-      }
-
-      const data = await res.json();
-      setGame(data.game);
-      setTributes(data.tributes);
-
-      const sortedPhases: GamePhaseDbRow[] = (data.phases || []).sort(
-        (a: GamePhaseDbRow, b: GamePhaseDbRow) => a.phase_order - b.phase_order
-      );
-      setPhases(sortedPhases);
+  // 1. Load the game
+  const showGame = useCallback(
+    ({ game, tributes, phases }: GameData, openPhase: "requested" | "latest") => {
+      setGame(game);
+      setTributes(tributes);
+      setPhases(phases);
 
       // Pre-populate existing cached narratives from database
       const initialNarratives: Record<string, EventNarrativeState> = {};
-      for (const p of sortedPhases) {
+      for (const p of phases) {
         for (const ev of p.game_phase_events || []) {
-          if (ev.narrative_text && ev.narrative_text.trim().length > 0) {
-            initialNarratives[ev.id] = {
-              text: ev.narrative_text,
-              status: "complete",
-            };
+          if (ev.narrative_text?.trim()) {
+            initialNarratives[ev.id] = { text: ev.narrative_text, status: "complete", isAi: true };
           }
         }
       }
       setNarrativesMap((prev) => ({ ...initialNarratives, ...prev }));
 
-      if (sortedPhases.length > 0) {
-        const latestPhase = sortedPhases[sortedPhases.length - 1];
-        setActiveLivePhaseId(latestPhase.id);
+      const latestPhase = phases.at(-1);
+      if (!latestPhase) return;
+      setActiveLivePhaseId(latestPhase.id);
 
-        const requestedPhase =
-          sortedPhases.find((p) => p.id === initialPhaseId) ?? (isReplay ? sortedPhases[0] : latestPhase);
-        setSelectedPhaseId((openPhase === "latest" ? latestPhase : requestedPhase).id);
+      const requestedPhase = phases.find((p) => p.id === initialPhaseId) ?? (isReplay ? phases[0] : latestPhase);
+      setSelectedPhaseId((openPhase === "latest" ? latestPhase : requestedPhase).id);
 
-        // Continue the latest phase at its first event that has no story yet
-        const latestEvents = (latestPhase.game_phase_events || []).sort(
-          (a, b) => a.event_order - b.event_order
-        );
-        const firstUnfinishedIdx = latestEvents.findIndex((ev) => !ev.narrative_text?.trim());
-        setCurrentEventIndex(
-          firstUnfinishedIdx >= 0 ? firstUnfinishedIdx : Math.max(0, latestEvents.length - 1)
-        );
-      }
-    } catch (err) {
-      console.error("[useLiveArena] Load error:", err);
-      setHasLoadError(true);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [gameId, initialPhaseId, isReplay]);
+      // Continue the latest phase at its first event that has no story yet
+      const latestEvents = [...(latestPhase.game_phase_events || [])].sort((a, b) => a.event_order - b.event_order);
+      const firstUnfinishedIdx = latestEvents.findIndex((ev) => !ev.narrative_text?.trim());
+      setCurrentEventIndex(firstUnfinishedIdx >= 0 ? firstUnfinishedIdx : Math.max(0, latestEvents.length - 1));
+    },
+    [initialPhaseId, isReplay]
+  );
 
   useEffect(() => {
-    loadGameData("requested");
-  }, [loadGameData]);
+    fetchGame(gameId)
+      .then((data) => showGame(data, "requested"))
+      .catch((err) => {
+        console.error("[useLiveArena] Load error:", err);
+        setHasLoadError(true);
+      })
+      .finally(() => setIsLoading(false));
+  }, [gameId, showGame]);
 
   // 2. Read the narrative of an individual event. The server writes, streams and saves it.
   const streamEventNarrative = useCallback(
@@ -147,18 +135,26 @@ export function useLiveArena({ gameId, initialPhaseId, isReplay }: LiveArenaOpti
       if (generatingEventIdRef.current === event.id) return;
       generatingEventIdRef.current = event.id;
 
+      let isAi = false;
       const showNarrative = (text: string, status: EventNarrativeState["status"]) =>
-        setNarrativesMap((prev) => ({ ...prev, [event.id]: { text, status } }));
+        setNarrativesMap((prev) => ({ ...prev, [event.id]: { text, status, isAi } }));
 
       showNarrative("", "generating");
       let text = "";
 
       try {
-        const res = await fetch(`/api/game/${gameId}/events/${event.id}/narrative`, { method: "POST" });
+        const request = () => fetch(`/api/game/${gameId}/events/${event.id}/narrative`, { method: "POST" });
+        let res = await request();
+        // 409: another tab is already getting this text, so wait until it is saved.
+        for (let attempt = 0; res.status === 409 && attempt < MAX_BUSY_RETRIES; attempt++) {
+          await new Promise((resolve) => setTimeout(resolve, BUSY_RETRY_MS));
+          res = await request();
+        }
         if (!res.ok || !res.body) {
           throw new Error(`Narrative API failed with status ${res.status}`);
         }
 
+        isAi = !res.headers.get("X-Narrative-Source")?.startsWith("fallback");
         const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
         for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
           text += chunk.value;
@@ -171,7 +167,7 @@ export function useLiveArena({ gameId, initialPhaseId, isReplay }: LiveArenaOpti
         console.error("[useLiveArena] Narrative generation failed:", err);
         // Keep text that already streamed on screen. It is not saved, so a later view can retry the AI.
         const partialText = text.trim();
-        showNarrative(partialText, partialText ? "complete" : "error");
+        showNarrative(partialText, partialText ? "interrupted" : "error");
       } finally {
         generatingEventIdRef.current = null;
       }
@@ -208,6 +204,7 @@ export function useLiveArena({ gameId, initialPhaseId, isReplay }: LiveArenaOpti
   const isCurrentEventComplete = Boolean(
     (currentEvent?.narrative_text && currentEvent.narrative_text.trim().length > 0) ||
       currentNarrativeState?.status === "complete" ||
+      currentNarrativeState?.status === "interrupted" ||
       currentNarrativeState?.status === "error"
   );
 
@@ -244,14 +241,14 @@ export function useLiveArena({ gameId, initialPhaseId, isReplay }: LiveArenaOpti
         throw new Error(`Failed to advance round (status ${res.status})`);
       }
 
-      await loadGameData("latest");
+      showGame(await fetchGame(gameId), "latest");
     } catch (err) {
       console.error("[useLiveArena] Advance simulation error:", err);
       setHasAdvanceError(true);
     } finally {
       setIsSimulating(false);
     }
-  }, [isFinished, isViewingPastPhase, isCurrentPhaseComplete, isSimulating, gameId, loadGameData]);
+  }, [isFinished, isViewingPastPhase, isCurrentPhaseComplete, isSimulating, gameId, showGame]);
 
   // 6. Navigation between phases
   const { previous, next } = getAdjacentPhases(phases, selectedPhaseId);

@@ -11,54 +11,11 @@
  *   npx tsx scripts/list-items-history.ts [gameId] [--tribute="Name"] [--item="Name"] [--summary-only]
  */
 
-import { createClient, SupabaseClient } from "@supabase/supabase-js";
-import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { Database } from "../src/types/database";
-import { EngineItem, ItemCategory, ItemTier } from "../src/lib/engine/items/types";
+import type { EngineItem, ItemCategory, ItemTier } from "../src/lib/engine/items/types";
+import type { TributeStateDelta } from "../src/lib/engine/types";
+import { createDevAdmin } from "./lib/dev-games";
 
-// ---------------------------------------------------------------------------
-// 1. Environment Configuration
-// ---------------------------------------------------------------------------
-function loadEnv(): void {
-  const envPath = resolve(process.cwd(), ".env.local");
-  if (existsSync(envPath)) {
-    const content = readFileSync(envPath, "utf8");
-    for (const line of content.split("\n")) {
-      const trimmed = line.trim();
-      if (!trimmed || trimmed.startsWith("#")) continue;
-      const match = trimmed.match(/^([^=]+)=(.*)$/);
-      if (match) {
-        const key = match[1].trim();
-        let value = match[2].trim();
-        if (
-          (value.startsWith('"') && value.endsWith('"')) ||
-          (value.startsWith("'") && value.endsWith("'"))
-        ) {
-          value = value.slice(1, -1);
-        }
-        if (!process.env[key]) {
-          process.env[key] = value;
-        }
-      }
-    }
-  }
-}
-
-loadEnv();
-
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const SUPABASE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-
-if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
-  console.error("❌ Missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env.local");
-  process.exit(1);
-}
-
-const supabase: SupabaseClient<Database> = createClient<Database>(
-  SUPABASE_URL,
-  SUPABASE_PUBLISHABLE_KEY
-);
+const supabase = createDevAdmin();
 
 // ---------------------------------------------------------------------------
 // 2. Data Types for Item History Tracking
@@ -216,22 +173,6 @@ async function runItemHistoryTracker(): Promise<void> {
   console.log(`\n=======================================================`);
   console.log(` 📦 HUNGER GAMES AI — ITEM HISTORY & INVENTORY LINEAGE`);
   console.log(`=======================================================`);
-
-  // Step 0: Authenticate
-  const adminEmail = process.env.ADMIN_EMAIL || "jeremiduran17@gmail.com";
-  const adminPassword = process.env.ADMIN_PASSWORD;
-
-  if (adminPassword) {
-    const { error: authError } = await supabase.auth.signInWithPassword({
-      email: adminEmail,
-      password: adminPassword,
-    });
-    if (authError) {
-      console.warn(`⚠️ Warning: Authentication failed (${authError.message}), attempting anonymous queries...`);
-    } else {
-      console.log(`👤 Authenticated as Head Gamemaker (${adminEmail})`);
-    }
-  }
 
   // Step 1: Resolve Target Game
   let gameId: string;
@@ -410,7 +351,7 @@ async function runItemHistoryTracker(): Promise<void> {
   // Process all events chronologically
   for (const ev of sortedEvents) {
     const phaseDesc = `Day ${ev.dayNumber} ${ev.phaseType.toUpperCase()}`;
-    const rawStateDelta = ev.state_delta as Record<string, any> | null;
+    const rawStateDelta = ev.state_delta as unknown as Record<string, TributeStateDelta> | null;
 
     if (!rawStateDelta || typeof rawStateDelta !== "object") continue;
 

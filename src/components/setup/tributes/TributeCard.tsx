@@ -1,7 +1,6 @@
 "use client";
 
-import React, { useState, memo } from "react";
-import Image from "next/image";
+import React, { memo } from "react";
 import { useTranslations } from "next-intl";
 import {
   User,
@@ -9,6 +8,7 @@ import {
   Edit3,
   Sparkles,
 } from "lucide-react";
+import { TributePortrait } from "@/components/tributes/TributePortrait";
 import { TributeData, TributeGender } from "@/types/setup";
 import { useSetup } from "@/lib/setup/setup-context";
 
@@ -33,7 +33,6 @@ export const TributeCard = memo(function TributeCard({
   const t = useTranslations("setup.tributes");
   const { tributeErrors, tributesTouched, gameStatus } = useSetup();
   const isEditable = gameStatus === "setup";
-  const [imageError, setImageError] = useState(false);
 
   const errors = tributeErrors[tribute.id] || {};
   const isTouched = tributesTouched[tribute.id] || false;
@@ -98,24 +97,20 @@ export const TributeCard = memo(function TributeCard({
       <div className="flex items-center gap-3.5">
         {/* Holographic Portrait Thumbnail */}
         <div className="relative shrink-0 w-16 h-20 sm:w-18 sm:h-22 clip-chamfer-xs bg-background/90 border border-border group-hover:border-primary/50 overflow-hidden flex items-center justify-center shadow-inner transition-colors">
-          {tribute.avatarUrl && !imageError ? (
-            <Image
-              src={tribute.avatarUrl}
-              alt={tribute.name || "Tribute Portrait"}
-              fill
-              sizes="72px"
-              className="object-cover object-top transition-transform duration-300 group-hover:scale-105"
-              onError={() => setImageError(true)}
-              unoptimized
-            />
-          ) : (
-            <div className="flex flex-col items-center justify-center p-1 text-center text-muted-foreground/50">
-              <User className="h-7 w-7 text-primary/30 group-hover:text-primary/60 transition-colors" />
-              <span className="text-[8px] font-mono uppercase tracking-tight mt-0.5">
-                {t("noPortrait")}
-              </span>
-            </div>
-          )}
+          <TributePortrait
+            src={tribute.avatarUrl}
+            alt={tribute.name || "Tribute Portrait"}
+            sizes="72px"
+            className="object-cover object-top transition-transform duration-300 group-hover:scale-105"
+            fallback={
+              <div className="flex flex-col items-center justify-center p-1 text-center text-muted-foreground/50">
+                <User className="h-7 w-7 text-primary/30 group-hover:text-primary/60 transition-colors" />
+                <span className="text-[8px] font-mono uppercase tracking-tight mt-0.5">
+                  {t("noPortrait")}
+                </span>
+              </div>
+            }
+          />
         </div>
 
         {/* Name and Tags */}

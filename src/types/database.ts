@@ -85,6 +85,7 @@ export type Database = {
           game_id: string
           id: string
           killer_ids: string[] | null
+          narrative_model: string | null
           narrative_text: string
           outcome_type: string
           phase_id: string
@@ -101,6 +102,7 @@ export type Database = {
           game_id: string
           id?: string
           killer_ids?: string[] | null
+          narrative_model?: string | null
           narrative_text?: string
           outcome_type: string
           phase_id: string
@@ -116,6 +118,7 @@ export type Database = {
           game_id?: string
           id?: string
           killer_ids?: string[] | null
+          narrative_model?: string | null
           narrative_text?: string
           outcome_type?: string
           phase_id?: string
@@ -276,32 +279,29 @@ export type Database = {
       }
       profiles: {
         Row: {
-          avatar_url: string | null
           created_at: string
           id: string
           role: Database["public"]["Enums"]["user_role"]
           tokens_balance: number
           updated_at: string
-          username: string | null
+          username: string
         }
         ComputedFields: never
         Insert: {
-          avatar_url?: string | null
           created_at?: string
           id: string
           role?: Database["public"]["Enums"]["user_role"]
           tokens_balance?: number
           updated_at?: string
-          username?: string | null
+          username: string
         }
         Update: {
-          avatar_url?: string | null
           created_at?: string
           id?: string
           role?: Database["public"]["Enums"]["user_role"]
           tokens_balance?: number
           updated_at?: string
-          username?: string | null
+          username?: string
         }
         Relationships: []
       }
@@ -375,6 +375,57 @@ export type Database = {
           },
         ]
       }
+      usage_ledger: {
+        Row: {
+          created_at: string
+          event_id: string | null
+          finished_at: string | null
+          id: number
+          input_tokens: number | null
+          is_guest: boolean
+          kind: string
+          model: string | null
+          outcome: string | null
+          output_tokens: number | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          event_id?: string | null
+          finished_at?: string | null
+          id?: never
+          input_tokens?: number | null
+          is_guest?: boolean
+          kind: string
+          model?: string | null
+          outcome?: string | null
+          output_tokens?: number | null
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          event_id?: string | null
+          finished_at?: string | null
+          id?: never
+          input_tokens?: number | null
+          is_guest?: boolean
+          kind?: string
+          model?: string | null
+          outcome?: string | null
+          output_tokens?: number | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "usage_ledger_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "game_phase_events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_presets: {
         Row: {
           created_at: string
@@ -411,11 +462,28 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      cleanup_stale_anonymous_users: {
-        Args: { p_older_than?: string }
+      check_game_limits: {
+        Args: { p_limits: Json; p_user_id: string }
+        Returns: undefined
+      }
+      claim_account_export: {
+        Args: { p_daily: number; p_user_id: string }
+        Returns: boolean
+      }
+      claim_ai_request: {
+        Args: {
+          p_app_daily: number
+          p_event_attempts: number
+          p_event_id: string
+          p_guests_daily: number
+          p_is_guest: boolean
+          p_user_daily: number
+          p_user_hourly: number
+          p_user_id: string
+        }
         Returns: {
-          deleted_count: number
-          deleted_user_ids: string[]
+          claim_id: number
+          status: string
         }[]
       }
       commit_game_phase: {
@@ -438,6 +506,7 @@ export type Database = {
           p_events: Json
           p_game: Json
           p_is_finished: boolean
+          p_limits: Json
           p_new_npcs: Json
           p_phase: Json
           p_roster: Json
@@ -447,6 +516,7 @@ export type Database = {
         }
         Returns: string
       }
+      get_account_records: { Args: { p_user_id: string }; Returns: Json }
       list_game_archive: {
         Args: {
           p_cursor_id?: string
@@ -475,7 +545,16 @@ export type Database = {
           victors: Json
         }[]
       }
-      purge_trashed_games: { Args: never; Returns: number }
+      purge_expired_sessions: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      purge_inactive_guests: {
+        Args: { p_inactive_days?: number }
+        Returns: number
+      }
+      purge_trashed_games: { Args: Record<PropertyKey, never>; Returns: number }
+      purge_usage_ledger: { Args: Record<PropertyKey, never>; Returns: number }
     }
     Enums: {
       game_status: "setup" | "in_progress" | "finished"

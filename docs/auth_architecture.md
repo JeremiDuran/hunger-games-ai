@@ -1,131 +1,87 @@
-# Hunger Games AI — Authentication & Session Architecture
+# Hunger Games AI: Authentication & Sessions
 
-> **Document Status**: Technical Implementation Spec
-> **Last Updated**: 2026-08-26
-> **Related Documents**: [`routes_and_ux_flow.md`](file:///c:/jj_projects/hg-ai/docs/routes_and_ux_flow.md)
+> **Last Updated**: 2026-12-24
+> **Related Documents**: [`routes_and_ux_flow.md`](./routes_and_ux_flow.md), [`database_schema.md`](./database_schema.md)
 
-This document outlines the technical implementation strategy for the dual-tier (Guest vs. Registered) authentication system using Supabase Auth, Next.js 16 App Router, and `@supabase/ssr`.
+Guests and members use the same Supabase Auth, the same tables and the same foreign keys. A guest who registers keeps
+their user id and therefore all their games.
 
----
+| Visitor | How | What they get |
+|---|---|---|
+| New visitor | No account | Landing page, setup, login, privacy policy |
+| Guest | `signInAnonymously()`, `is_anonymous: true` | One active game at a time, profile page with export and deletion |
+| Member | Email and password | Archives, presets, more games |
 
-## 1. Architecture Overview
+## 1. All authentication runs on the server
 
-The system supports two parallel user states that share the exact same database foreign keys, seamlessly allowing guests to transition to registered members without losing their game progress.
+The browser never talks to Supabase and holds no Supabase key. Forms call the Server Actions in
+`src/lib/auth/actions.ts`, which validate the input with `src/lib/schemas/auth.ts`.
 
-*   **Guest Tier (Anonymous Auth)**: Uses Supabase `signInAnonymously()`. Generates a legitimate Postgres `auth.users` record with an `is_anonymous: true` flag. Guests get a real `UUID` and a JWT session, allowing them to interact securely with the database via Row Level Security (RLS).
-*   **Registered Tier (Permanent Auth)**: Uses standard Email/Password (and later Google OAuth) via PKCE flow. Permanent users have `is_anonymous: false` and gain access to advanced features like `/archives` and saved presets.
+| Client | File | Used for |
+|---|---|---|
+| `createClient()` | `src/lib/supabase/server.ts` | Reading data as the visitor, under Row Level Security. Uses the publishable key and the visitor's token |
+| `createAuthClient()` | `src/lib/supabase/server.ts` | Everything about the session. Returns only `.auth`. Uses the secret key, so that the visitor's IP address can be passed on for Supabase's rate limits |
+| `createDetachedAuthClient()` | `src/lib/supabase/server.ts` | Checking a password without touching the session |
+| `createAdminClient()` | `src/lib/supabase/admin.ts` | Writes through database functions. Bypasses Row Level Security |
 
-### The "Progress Preservation" Flow (Identity Linking)
-When a Guest decides to register, the system uses Supabase's Identity Linking (`updateUser()`) to attach an Email/Password credential directly to their existing anonymous `UUID`. No data migration script is needed; their foreign keys (`games.user_id`) remain perfectly intact.
+Both are built in `src/lib/supabase/session.ts`, which the proxy uses too.
 
----
+Every request to Supabase Auth comes from the server, so without more information all visitors share one rate limit. Two
+settings make it count per visitor, and both are needed:
 
-## 2. Next.js 16 SSR & Session Management
+1. `CLIENT_IP_HEADER`: the name of the header in which the hosting platform writes the visitor's address, such as
+   `x-forwarded-for`. The app takes the last address in it. Leave it empty when no platform sets such a header, because
+   visitors could then write any address themselves.
+2. **IP address forwarding** in the Supabase project (Authentication → Rate Limits).
 
-We will use the `@supabase/ssr` package to manage sessions securely using cookies across both Server Components and Client Components.
+## 2. Sessions
 
-### A. The PKCE Flow
-Because Next.js SSR requires the server to read tokens, we must use the **PKCE (Proof Key for Code Exchange)** flow. 
-1. Client initiates sign-in/sign-up.
-2. Supabase redirects to our `/api/auth/callback` route with an auth code.
-3. Our Route Handler (`/api/auth/callback/route.ts`) exchanges the code for an Access Token and Refresh Token, writing them to secure `HttpOnly` cookies via `@supabase/ssr`'s `setAll` configuration.
+- The session cookie is `HttpOnly`, `Secure` in production and `SameSite=Lax`. In production it is called
+  `__Host-session`, a prefix that no other subdomain can set. The browser forgets it after 30 days
+  without a visit (`src/lib/supabase/cookies.ts`).
+- `src/lib/supabase/proxy.ts` renews the session on every page request. Responses that renew it are never cached.
+- When Supabase answers "too many requests" (429), the session in the browser is kept, and `verifySession()` reports
+  `isUnknown`. Guests would otherwise lose their games. Never start a new session while it is unknown.
+- Sessions of members that were not used for 30 days are also deleted in the database (`purge_expired_sessions()`).
+- Authorization always uses `getUser()`, which asks Supabase. `getSession()` only reads the cookie, so never trust it.
+- Every page is rendered per request, because the root layout reads the visitor (`getViewer()`).
 
-### B. Security & Validation (`getUser` vs `getSession`)
-*   **Client-Side**: `createBrowserClient()` handles token caching and automatic background refreshes.
-*   **Server-Side / API Routes**: We must **always use `supabase.auth.getUser()`** rather than `getSession()` before authorizing sensitive actions. `getSession()` only validates the JWT signature locally, while `getUser()` calls the Supabase API to ensure the token is not revoked and the user is genuinely active.
+## 3. Route protection
 
-### C. Caching Gotchas (Critical)
-To prevent CDN session leakage (e.g., serving User A's session to User B), any route reading or modifying auth state must opt out of static caching:
-```typescript
-// Enforce dynamic rendering in Next.js Server Components and Route Handlers handling Auth
-export const dynamic = 'force-dynamic'
-```
+| Paths | Rule |
+|---|---|
+| `/archives`, `/presets` | Members only. Others go to `/login?next=…` |
+| `/profile` | Any session, guests included |
+| `/login` | Members go on to `next` or the lobby |
+| `/` | Members go to the lobby, guests to their game or the setup |
 
----
+The proxy only decides where visitors go. Pages, Server Actions and route handlers check the user again, and the database
+checks ownership with Row Level Security.
 
-## 3. Proxy & Route Protection
+`next` always passes through `parseNextPath()` (`src/lib/auth/next-path.ts`), which accepts only paths of this app.
+Absolute addresses are built from `SITE_URL`, never from request headers.
 
-The Next.js Proxy (`src/proxy.ts`, formerly `middleware.ts` prior to Next.js 16) has three responsibilities:
-1.  **First-Time Visitor Gate**: Direct visits to `/setup`, `/lobby`, or `/game/*` without an `hg_entered` cookie are redirected to `/` so the user is properly onboarded through the landing page.
-2.  **Session Refresh**: Initializes a Supabase Server Client (`src/lib/supabase/proxy.ts`) and calls `getUser()`. If the refresh token is nearing expiration, `@supabase/ssr` automatically refreshes the session and attaches the new tokens to both request headers and response cookies.
-3.  **Access Control**: Enforces guest vs. permanent route authorization based on JWT claims.
+## 4. Flows
 
-### Route Protection Matrix
+- **Registration**: a guest is upgraded with `updateUser()`, a new visitor uses `signUp()`. The answer is the same when
+  the address already has an account, and never comes sooner than after 1.5 seconds, because Supabase needs less time
+  for some addresses. The address counts only after the link in the email was opened. Until then a guest sees the address
+  they typed (`user_metadata.requested_email`).
+- **Forgotten password**: the answer never tells whether the account exists. The link opens `/profile`, where a new
+  password can be set without the old one for 15 minutes.
+- **Email links** use PKCE, so they work only in the browser that asked for them. `/api/auth/callback` exchanges the code.
+- **Password change**: the app checks the current password itself, because Supabase accepts a change without it. Other
+  devices are signed out.
+- **Sign-out**: ends the session of this device and clears the setup drafts in the browser.
+- **Export and deletion**: `GET /api/account/export` streams all data of the user as JSON, with their sign-ins and usage
+  records, up to 10 times a day. Deletion asks members for
+  their password and removes the user with everything that belongs to them.
 
-| Route Level | Paths | Proxy Logic |
-| :--- | :--- | :--- |
-| **Public / Intro** | `/`, `/login`, `/api/auth/callback` | Accessible to all. (If already logged in as a permanent user, `/login` redirects to `/lobby`). |
-| **Guest / Active Game** | `/lobby`, `/setup`, `/game/[id]` | Requires the `hg_entered` cookie (otherwise redirects to `/`). If no active session exists, the client/server seamlessly initializes an anonymous session via `signInAnonymously()`. |
-| **Permanent Only** | `/archives`, `/profile` | Requires a permanent user session (`is_anonymous === false`). If anonymous or unauthenticated, redirects to `/login?next=...`. |
+Passwords need at least 12 characters and at most 72 bytes, the limit of bcrypt. There are no rules about kinds of
+characters.
 
----
+## 5. Not there yet
 
-## 4. Database Schema & RLS Implementation
-
-The database must differentiate between Anonymous and Permanent users directly in Postgres.
-
-### Identifying Anonymous Users in SQL
-Anonymous users carry the standard `authenticated` Postgres role. We differentiate them by extracting the `is_anonymous` claim from the JWT inside our RLS policies:
-```sql
-(select (auth.jwt()->>'is_anonymous')::boolean)
-```
-
-### RLS Policy Examples
-```sql
--- 1. Games Table: Guests & Members can fully manage their OWN active games.
-CREATE POLICY "Users can manage their own games" ON public.games
-FOR ALL TO authenticated
-USING ( user_id = (select auth.uid()) )
-WITH CHECK ( user_id = (select auth.uid()) );
-
--- 2. Archives Table: ONLY Permanent Members can insert/view archives.
-CREATE POLICY "Only permanent users manage archives" ON public.archives
-FOR ALL TO authenticated
-USING ( 
-  user_id = (select auth.uid()) AND 
-  COALESCE((select (auth.jwt()->>'is_anonymous')::boolean), false) IS FALSE 
-);
-```
-
-### Profile Triggers
-Our `public.profiles` table trigger `on_auth_user_created` will create an empty/default profile for anonymous users. When an anonymous user links an email, we update their profile row with the new metadata.
-
----
-
-## 5. Account Upgrade Flow (Conflict Resolution)
-
-When an Anonymous user explicitly registers via the `/login` page or an inline `<AuthDialog />`, we must handle the **Identity Collision Edge Case**:
-
-1. **Attempt Link**: The app calls `supabase.auth.updateUser({ email, password })`.
-2. **Success**: The user is now permanent. Their UUID remains the same. The UI updates.
-3. **Conflict (Email exists)**: If the email belongs to an existing user, `updateUser` returns an error. We must then handle the collision:
-    *   Prompt the user: *"An account with this email already exists. Sign in to merge or switch?"*
-    *   If they sign in to the existing account, we perform a manual reassignment script via a secured Edge Function or RPC: `UPDATE games SET user_id = [ExistingUserUUID] WHERE user_id = [AnonymousUserUUID]`.
-    *   (MVP Phase: Simply inform the user the email is taken, prompt them to sign out of the guest account, and sign into their real account, abandoning the guest game).
-
----
-
-## 6. Current Implementation Scope (Email/Password)
-
-**Step 1: Auth Utilities (`src/lib/supabase/`)**
-*   `server.ts` (Next.js server client wrapper)
-*   `client.ts` (Next.js browser client wrapper)
-*   `proxy.ts` (Session refresh wrapper)
-
-**Step 2: Sign-Up / Sign-In Forms**
-*   Email/Password registration.
-*   Magic Link fallback (optional, but highly recommended for frictionless conversion).
-*   Callback Route `GET /api/auth/callback` to securely exchange the `code`.
-
-**Step 3: Anonymous Initialization**
-*   A React Provider or hook at the `layout.tsx` level (or upon entering `/lobby`) that checks for a session, and if `null`, instantly calls `supabase.auth.signInAnonymously()`.
-
----
-
-## 7. Future Work: Google OAuth
-
-Once the Email/Password and Anonymous core is stable, Google OAuth requires:
-1.  Enabling the Google Provider in the Supabase Dashboard.
-2.  Using `supabase.auth.linkIdentity({ provider: 'google' })` for logged-in guests to upgrade.
-3.  Using `supabase.auth.signInWithOAuth({ provider: 'google' })` for standard login.
-4.  Ensuring the `redirectTo` points to our existing PKCE `/api/auth/callback` handler, so the cookies are set exactly the same way as Email flows.
+- Multi-factor authentication, and CAPTCHA for sign-ups and guests. Before turning on CAPTCHA in Supabase, send a token
+  from the forms and verify it on the server.
+- Google sign-in. It would use `linkIdentity()` for guests, `signInWithOAuth()` for others, and the same callback route.

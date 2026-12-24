@@ -18,7 +18,7 @@ The app is unreleased: keep dependencies on their latest versions and do not kee
 **Core architecture rules**:
 - The LLM **never decides game outcomes** — only generates narrative text for pre-determined events
 - Events are procedurally computed in Next.js (TypeScript) and persisted directly to `game_phase_events`
-- Guest state → `sessionStorage`; Registered user state → Supabase DB
+- Guests and members use the same database tables (guests sign in anonymously); only the setup draft is in `sessionStorage`
 - All user-facing strings must go through next-intl, not hardcoded
 - Route handlers for LLM streaming live under `src/app/api/`
 

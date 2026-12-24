@@ -2,7 +2,12 @@ import { describe, it, expect } from "vitest";
 import { advanceGamePhase, validatePhaseEventCoverage } from "../orchestrator";
 import { EngineGameState, EngineTribute } from "../types";
 import { createInitialBiometrics } from "../biometrics";
-import { DEFAULT_RULES_STATE } from "@/lib/schemas/setup";
+import { DEFAULT_RULES_STATE, toGameDbPayload } from "@/lib/schemas/setup";
+import { TEST_ARENA, TEST_TRIBUTES } from "@/test/game-fixtures";
+import { dbGameStateToEngine, deriveGameSeed, initializeEngineRoster } from "../adapters";
+import { bootstrapInitialAlliances } from "../alliances";
+import { STALEMATE_PHASE_ORDER } from "../constants";
+import { createPRNG } from "../prng";
 
 function createMockGameState(overrides: Partial<EngineGameState> = {}, count = 8): EngineGameState {
   const tributes = new Map<string, EngineTribute>();
@@ -320,6 +325,63 @@ describe("Engine Phase Orchestrator & State Machine", () => {
     expect(phaseResult.phaseType).toBe("npc_overload");
     expect(nextGameState.currentPhaseType).toBe("npc_overload");
     expect(phaseResult.events.every((e) => e.eventCategory === "mutt")).toBe(true);
+  });
+
+  // Without the limit these games run for more than 100 phases: the last allies do not fight each other, no hazard
+  // hurts them, and sponsors keep healing them.
+  it.each([99, 103, 104, 106])("ends a game of allies whom nothing can hurt (game %i)", (gameNumber) => {
+    const gameId = `00000000-0000-4000-8000-${String(gameNumber).padStart(12, "0")}`;
+    const { settings, ...gameFields } = toGameDbPayload(
+      {
+        ...TEST_ARENA,
+        hazards: { enableBloodbath: false, enableMuttations: false, enableDisasters: false, enableSponsorDrops: true },
+      },
+      {
+        ...DEFAULT_RULES_STATE,
+        combatLethality: "gritty_survival",
+        sponsorGenerosity: "abundance",
+        enableMidGameFeast: false,
+        enableSpecialEvents: false,
+      }
+    );
+    const roster = initializeEngineRoster(
+      Array.from({ length: 48 }, (_, i) => ({ ...TEST_TRIBUTES[0], id: `t-${i}`, name: `T${i}`, district: (i % 12) + 1 })),
+      gameId
+    );
+    let gameState: EngineGameState = {
+      ...dbGameStateToEngine({
+        gameRow: {
+          id: gameId,
+          ...gameFields,
+          settings,
+          runtime_npcs: [],
+          current_day: 0,
+          current_phase_type: "day",
+          status: "in_progress",
+          winner_id: null,
+        },
+        tributeRows: [],
+        hasFeastOccurred: false,
+      }),
+      tributes: roster,
+      alliances: bootstrapInitialAlliances(
+        [...roster.values()],
+        settings.alliance_dynamic,
+        gameId,
+        createPRNG(deriveGameSeed(gameId))
+      ),
+    };
+
+    while (gameState.status !== "finished" && gameState.phaseOrder < STALEMATE_PHASE_ORDER + 20) {
+      gameState = advanceGamePhase({ gameState }).nextGameState;
+    }
+    expect(gameState.status).toBe("finished");
+  });
+
+  it("plays only cataclysms after the stalemate limit, whatever the hazard settings say", () => {
+    const state = createMockGameState({ phaseOrder: STALEMATE_PHASE_ORDER, currentPhaseType: "day", currentDay: 20 }, 48);
+    state.settings.enableDisasters = false;
+    expect(advanceGamePhase({ gameState: state }).phaseResult).toMatchObject({ phaseType: "cataclysm", dayNumber: 20 });
   });
 
   describe("Phase Event Completeness & Coverage Validation", () => {

@@ -150,13 +150,11 @@ describe("Narrative Schemas", () => {
           locationDescription: "Sector 2 Jungle Canopy",
           specialRulesTriggered: ["Tick-Tock Cycle #2"],
         },
-        model: "openrouter/free",
       };
 
       const parsed = narrativeRequestSchema.parse(fullRequest);
       expect(parsed.narrativeVoice).toBe("capitol_broadcast");
       expect(parsed.thematicContext?.hazardName).toBe("Acid Fog Wave");
-      expect(parsed.model).toBe("openrouter/free");
     });
 
     it("rejects request with empty participants array", () => {

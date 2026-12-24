@@ -10,7 +10,9 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["src/**/*.{test,spec}.{ts,tsx}"],
+    include: ["src/**/*.{test,spec}.{ts,tsx}", "scripts/**/*.test.ts"],
     globals: true,
+    // next-intl imports "next/server" without a file extension, which plain Node.js does not find.
+    server: { deps: { inline: ["next-intl"] } },
   },
 });

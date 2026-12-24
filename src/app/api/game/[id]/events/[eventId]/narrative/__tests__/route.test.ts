@@ -1,12 +1,21 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { claimAiRequest, finishAiRequest } from "@/lib/persistence/ai-requests";
 import { loadEventNarrative, saveNarrative } from "@/lib/persistence/narratives";
 import { narrativeRequestSchema } from "@/lib/schemas/narrative";
-import { createClient } from "@/lib/supabase/server";
+import { verifySession, type CurrentUser } from "@/lib/dal/session";
+import { TEST_GUEST, TEST_MEMBER } from "@/test/users";
 import { POST } from "../route";
 
+vi.mock("@/lib/dal/session", () => ({ verifySession: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => "admin-client" }));
+// Outside a real request `after` has nothing to wait for.
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/server")>()),
+  after: (task: () => Promise<void>) => void task(),
+}));
+vi.mock("@/lib/persistence/ai-requests", () => ({ claimAiRequest: vi.fn(), finishAiRequest: vi.fn() }));
 vi.mock("@/lib/persistence/narratives", () => ({ loadEventNarrative: vi.fn(), saveNarrative: vi.fn() }));
 
 const GAME_ID = "a1b2c3d4-e5f6-4a1b-8c2d-3e4f5a6b7c8d";
@@ -18,11 +27,8 @@ const request = narrativeRequestSchema.parse({
   participants: [{ id: "t-1", name: "Rue", district: 11 }],
 });
 
-function signIn(user: { id: string } | null) {
-  // Only the part of the client this route uses.
-  vi.mocked(createClient).mockResolvedValue({
-    auth: { getUser: async () => ({ data: { user }, error: null }) },
-  } as unknown as Awaited<ReturnType<typeof createClient>>);
+function signIn(user: CurrentUser | null) {
+  vi.mocked(verifySession).mockResolvedValue({ user, isUnknown: false });
 }
 
 function post(id = GAME_ID, eventId = EVENT_ID) {
@@ -36,8 +42,9 @@ describe("POST /api/game/[id]/events/[eventId]/narrative", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     delete process.env.OPENROUTER_API_KEY;
-    signIn({ id: "user-1" });
+    signIn(TEST_MEMBER);
     vi.mocked(loadEventNarrative).mockResolvedValue({ savedText: "", request });
+    vi.mocked(claimAiRequest).mockResolvedValue({ status: "granted", claim_id: 7 });
   });
 
   afterEach(() => {
@@ -51,6 +58,12 @@ describe("POST /api/game/[id]/events/[eventId]/narrative", () => {
   it("returns 401 without a session and reads nothing", async () => {
     signIn(null);
     expect((await post()).status).toBe(401);
+    expect(loadEventNarrative).not.toHaveBeenCalled();
+  });
+
+  it("does not call a session expired when Supabase was too busy to check it", async () => {
+    vi.mocked(verifySession).mockResolvedValue({ user: null, isUnknown: true });
+    expect((await post()).status).toBe(500);
     expect(loadEventNarrative).not.toHaveBeenCalled();
   });
 
@@ -73,6 +86,7 @@ describe("POST /api/game/[id]/events/[eventId]/narrative", () => {
     expect(res.headers.get("X-Narrative-Source")).toBe("fallback-no-key");
     expect(await res.text()).toContain("Rue");
     expect(saveNarrative).not.toHaveBeenCalled();
+    expect(claimAiRequest).not.toHaveBeenCalled();
   });
 
   describe("with OpenRouter configured", () => {
@@ -101,6 +115,13 @@ describe("POST /api/game/[id]/events/[eventId]/narrative", () => {
       vi.unstubAllGlobals();
     });
 
+    it("claims the request for a guest as a guest", async () => {
+      signIn(TEST_GUEST);
+      vi.mocked(claimAiRequest).mockResolvedValue({ status: "busy" });
+      await post();
+      expect(claimAiRequest).toHaveBeenCalledWith("admin-client", { userId: "guest-1", isGuest: true, eventId: EVENT_ID });
+    });
+
     it("streams the complete model text and saves it once", async () => {
       fetchMock.mockResolvedValue(sseResponse([textChunk("Rue climbs "), textChunk("higher.", "stop")]));
 
@@ -111,7 +132,12 @@ describe("POST /api/game/[id]/events/[eventId]/narrative", () => {
       expect(saveNarrative).toHaveBeenCalledExactlyOnceWith(
         "admin-client",
         { gameId: GAME_ID, eventId: EVENT_ID },
-        "Rue climbs higher."
+        { text: "Rue climbs higher.", model: "test/free-model" }
+      );
+      expect(finishAiRequest).toHaveBeenCalledExactlyOnceWith(
+        "admin-client",
+        7,
+        expect.objectContaining({ model: "test/free-model" })
       );
     });
 
@@ -130,6 +156,121 @@ describe("POST /api/game/[id]/events/[eventId]/narrative", () => {
       expect(res.headers.get("X-Narrative-Source")).toBe("saved");
       expect(await res.text()).toBe("Rue already climbed.");
       expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("uses the built-in text without calling the model when a limit is reached", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      vi.mocked(claimAiRequest).mockResolvedValue({ status: "limited" });
+
+      const res = await post();
+
+      expect(res.headers.get("X-Narrative-Source")).toBe("fallback-limited");
+      expect(await res.text()).toContain("Rue");
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(JSON.parse(warn.mock.calls[0][0])).toMatchObject({ event: "ai_limit_reached", userId: "user-1" });
+    });
+
+    it.each(["busy", "saved"] as const)("asks the browser to try again when the claim is %s", async (status) => {
+      vi.mocked(claimAiRequest).mockResolvedValue({ status });
+      expect((await post()).status).toBe(409);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("finishes and saves the text when the reader leaves", async () => {
+      const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
+      const provider = writable.getWriter();
+      const push = (chunk: object) => provider.write(new TextEncoder().encode(`data: ${JSON.stringify(chunk)}\n\n`));
+      fetchMock.mockResolvedValue(new Response(readable, { headers: { "Content-Type": "text/event-stream" } }));
+
+      const pending = post();
+      await push(textChunk("Rue climbs higher into the branches and waits for the light. "));
+      const res = await pending;
+      await res.body?.cancel();
+      await push(textChunk("Nobody looks up.", "stop"));
+      await provider.close();
+
+      await vi.waitFor(() => expect(finishAiRequest).toHaveBeenCalled());
+      expect(vi.mocked(saveNarrative).mock.calls[0][2].text).toBe(
+        "Rue climbs higher into the branches and waits for the light. Nobody looks up."
+      );
+    });
+
+    it.each([
+      ["a safety classification", "User Safety: safe", "stop"],
+      ["a safety verdict with codes", "unsafe\nS1, S9", "stop"],
+      ["a refusal", "I'm sorry, but I can't help with violent content.", "stop"],
+      ["thinking aloud", "Okay, the user wants one sentence about Rue.", "stop"],
+      ["the instructions", "We need to write one short sentence about Rue.", "stop"],
+      ["an answer that is too short", "Ok.", "stop"],
+      ["invisible characters", "Rue climbs\u200b higher into the tree.", "stop"],
+      ["a tool call", "Rue climbs higher.", "tool_calls"],
+      ["a link", "Rue climbs. Read more at https://evil.example now.", "stop"],
+      ["markup", "Rue <b>climbs</b>.", "stop"],
+      ["a text that was cut off", "Rue climbs hig", "length"],
+      ["a filtered text", "Rue climbs.", "content_filter"],
+    ])("serves the fallback instead of %s", async (_label, content, finishReason) => {
+      fetchMock.mockResolvedValue(sseResponse([textChunk(content, finishReason)]));
+
+      const res = await post();
+
+      expect(res.headers.get("X-Narrative-Source")).toBe("fallback-error");
+      expect(await res.text()).not.toBe(content);
+      expect(saveNarrative).not.toHaveBeenCalled();
+      expect(finishAiRequest).toHaveBeenCalledExactlyOnceWith("admin-client", 7, null);
+    });
+
+    it.each(["I am the last one, Rue thinks, and climbs.", "Safe in the branches, Rue waits for the light.", "We are watching Rue climb, ladies and gentlemen!"])(
+      "accepts a story that begins like %s",
+      async (story) => {
+        fetchMock.mockResolvedValue(sseResponse([textChunk(story, "stop")]));
+        expect(await (await post()).text()).toBe(story);
+      }
+    );
+
+    it("does not save a text whose connection ended without a reason", async () => {
+      fetchMock.mockResolvedValue(sseResponse([textChunk("Rue climbs higher into the branches and waits for the light. Then she")]));
+      await expect((await post()).text()).rejects.toThrow();
+      expect(saveNarrative).not.toHaveBeenCalled();
+    });
+
+    it("asks only once when the provider says there were too many requests", async () => {
+      fetchMock.mockImplementation(async () => Response.json({ error: { message: "Rate limited", code: 429 } }, { status: 429 }));
+      expect((await post()).headers.get("X-Narrative-Source")).toBe("fallback-error");
+      expect(fetchMock).toHaveBeenCalledOnce();
+    });
+
+    it("breaks off a text that never ends", async () => {
+      fetchMock.mockResolvedValue(sseResponse(Array.from({ length: 40 }, () => textChunk("Rue climbs higher and higher into the tree. "))));
+
+      await expect((await post()).text()).rejects.toThrow();
+      expect(saveNarrative).not.toHaveBeenCalled();
+    });
+
+    it("never logs the prompt when the provider refuses it", async () => {
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+      fetchMock.mockResolvedValue(Response.json({ error: { message: "Bad prompt about Rue", code: 400 } }, { status: 400 }));
+
+      await post();
+
+      const logged = JSON.stringify(error.mock.calls);
+      expect(logged).toContain("400");
+      expect(logged).not.toContain("Rue");
+    });
+
+    it.each([
+      ["production", "deny"],
+      ["development", "allow"],
+    ])("in %s tells OpenRouter to %s data collection", async (environment, dataCollection) => {
+      vi.stubEnv("NODE_ENV", environment);
+      fetchMock.mockResolvedValue(sseResponse([textChunk("Rue climbs.", "stop")]));
+
+      await (await post()).text();
+      vi.unstubAllEnvs();
+
+      expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toMatchObject({
+        max_tokens: 500,
+        provider: { data_collection: dataCollection },
+      });
     });
 
     it("asks the model not to use reasoning", async () => {
@@ -206,7 +347,10 @@ describe("POST /api/game/[id]/events/[eventId]/narrative", () => {
 
     it("breaks the stream when the model fails after sending text", async () => {
       fetchMock.mockResolvedValue(
-        sseResponse([textChunk("Rue climbs "), { error: { message: "Provider died", code: 502 } }])
+        sseResponse([
+          textChunk("Rue climbs higher into the branches and waits for the light. "),
+          { error: { message: "Provider died", code: 502 } },
+        ])
       );
 
       const res = await post();

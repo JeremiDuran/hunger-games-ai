@@ -1,9 +1,9 @@
 "use client";
 
 import React from "react";
-import Image from "next/image";
 import { Award, Trophy, Skull, Calendar, Heart, Brain, Package } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { TributePortrait } from "@/components/tributes/TributePortrait";
 import { EnrichedTribute } from "@/lib/arena/use-game-hub";
 
 interface GameHubVictorBannerProps {
@@ -65,17 +65,13 @@ function VictorRow({ victor, gameTitle, days }: { victor: EnrichedTribute; gameT
       {/* Left: Victor Avatar with Gold Laurel Border */}
       <div className="relative shrink-0">
         <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden border-2 border-amber-400 p-1 bg-amber-500/20 shadow-[0_0_20px_rgba(245,158,11,0.3)] flex items-center justify-center">
-          {victor.avatarUrl ? (
-            <Image
-              src={victor.avatarUrl}
-              alt={victor.name}
-              width={112}
-              height={112}
-              className="w-full h-full object-cover rounded-full"
-            />
-          ) : (
-            <Trophy className="h-12 w-12 text-amber-400" />
-          )}
+          <TributePortrait
+            src={victor.avatarUrl}
+            alt={victor.name}
+            size={112}
+            className="w-full h-full object-cover rounded-full"
+            fallback={<Trophy className="h-12 w-12 text-amber-400" />}
+          />
         </div>
 
         {/* Gold Laurel Icon Badge */}

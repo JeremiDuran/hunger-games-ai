@@ -12,7 +12,11 @@ import {
   AllianceDynamic,
   NarrativeVoice,
   VictoryCondition,
+  TributeData,
+  TributeGender,
+  TributesSetupState,
 } from "@/types/setup";
+import { MAX_TOTAL_TRIBUTES, MIN_TOTAL_TRIBUTES } from "@/config/tribute-presets";
 
 /** i18n key under `setup.validation` in `src/messages/*.json`. */
 export type ValidationMessageKey = keyof Messages["setup"]["validation"];
@@ -40,6 +44,7 @@ const VALIDATION_MESSAGE_KEYS: Record<ValidationMessageKey, true> = {
   totalTributesMax: true,
   totalTributesEven: true,
   tributesCountEven: true,
+  avatarUrlInvalid: true,
   stepIncomplete: true,
   invalidValue: true,
 };
@@ -55,6 +60,26 @@ function toValidationMessageKey(message: string): ValidationMessageKey {
 
 /** Zod issue option carrying a typed i18n key. */
 const msg = (key: ValidationMessageKey) => ({ message: key });
+
+/**
+ * Control characters, unpaired surrogates (Postgres rejects them) and invisible characters, except the joiner that
+ * many emoji contain. All this text goes into the AI prompt, where a hidden text could pass for a new instruction.
+ */
+const HIDDEN_CHARACTERS = /[\p{Cc}\p{Cs}]|(?!\u200D)\p{Cf}/u;
+
+/** Text on one line: every run of whitespace, line breaks included, becomes one space. */
+const lineSchema = () =>
+  z
+    .string()
+    .overwrite((text) => text.replace(/\s+/g, " ").trim())
+    .refine((text) => !HIDDEN_CHARACTERS.test(text), msg("invalidValue"));
+
+/** Text that may have line breaks. */
+const paragraphSchema = () =>
+  z
+    .string()
+    .overwrite((text) => text.replace(/\r\n?|[\u2028\u2029]/g, "\n").replace(/\t/g, " ").trim())
+    .refine((text) => !HIDDEN_CHARACTERS.test(text.replaceAll("\n", "")), msg("invalidValue"));
 
 export const DEFAULT_RULES_STATE: RulesSetupState = {
   turnGranularity: "event_by_event",
@@ -98,10 +123,11 @@ export const rulesSetupSchema = z.object({
   customNpcs: z
     .array(
       z.object({
-        name: z.string(),
-        description: z.string(),
+        name: lineSchema().min(1).max(60),
+        description: lineSchema().max(280),
       })
     )
+    .max(10)
     .default([]),
   narrativeVoice: z
     .enum(["novel_cinematic", "capitol_broadcast", "gamemaker_log"] as const satisfies readonly [NarrativeVoice, ...NarrativeVoice[]])
@@ -129,19 +155,13 @@ export const SIMULATION_TITLE_LENGTH = { min: 3, max: 80 };
  * Follows strict database length and non-empty string constraints with i18n message keys.
  */
 export const arenaSetupSchema = z.object({
-  simulationTitle: z
-    .string()
-    .trim()
+  simulationTitle: lineSchema()
     .min(SIMULATION_TITLE_LENGTH.min, msg("titleMin"))
     .max(SIMULATION_TITLE_LENGTH.max, msg("titleMax")),
-  arenaName: z
-    .string()
-    .trim()
+  arenaName: lineSchema()
     .min(3, msg("arenaNameMin"))
     .max(80, msg("arenaNameMax")),
-  arenaDescription: z
-    .string()
-    .trim()
+  arenaDescription: paragraphSchema()
     .min(10, msg("descMin"))
     .max(1200, msg("descMax")),
   hazards: z.object({
@@ -230,17 +250,13 @@ export function safeParseArenaDraft(raw: unknown): ArenaSetupState | null {
   return result.success ? result.data : null;
 }
 
-import { TributeData, TributeGender, TributesSetupState } from "@/types/setup";
-
 /**
  * Validation schema for an individual Tribute.
  * Adheres strictly to the Supabase database schema constraints (VARCHAR(280), ENUMs, District 1..24).
  */
 export const tributeSchema = z.object({
-  id: z.string().min(1),
-  name: z
-    .string()
-    .trim()
+  id: z.string().min(1).max(64),
+  name: lineSchema()
     .min(2, msg("nameMin"))
     .max(60, msg("nameMax")),
   district: z.number().int().min(1).max(24),
@@ -248,30 +264,32 @@ export const tributeSchema = z.object({
     TributeGender,
     ...TributeGender[]
   ]),
-  personality: z
-    .string()
-    .trim()
+  personality: lineSchema()
     .max(280, msg("personalityMax"))
     .default(""),
-  physicalAspect: z
-    .string()
-    .trim()
+  physicalAspect: lineSchema()
     .max(280, msg("physicalMax"))
     .default(""),
-  avatarUrl: z.string().nullable().default(null),
+  avatarUrl: z
+    .url({ protocol: /^https$/, normalize: true, ...msg("avatarUrlInvalid") })
+    .max(512, msg("avatarUrlInvalid"))
+    .nullable()
+    .default(null),
 });
 
 export const tributesSetupSchema = z.object({
   totalTributes: z
     .number()
     .int()
-    .min(12, msg("totalTributesMin"))
-    .max(48, msg("totalTributesMax"))
+    .min(MIN_TOTAL_TRIBUTES, msg("totalTributesMin"))
+    .max(MAX_TOTAL_TRIBUTES, msg("totalTributesMax"))
     .refine((val) => val % 2 === 0, msg("totalTributesEven")),
   tributesPerDistrict: z.union([z.literal(2), z.literal(3), z.literal(4)]),
   districtCount: z.number().int().min(1).max(24),
   tributes: z
     .array(tributeSchema)
+    .min(MIN_TOTAL_TRIBUTES)
+    .max(MAX_TOTAL_TRIBUTES)
     .refine((arr) => arr.length % 2 === 0, msg("tributesCountEven")),
 });
 
@@ -319,44 +337,8 @@ export function validateTributesFields(
   return { isValid, errors };
 }
 
-/**
- * Safe parser for sessionStorage / localStorage tributes draft with legacy migration fallback.
- */
+/** Safe parser for the tributes draft kept in browser storage. */
 export function safeParseTributesDraft(raw: unknown): TributesSetupState | null {
-  if (!raw || typeof raw !== "object") return null;
-
-  // Direct schema parse
-  const directResult = tributesSetupSchema.safeParse(raw);
-  if (directResult.success) {
-    return directResult.data;
-  }
-
-  // Legacy draft compatibility fallback
-  const legacyDraft = raw as Record<string, unknown>;
-  if (Array.isArray(legacyDraft.tributes) && legacyDraft.tributes.length >= 12) {
-    const validTributes = legacyDraft.tributes
-      .map((t) => {
-        const parsed = tributeSchema.safeParse(t);
-        return parsed.success ? parsed.data : null;
-      })
-      .filter((t): t is TributeData => t !== null);
-
-    if (validTributes.length >= 12 && validTributes.length <= 48 && validTributes.length % 2 === 0) {
-      const perDistrict = (legacyDraft.tributesPerDistrict === 3 || legacyDraft.tributesPerDistrict === 4)
-        ? (legacyDraft.tributesPerDistrict as 3 | 4)
-        : 2;
-      const total = validTributes.length;
-      const districtCount = Math.ceil(total / perDistrict);
-
-      return {
-        totalTributes: total,
-        tributesPerDistrict: perDistrict,
-        districtCount,
-        tributes: validTributes,
-      };
-    }
-  }
-
-  return null;
+  const result = tributesSetupSchema.safeParse(raw);
+  return result.success ? result.data : null;
 }
-

@@ -10,6 +10,7 @@ import { useA11y } from "@/lib/a11y/a11y-context";
 import { ThemeSidePanel } from "@/components/disclaimer/ThemeSidePanel";
 import { BackgroundConstellation } from "@/components/landing/backgrounds/BackgroundConstellation";
 import { AuthActionCards } from "@/components/landing/AuthActionCards";
+import { PrivacyLink } from "@/components/layout/PrivacyLink";
 
 if (typeof window !== "undefined") {
   gsap.registerPlugin(useGSAP);
@@ -118,6 +119,7 @@ export default function Home() {
       {/* Clean Capitol Footer with A11y Shortcut Trigger */}
       <footer className="hero-footer w-full flex flex-col sm:flex-row items-center justify-between gap-2 text-xs font-mono text-muted-foreground py-4 px-6 z-20 border-t border-border/40 bg-background/60 backdrop-blur-xs">
         <p>{t("footer")}</p>
+        <PrivacyLink />
         <button
           type="button"
           onClick={openShortcutsModal}

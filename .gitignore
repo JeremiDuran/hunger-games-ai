@@ -38,7 +38,6 @@ next-env.d.ts
 
 # OS files
 .DS_Store
-*.pem
 Thumbs.db
 Desktop.ini
 ehthumbs.db
@@ -50,3 +49,16 @@ ehthumbs.db
 
 #unused agent folder
 agent
+
+# keys, dumps and personal settings
+*.pem
+*.key
+*.p12
+*.pfx
+service-account*.json
+*.dump
+dump*.sql
+.claude/settings.local.json
+
+# audit reports describe open weaknesses, and this repository is public
+/security-audit/

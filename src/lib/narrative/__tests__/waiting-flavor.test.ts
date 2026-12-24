@@ -105,8 +105,8 @@ describe("getWaitingFlavorText", () => {
 
   it("falls back gracefully on unknown category or outcome", () => {
     const text = getWaitingFlavorText({
-      eventCategory: "unknown_category" as any,
-      outcomeType: "unknown_outcome" as any,
+      eventCategory: "unknown_category",
+      outcomeType: "unknown_outcome",
       participantNames: ["Mystery Tribute"],
     });
     expect(text).toContain("Mystery Tribute");

@@ -11,3 +11,12 @@ export function getSupabasePublicEnv() {
 
   return { url, publishableKey };
 }
+
+/** Bypasses Row Level Security. It exists only on the server: Next.js never sends it to the browser. */
+export function getSupabaseSecretKey() {
+  const secretKey = process.env.SUPABASE_SECRET_KEY;
+  if (!secretKey) {
+    throw new Error("Missing SUPABASE_SECRET_KEY environment variable");
+  }
+  return secretKey;
+}

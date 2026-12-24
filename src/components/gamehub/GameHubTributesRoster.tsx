@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
-import Image from "next/image";
 import {
   Search,
   Users,
@@ -14,6 +13,7 @@ import {
   Filter,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { TributePortrait } from "@/components/tributes/TributePortrait";
 import { EnrichedTribute } from "@/lib/arena/use-game-hub";
 
 interface GameHubTributesRosterProps {
@@ -221,19 +221,17 @@ export function GameHubTributesRoster({
                         : "border-border bg-muted"
                     }`}
                   >
-                    {tribute.avatarUrl ? (
-                      <Image
-                        src={tribute.avatarUrl}
-                        alt={tribute.name}
-                        width={56}
-                        height={56}
-                        className="w-full h-full object-cover rounded-full"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center font-mono font-bold text-xs text-muted-foreground">
-                        D{tribute.district}
-                      </div>
-                    )}
+                    <TributePortrait
+                      src={tribute.avatarUrl}
+                      alt={tribute.name}
+                      size={56}
+                      className="w-full h-full object-cover rounded-full"
+                      fallback={
+                        <div className="w-full h-full flex items-center justify-center font-mono font-bold text-xs text-muted-foreground">
+                          D{tribute.district}
+                        </div>
+                      }
+                    />
                   </div>
 
                   {/* Placement or Status Badge */}

@@ -27,7 +27,7 @@
       "items": {
         "help": "Mostrar u ocultar guía de atajos de teclado",
         "escape": "Cerrar modal activo / Volver a la vista anterior",
-        "guestPlay": "Continuar como invitado / Entrar a la arena local",
+        "guestPlay": "Continuar como invitado",
         "register": "Postularse como Creador de Juegos / Crear cuenta",
         "backHome": "Volver al Perímetro (Inicio)",
         "storyForward": "Avanzar al siguiente evento o fase",
@@ -76,64 +76,72 @@
       "guestTier": "Sin Registro Requerido",
       "guestTitle": "Continuar como Invitado",
       "guestDescription": "Ingresa directamente a la arena sin registrarte. Configura tus primeros Juegos del Hambre y experimenta el combate procesal autónomo.",
-      "guestCta": "EXPLORAR REGISTROS LOCALES",
+      "guestCta": "ENTRAR COMO INVITADO",
       "guestLoading": "INICIALIZANDO SESIÓN DE INVITADO..."
     },
     "announcements": {
-      "enteringGuest": "Entrando a la arena local como invitado...",
+      "enteringGuest": "Entrando a la arena como invitado...",
       "navigatingRegister": "Navegando al registro de Creadores de Juegos..."
     }
   },
   "auth": {
+    "metaTitle": "Iniciar sesión — Hunger Games AI",
+    "modeLabel": "Iniciar sesión o registrarse",
     "returnToPerimeter": "VOLVER AL PERÍMETRO",
     "secureTerminal": "TERMINAL SEGURA DEL CAPITOLIO",
     "signinTitle": "Autorización del Capitolio",
     "signinSubtitle": "Ingresa tus credenciales para acceder a los archivos guardados y simulaciones activas",
     "registerTitle": "Comisión de Creador de Juegos",
     "registerSubtitle": "Registra ciudadanía permanente en Panem con persistencia en la nube",
+    "recoverTitle": "Recuperar la frase de seguridad",
+    "recoverSubtitle": "Te enviaremos un enlace para elegir una nueva",
+    "signinCta": "AUTORIZAR ACCESO",
+    "registerCta": "CONFIRMAR CIUDADANÍA",
+    "recoverCta": "ENVIAR ENLACE",
+    "forgotPassword": "¿Olvidaste tu frase de seguridad?",
+    "backToSignin": "Volver a iniciar sesión",
     "progressPreservationActive": "Preservación de Progreso Activa",
     "progressPreservationDescription": "Registrarte ahora vinculará directamente tus credenciales a tu sesión de invitado actual, preservando tus juegos activos, configuraciones y tributos.",
     "tabSignin": "Iniciar Sesión",
     "tabRegister": "Postularse / Registrarse",
     "usernameLabel": "Identificativo / Nombre de Usuario",
+    "usernameHint": "Un apodo de 3 a 30 caracteres. No uses tu nombre real.",
     "usernamePlaceholder": "ej. SenecaCrane",
     "emailLabel": "Correo Electrónico de Panem",
     "emailPlaceholder": "creadordejuegos@capitol.panem",
     "passwordLabel": "Frase de Seguridad",
-    "passwordPlaceholder": "••••••••••••",
+    "newPasswordLabel": "Nueva frase de seguridad",
+    "passwordHint": "Al menos {min} caracteres. Varias palabras sin relación son fáciles de recordar y difíciles de adivinar.",
     "confirmPasswordLabel": "Confirmar Frase de Seguridad",
-    "confirmPasswordPlaceholder": "Reingresa tu frase",
     "showPassword": "Mostrar frase de seguridad",
     "hidePassword": "Ocultar frase de seguridad",
-    "passwordRequirements": "Requisitos de la Frase:",
-    "reqMinLength": "Al menos 8 caracteres",
-    "reqUppercase": "Al menos una letra mayúscula (A-Z)",
-    "reqLowercase": "Al menos una letra minúscula (a-z)",
-    "reqNumber": "Al menos un número (0-9)",
-    "reqSymbol": "Al menos un símbolo especial (!@#$%^&*)",
-    "strength": "Nivel de Seguridad:",
-    "strengthWeak": "Débil",
-    "strengthFair": "Aceptable",
-    "strengthStrong": "Fuerte",
     "submitting": "AUTENTICANDO CON EL CAPITOLIO...",
-    "ctaSignin": "AUTORIZAR ACCESO",
-    "ctaRegister": "CONFIRMAR CIUDADANÍA",
     "guestBypass": "Omitir autenticación y jugar como Invitado →",
-    "footerNotice": "Protocolo IA de Los Juegos del Hambre • Cifrado PKCE • Directiva de Seguridad 14 del Capitolio",
-    "fallbackLoading": "CONECTANDO CON LA PASARELA SEGURA DEL CAPITOLIO...",
+    "guestNotice": "Al continuar confirmas que tienes al menos {age} años y que has leído el <privacy>aviso de privacidad</privacy>.",
+    "registerNotice": "Al registrarte confirmas que tienes al menos {age} años y que has leído el <privacy>aviso de privacidad</privacy>.",
+    "privacyLink": "Privacidad y aviso legal",
+    "footerNotice": "Protocolo IA de Los Juegos del Hambre • Directiva de Seguridad 14 del Capitolio",
     "messages": {
-      "callbackFailed": "Falló la respuesta de autenticación. Por favor intenta iniciar sesión de nuevo.",
+      "callbackFailed": "Ese enlace ha caducado, ya se usó o se abrió en un navegador distinto del que lo pidió. Si estabas confirmando tu correo, prueba a iniciar sesión. Si no, pide un enlace nuevo aquí.",
       "signinSuccess": "Acceso concedido. Inicializando sesión del Capitolio...",
-      "upgradeConfirmEmail": "Confirmación enviada a {email}. Abre el enlace de ese correo para volver permanente tu cuenta: el progreso de tu juego y tus tributos siguen vinculados a esta sesión.",
-      "registerSuccess": "¡Credenciales registradas exitosamente! Cargando centro de comando...",
-      "emailConflict": "Ya existe una cuenta con este correo. Cambia a la pestaña de Iniciar Sesión para acceder.",
-      "signinFailed": "Error al iniciar sesión. Por favor verifica tus credenciales.",
-      "registerFailed": "Error al crear la cuenta.",
-      "passwordMismatch": "Las frases de seguridad no coinciden. Por favor verifica ambos campos.",
-      "passwordInvalid": "La frase no cumple con todos los criterios de seguridad requeridos.",
+      "confirmEmail": "Si {email} se puede registrar, te hemos enviado un enlace de confirmación. Ábrelo en este navegador para terminar: conservas tus partidas y tributos. ¿No llega? Quizá ya tengas una cuenta: prueba a iniciar sesión.",
+      "resetSent": "Si {email} tiene una cuenta, te hemos enviado un enlace de recuperación. Ábrelo en este navegador antes de una hora.",
+      "signOutFailed": "No se pudo cerrar la sesión. Revisa tu conexión e inténtalo de nuevo.",
+      "invalid": "Revisa el formulario e inténtalo de nuevo.",
+      "unauthorized": "Tu sesión ha terminado. Inicia sesión de nuevo.",
+      "invalidCredentials": "El correo o la frase de seguridad no son correctos.",
+      "emailNotConfirmed": "Abre primero el enlace de confirmación de tu correo y luego inicia sesión.",
+      "wrongPassword": "La frase de seguridad actual no es correcta.",
+      "samePassword": "Elige una frase de seguridad distinta de la actual.",
+      "weakPassword": "Esta frase es demasiado fácil de adivinar o apareció en una filtración conocida. Elige otra.",
+      "rateLimited": "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.",
+      "failed": "Algo salió mal. Inténtalo de nuevo.",
       "emailInvalid": "Por favor ingresa un correo electrónico válido.",
-      "usernameInvalid": "El nombre de usuario debe tener entre 3 y 30 caracteres (solo letras, números y guiones).",
-      "unexpectedError": "Ocurrió un error inesperado."
+      "usernameInvalid": "El nombre de usuario debe tener de 3 a 30 letras, números, espacios, guiones o guiones bajos.",
+      "passwordRequired": "Ingresa tu frase de seguridad.",
+      "passwordTooShort": "La frase de seguridad debe tener al menos {min} caracteres.",
+      "passwordTooLong": "La frase de seguridad puede ocupar como máximo {max} bytes: las letras sin acento cuentan como uno y los emojis como cuatro o más.",
+      "passwordMismatch": "Las frases de seguridad no coinciden. Por favor verifica ambos campos."
     },
     "badge": {
       "guestUser": "Creador Invitado",
@@ -155,11 +163,10 @@
     "roleCitizen": "Autorización de Ciudadano del Capitolio",
     "guestNotice": "Estás operando bajo autorización de Invitado. Inicia sesión o regístrate para guardar simulaciones permanentemente.",
     "verificationPendingTitle": "Verificación de Correo Pendiente",
-    "verificationPendingDesc": "Se envió un correo de confirmación a {email}. Verifica tu correo para asegurar tu cuenta y permitir recuperación de contraseña.",
+    "verificationPendingDesc": "Se envió un correo de confirmación a {email}. Abre su enlace en este navegador para que tu cuenta sea permanente.",
     "resendVerification": "Reenviar Correo de Verificación",
     "resending": "Transmitiendo...",
     "resendSuccess": "¡Correo de verificación reenviado! Revisa tu bandeja de entrada.",
-    "resendError": "Error al reenviar el correo de verificación.",
     "verifiedBadge": "Autorización de Ciudadano Verificado",
     "tokensAvailable": "{count} Fichas de Simulación",
     "actions": {
@@ -326,6 +333,7 @@
       "totalTributesMax": "Puede haber como máximo 48 tributos",
       "totalTributesEven": "El número total de tributos debe ser un múltiplo de dos",
       "tributesCountEven": "La capacidad de la lista de tributos debe ser un múltiplo de dos",
+      "avatarUrlInvalid": "Usa una dirección de imagen que empiece por https:// y tenga 512 caracteres como máximo",
       "stepIncomplete": "Por favor resuelve los errores de validación antes de avanzar",
       "invalidValue": "Este valor no es válido"
     },
@@ -430,7 +438,7 @@
         "rulesReady": "Directivas Armadas",
         "allReady": "TODOS LOS PROTOCOLOS VERIFICADOS",
         "incompleteWarning": "RESUELVE LOS ERRORES DE CONFIGURACIÓN",
-        "guestNotice": "Sesión de Invitado Activa • Progreso guardado localmente en tu navegador",
+        "guestNotice": "Sesión de invitado activa • Tus partidas se guardan en una cuenta temporal de invitado que solo este navegador puede abrir",
         "registeredNotice": "Cuenta del Capitolio Activa • Sincronización en la nube habilitada",
         "launchCta": "SONAR EL CAÑÓN E INGRESAR A LA ARENA",
         "launching": "INICIALIZANDO PLATAFORMAS DE LANZAMIENTO...",
@@ -471,6 +479,16 @@
       "validationErrorBanner": "Uno o más subsistemas anteriores contienen configuraciones incompletas o inválidas.",
       "launchGameCta": "SONAR EL CAÑÓN E INGRESAR A LA ARENA",
       "launchingProgress": "DESPLEGANDO PLATAFORMAS Y CALIBRANDO SIMULACIÓN...",
+      "launchError": "No se pudo crear la partida. Inténtalo de nuevo.",
+      "limitReached": "Has creado el máximo de partidas permitido en 24 horas. Inténtalo de nuevo más tarde.",
+      "storageFull": "Has alcanzado el máximo de partidas que puedes guardar. Elimina algunas de tu archivo, incluida la papelera, e inténtalo de nuevo.",
+      "activeGame": {
+        "title": "Ya tienes una partida en curso",
+        "description": "Los invitados solo pueden tener una partida sin terminar. Continúala, o elimínala para siempre y empieza esta nueva.",
+        "continue": "Continuar mi partida",
+        "replace": "Eliminarla y empezar",
+        "cancel": "Volver a la configuración"
+      },
       "returnLobbyCta": "Volver al Centro de Creadores",
       "compactDossierTooltip": "Distrito {district} • {name}",
       "unnamedTribute": "Tributo {number}",
@@ -558,7 +576,10 @@
       "advanceError": "No se pudo guardar la siguiente fase. No se ha perdido nada, así que puedes intentarlo de nuevo.",
       "returnLobby": "Volver al Lobby",
       "loadError": "No se pudo cargar esta partida."
-    }
+    },
+    "aiNotice": "Texto generado automáticamente (IA)",
+    "builtInNotice": "Texto incorporado. El narrador de IA no está disponible en este momento.",
+    "interruptedNotice": "La conexión se interrumpió y esta historia está incompleta. Vuelve a abrir la partida para obtener el texto completo."
   },
   "gamehub": {
     "header": {
@@ -854,6 +875,11 @@
       "cancel": "Cancelar"
     }
   },
+  "notFound": {
+    "title": "Página no encontrada",
+    "body": "No hay nada en esta dirección. Puede que el enlace sea antiguo o esté mal escrito.",
+    "backHome": "Volver al inicio"
+  },
   "gameNotFound": {
     "title": "Partida no disponible",
     "body": "Puede estar en tu papelera, haberse eliminado o pertenecer a otra cuenta. Si es tuya, inicia sesión con la cuenta que la jugó.",
@@ -918,5 +944,93 @@
       "title": "No se pudieron cargar tus ajustes",
       "body": "Siguen guardados. Inténtalo de nuevo en un momento."
     }
+  },
+  "profile": {
+    "metaTitle": "Tu perfil — Hunger Games AI",
+    "backToLobby": "Volver al centro de comando",
+    "title": "Expediente de Creador",
+    "subtitle": "Tu cuenta, tus datos y tus credenciales de seguridad.",
+    "guestSubtitle": "Juegas como invitado. Tus partidas pertenecen a este navegador hasta que te registres.",
+    "guestRegister": "Registrarme para conservar mis partidas",
+    "account": {
+      "title": "Cuenta",
+      "username": "Nombre de usuario",
+      "email": "Correo"
+    },
+    "password": {
+      "title": "Cambiar la frase de seguridad",
+      "description": "Se cerrará la sesión en tus otros dispositivos.",
+      "current": "Frase de seguridad actual",
+      "cta": "Guardar la nueva frase",
+      "success": "Tu frase de seguridad ha cambiado. Se cerró la sesión en tus otros dispositivos."
+    },
+    "export": {
+      "title": "Descargar mis datos",
+      "description": "Un archivo JSON con tu cuenta, tus inicios de sesión, tus ajustes guardados y tus partidas, también las de la papelera. Hasta {limit} veces al día.",
+      "cta": "Descargar mis datos"
+    },
+    "delete": {
+      "title": "Eliminar la cuenta",
+      "guestTitle": "Eliminar mis datos",
+      "description": "Elimina de inmediato tu cuenta, tus ajustes guardados y todas las partidas. No se puede deshacer.",
+      "guestDescription": "Elimina de inmediato tu cuenta de invitado y todas las partidas. No se puede deshacer.",
+      "cta": "Eliminar la cuenta",
+      "guestCta": "Eliminar mis datos",
+      "confirmTitle": "¿Eliminar todo para siempre?",
+      "confirmDescription": "Después no podrás recuperar tus partidas. Descarga antes tus datos si quieres conservar una copia.",
+      "password": "Tu frase de seguridad",
+      "cancel": "Cancelar",
+      "confirmCta": "Eliminar para siempre"
+    }
+  },
+  "privacy": {
+    "metaTitle": "Privacidad y aviso legal — Hunger Games AI",
+    "backHome": "Volver al inicio",
+    "title": "Privacidad y aviso legal",
+    "updated": "Última actualización: {date}",
+    "missingContact": "La persona responsable de esta aplicación aún no ha indicado sus datos de contacto. La aplicación no debe publicarse sin ellos.",
+    "sections": {
+      "controller": {
+        "title": "Quién es responsable",
+        "body": "{controller} decide cómo se usan tus datos en esta aplicación. Para preguntas o solicitudes sobre tus datos, escribe a {contact}."
+      },
+      "age": {
+        "title": "Edad mínima",
+        "body": "Debes tener al menos {age} años para usar esta aplicación. Las historias describen violencia entre personajes ficticios."
+      },
+      "data": {
+        "title": "Qué guardamos",
+        "body": "<li>Como invitado: un identificador aleatorio y las partidas que creas.</li><li>Con una cuenta: también tu correo, tu nombre de usuario y una versión transformada de tu frase de seguridad, que no permite recuperarla.</li><li>En tus partidas: los nombres, descripciones, direcciones de imágenes y textos de arena que escribes, y lo que ocurre en la partida.</li><li>Por seguridad: tu dirección IP, tu tipo de navegador, cuándo inicias sesión y cuántas partidas, textos y descargas pides.</li>"
+      },
+      "realPeople": {
+        "title": "No introduzcas personas reales",
+        "body": "Usa nombres inventados. No escribas datos personales tuyos ni de nadie en nombres, descripciones o títulos."
+      },
+      "purpose": {
+        "title": "Para qué los usamos",
+        "body": "<li>Para hacer funcionar el juego y tu cuenta, como nos pides al jugar (artículo 6.1.b del RGPD).</li><li>Para evitar abusos, corregir fallos y mantener segura la aplicación, que es nuestro interés legítimo (artículo 6.1.f del RGPD).</li><li>No mostramos publicidad, no vendemos datos y no tomamos decisiones automatizadas sobre ti.</li>"
+      },
+      "ai": {
+        "title": "Inteligencia artificial",
+        "body": "Las reglas del juego deciden lo que ocurre. Después, un modelo de IA escribe la historia. Para ello enviamos el título de la partida, los nombres, rasgos y objetos de los tributos, las criaturas, la descripción de la arena y el evento a OpenRouter, que los pasa a un proveedor de modelos. No enviamos tu correo, tu nombre de usuario ni tu dirección IP. Los textos de la IA pueden contener errores y son ficción."
+      },
+      "recipients": {
+        "title": "Quién los recibe",
+        "body": "<li>Supabase: base de datos e inicio de sesión.</li><li>OpenRouter y el proveedor de modelos que elija: los textos descritos arriba.</li><li>La empresa que aloja esta aplicación.</li><li>El sitio web de cada retrato que ves: tu navegador carga la imagen desde allí, así que ese sitio ve tu dirección IP.</li><li>Algunas de estas empresas están fuera de la Unión Europea, por ejemplo en Estados Unidos.</li>"
+      },
+      "retention": {
+        "title": "Cuánto tiempo los conservamos",
+        "body": "<li>Cuenta y partidas: hasta que las elimines.</li><li>Partidas en la papelera: {trashDays} días.</li><li>Invitados que dejan de jugar: {guestDays} días; después se eliminan la cuenta de invitado y sus partidas.</li><li>Registros de las partidas, textos y descargas que pides: {usageDays} días.</li><li>Registros de tus inicios de sesión, con dirección IP y tipo de navegador: hasta que cierres la sesión, o {sessionDays} días después de tu última visita. Para los invitados, hasta que se elimine la cuenta de invitado.</li><li>Las copias de seguridad pueden conservar datos eliminados un poco más de tiempo.</li>"
+      },
+      "cookies": {
+        "title": "Cookies y almacenamiento del navegador",
+        "body": "<li>Una cookie de sesión mantiene tu sesión hasta {sessionDays} días después de tu última visita.</li><li>Una cookie recuerda tu idioma.</li><li>Tu navegador guarda tu tema y la configuración de la partida sin terminar. Al cerrar sesión se elimina esa configuración.</li><li>Todo ello es necesario para funciones que tú pides. No hay cookies de seguimiento.</li>"
+      },
+      "rights": {
+        "title": "Tus derechos",
+        "body": "Puedes descargar o eliminar tus datos en cualquier momento en <profile>tu perfil</profile>, también como invitado. También puedes pedirnos acceso, rectificación, supresión, limitación o una copia, u oponerte al uso de tus datos. Si no estás conforme, puedes reclamar ante tu autoridad de protección de datos."
+      }
+    },
+    "legalTitle": "Proyecto de fans"
   }
 }

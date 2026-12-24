@@ -24,9 +24,19 @@ import {
 } from "lucide-react";
 import { SavePresetSection } from "@/components/presets/SavePresetSection";
 import { useSetup } from "@/lib/setup/setup-context";
+import { GuestNotice } from "@/components/auth/GuestNotice";
+import { startGuestSession } from "@/lib/auth/actions";
 import { useAuth } from "@/lib/auth/auth-context";
 import { useThemeEngine } from "@/lib/theme-context";
+import { ActiveGameDialog } from "./ActiveGameDialog";
 import { CompactTributeFormation } from "./CompactTributeFormation";
+
+type LaunchError = "launchError" | "limitReached" | "storageFull";
+
+const LAUNCH_ERRORS: Partial<Record<string, LaunchError>> = {
+  limit_reached: "limitReached",
+  storage_full: "storageFull",
+};
 
 export function SetupSummaryWorkspace() {
   const t = useTranslations("setup.summary");
@@ -46,10 +56,11 @@ export function SetupSummaryWorkspace() {
     rematchOf,
     savedPresets,
   } = useSetup();
-  const { isPermanent, user, signInAnonymously } = useAuth();
+  const { isPermanent } = useAuth();
   const { activePalette } = useThemeEngine();
   const [isLaunching, setIsLaunching] = useState(false);
-  const [launchError, setLaunchError] = useState<string | null>(null);
+  const [launchError, setLaunchError] = useState<LaunchError | null>(null);
+  const [activeGameId, setActiveGameId] = useState<string | null>(null);
   const [showLore, setShowLore] = useState(false);
   const router = useRouter();
   const isEditable = gameStatus === "setup";
@@ -69,7 +80,7 @@ export function SetupSummaryWorkspace() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, [setActiveTab]);
 
-  const handleLaunchClick = useCallback(async () => {
+  const launch = useCallback(async (replaceUnfinished: boolean) => {
     const isArenaOk = validateArenaStep();
     if (!isArenaOk) {
       setActiveTab("arena");
@@ -84,45 +95,51 @@ export function SetupSummaryWorkspace() {
 
     setIsLaunching(true);
     setLaunchError(null);
+    setActiveGameId(null);
 
     try {
-      // 1. Ensure user session exists (sign in anonymously if guest)
-      if (!user) {
-        const anonRes = await signInAnonymously();
-        if (!anonRes.success) {
-          throw new Error(anonRes.error || "Failed to initialize guest session");
-        }
+      // 1. Make sure there is a session: visitors without one become guests
+      const session = await startGuestSession();
+      if (!session.ok) {
+        setLaunchError(session.error === "rateLimited" ? "limitReached" : "launchError");
+        setIsLaunching(false);
+        return;
       }
 
       // 2. Create the game on the server
       const res = await fetch("/api/game", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ arena: arenaState, rules: rulesState, tributes, rematchOf }),
+        body: JSON.stringify({ arena: arenaState, rules: rulesState, tributes, rematchOf, replaceUnfinished }),
       });
 
-      const data = await res.json();
+      const data: { gameId?: string; error?: string } = await res.json();
+      if (data.error === "active_game" && data.gameId) {
+        setActiveGameId(data.gameId);
+        setIsLaunching(false);
+        return;
+      }
       if (!res.ok || !data.gameId) {
-        throw new Error(data.error || "Failed to create game");
+        setLaunchError(LAUNCH_ERRORS[data.error ?? ""] ?? "launchError");
+        setIsLaunching(false);
+        return;
       }
 
       // 3. Navigate to Live Arena View
       router.push(`/game/${data.gameId}`);
     } catch (err) {
       console.error("[SetupSummary] Launch error:", err);
-      setLaunchError(err instanceof Error ? err.message : "Failed to sound the cannon");
+      setLaunchError("launchError");
       setIsLaunching(false);
     }
   }, [
     arenaState,
-    user,
     tributes,
     rulesState,
     rematchOf,
     validateArenaStep,
     validateTributesStep,
     setActiveTab,
-    signInAnonymously,
     router,
   ]);
 
@@ -195,10 +212,10 @@ export function SetupSummaryWorkspace() {
 
       {/* Launch Error Alert */}
       {launchError && (
-        <div className="p-4 clip-chamfer-sm bg-red-950/40 border-2 border-red-500/80 text-red-200 flex items-center gap-3">
+        <div role="alert" className="p-4 clip-chamfer-sm bg-red-950/40 border-2 border-red-500/80 text-red-200 flex items-center gap-3">
           <AlertCircle className="h-5 w-5 text-red-400 shrink-0" />
           <div className="text-xs sm:text-sm font-mono font-bold">
-            <span>{launchError}</span>
+            <span>{t(launchError)}</span>
           </div>
         </div>
       )}
@@ -492,10 +509,12 @@ export function SetupSummaryWorkspace() {
 
       {/* 4. Centered Command Action Zone at the Bottom */}
       <div className="pt-6 flex flex-col items-center justify-center space-y-4">
+        {!isPermanent && <GuestNotice className="max-w-xl text-center" />}
+
         {/* Main Launch Button */}
         <button
           type="button"
-          onClick={handleLaunchClick}
+          onClick={() => launch(false)}
           disabled={!isLaunchReady || isLaunching}
           style={{
             background: `linear-gradient(to right, ${activePalette.accentHex}, ${activePalette.highlightHex})`,
@@ -522,6 +541,7 @@ export function SetupSummaryWorkspace() {
           </Link>
         )}
       </div>
+      <ActiveGameDialog gameId={activeGameId} onClose={() => setActiveGameId(null)} onReplace={() => launch(true)} />
     </div>
   );
 }

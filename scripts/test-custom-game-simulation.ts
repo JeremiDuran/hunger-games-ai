@@ -32,6 +32,7 @@ async function main() {
     arena,
     rules: { ...DEFAULT_RULES_STATE, turnGranularity: "event_by_event" },
     tributes: BENCHMARK_TRIBUTES,
+    limits: null,
   });
   console.log(`Game ${gameId}: ${phaseResult.phaseType}, ${phaseResult.events.length} events, ${phaseResult.fallenTributeIds.length} fallen`);
 

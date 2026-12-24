@@ -108,7 +108,8 @@ Copy the shape of an existing test instead of inventing one:
 | Zod schema contracts & serializers | `src/lib/schemas/__tests__/setup.test.ts` |
 | Route handler with mocked Supabase | `src/app/api/game/[id]/phase/__tests__/route.test.ts` |
 | AI wrapper with mocked model | `src/lib/__tests__/ai.test.ts` |
-| Proxy / auth session | `src/lib/supabase/__tests__/proxy.test.ts` |
+| Pure logic of a script | `scripts/lib/__tests__/advisory-ranges.test.ts` |
+| Proxy / auth session | `src/__tests__/proxy.test.ts`, `src/lib/supabase/__tests__/session.test.ts` |
 
 Engine tests always seed the PRNG (`createPRNG(seed)`) so results are reproducible; never use `Math.random()` in tests.
 

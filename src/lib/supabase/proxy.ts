@@ -1,136 +1,100 @@
-import { createServerClient } from "@supabase/ssr";
-import { NextResponse, type NextRequest } from "next/server";
+import type { NextRequest, NextResponse } from "next/server";
 import { parseNextPath } from "@/lib/auth/next-path";
-import type { Database } from "@/types/database";
+import { logError } from "@/lib/log-error";
+import { createDataClient, createSessionAuth, type SessionAuth } from "./session";
 
-function redirectWithCookies(
-  url: URL | string,
-  sourceResponse: NextResponse
-): NextResponse {
-  const redirectResponse = NextResponse.redirect(url);
-  sourceResponse.cookies.getAll().forEach((cookie) => {
-    redirectResponse.cookies.set(cookie);
-  });
-  return redirectResponse;
+interface Visitor {
+  id: string;
+  isGuest: boolean;
 }
 
-export async function updateSession(
-  request: NextRequest,
-  initialResponse?: NextResponse
-) {
-  const response =
-    initialResponse ??
-    NextResponse.next({
-      request,
-    });
+/** Unverified, so only good for deciding whether the token is out of date. */
+function tokenSaysGuest(accessToken: string): boolean {
+  const claims: { is_anonymous?: boolean } = JSON.parse(
+    Buffer.from(accessToken.split(".")[1], "base64url").toString()
+  );
+  return claims.is_anonymous === true;
+}
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabasePublishableKey =
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-
-  if (!supabaseUrl || !supabasePublishableKey) {
-    return response;
-  }
-
-  const supabase = createServerClient<Database>(supabaseUrl, supabasePublishableKey, {
-    cookies: {
-      getAll() {
-        return request.cookies.getAll();
-      },
-      setAll(cookiesToSet, headers) {
-        cookiesToSet.forEach(({ name, value }) =>
-          request.cookies.set(name, value)
-        );
-        cookiesToSet.forEach(({ name, value, options }) =>
-          response.cookies.set(name, value, options)
-        );
-        if (headers) {
-          Object.entries(headers).forEach(([key, value]) =>
-            response.headers.set(key, value)
-          );
-        }
-      },
-    },
-  });
-
-  // IMPORTANT: Calling getUser refreshes expired auth tokens
+/** Asks Supabase Auth who the visitor is, which also renews an expired session. */
+async function getVisitor(auth: SessionAuth): Promise<Visitor | null> {
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await auth.getUser();
+  if (!user) return null;
 
-  const pathname = request.nextUrl.pathname;
-  // Normalize pathname to ignore locale prefix for route matching
-  const pathnameWithoutLocale =
-    pathname.replace(/^\/(?:en|es)(?=\/|$)/, "") || "/";
-  const localePrefix = pathname.startsWith("/es") ? "/es" : "";
-
-  // 1. Permanent-Only Routes: /profile, /archives, /presets
-  const isPermanentOnlyRoute =
-    pathnameWithoutLocale.startsWith("/profile") ||
-    pathnameWithoutLocale.startsWith("/archives") ||
-    pathnameWithoutLocale.startsWith("/presets");
-
-  if (isPermanentOnlyRoute) {
-    const isPermanent = Boolean(user && !user.is_anonymous);
-    if (!isPermanent) {
-      const loginUrl = new URL(`${localePrefix}/login`, request.url);
-      loginUrl.searchParams.set("next", pathname);
-      return redirectWithCookies(loginUrl, response);
-    }
+  // A guest can confirm their email on another device. Until it is renewed, the token here still says "guest",
+  // and the database rules read the token.
+  if (!user.is_anonymous) {
+    const { data } = await auth.getSession();
+    if (data.session && tokenSaysGuest(data.session.access_token)) await auth.refreshSession();
   }
-
-  // 2. If already logged in as a permanent user, visiting /login can redirect to /lobby
-  if (pathnameWithoutLocale === "/login") {
-    const isPermanent = Boolean(user && !user.is_anonymous);
-    if (isPermanent) {
-      const nextPath = parseNextPath(request.nextUrl.searchParams.get("next"));
-      return redirectWithCookies(new URL(`${localePrefix}${nextPath}`, request.url), response);
-    }
-  }
-
-  // 3. Landing page root "/": route active sessions directly to their respective hubs
-  if (pathnameWithoutLocale === "/") {
-    if (user) {
-      if (user.is_anonymous) {
-        // Guest user can only have 1 game -> redirect to its gamehub (or /setup if no game created yet)
-        let guestGameId: string | null = null;
-        try {
-          const { data: guestGame } = await supabase
-            .from("games")
-            .select("id")
-            .eq("user_id", user.id)
-            .order("created_at", { ascending: false })
-            .limit(1)
-            .maybeSingle();
-
-          if (guestGame?.id) {
-            guestGameId = guestGame.id;
-          }
-        } catch {
-          // Gracefully fallback to setup on query error
-        }
-
-        if (guestGameId) {
-          return redirectWithCookies(
-            new URL(`${localePrefix}/game/${guestGameId}/hub`, request.url),
-            response
-          );
-        }
-
-        return redirectWithCookies(
-          new URL(`${localePrefix}/setup`, request.url),
-          response
-        );
-      } else {
-        // Permanent user: direct to Capitol lobby
-        return redirectWithCookies(
-          new URL(`${localePrefix}/lobby`, request.url),
-          response
-        );
-      }
-    }
-  }
-
-  return response;
+  return { id: user.id, isGuest: user.is_anonymous ?? false };
 }
 
+async function getLandingPath(auth: SessionAuth, visitor: Visitor): Promise<string> {
+  if (!visitor.isGuest) return "/lobby";
+
+  const { data: game, error } = await createDataClient(auth)
+    .from("games")
+    .select("id")
+    .eq("user_id", visitor.id)
+    .is("deleted_at", null)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) logError("[proxy] Could not find the guest's game", error);
+  return game ? `/game/${game.id}/hub` : "/setup";
+}
+
+/** Early redirects, to spare the visitor a page that would send them away. Pages and actions check access themselves. */
+async function getRedirect(request: NextRequest, auth: SessionAuth, visitor: Visitor | null): Promise<string | null> {
+  const { pathname, searchParams } = request.nextUrl;
+  const path = pathname.replace(/^\/(?:en|es)(?=\/|$)/, "") || "/";
+  const isUnder = (route: string) => path === route || path.startsWith(`${route}/`);
+
+  const needsAccount = isUnder("/archives") || isUnder("/presets");
+  if ((needsAccount && visitor?.isGuest !== false) || (isUnder("/profile") && !visitor)) {
+    return `/login?${new URLSearchParams({ next: pathname })}`;
+  }
+  if (path === "/login" && visitor?.isGuest === false) return parseNextPath(searchParams.get("next"));
+  if (path === "/" && visitor) return getLandingPath(auth, visitor);
+  return null;
+}
+
+/**
+ * Renews the session and says where the visitor should go instead, if anywhere.
+ * Call it before anything copies the request headers: it puts the renewed session in them for the page.
+ */
+export async function updateSession(request: NextRequest) {
+  const saves: ((response: NextResponse) => void)[] = [];
+
+  const auth = createSessionAuth(
+    {
+      getAll: () => request.cookies.getAll(),
+      setAll(cookiesToSet, headers) {
+        cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+        saves.push((response) => {
+          cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+          // They keep shared caches from storing a response that carries someone's session.
+          Object.entries(headers).forEach(([key, value]) => response.headers.set(key, value));
+        });
+      },
+    },
+    request.headers
+  );
+
+  const visitor = await getVisitor(auth);
+  const redirectPath = await getRedirect(request, auth, visitor);
+  const localePrefix = /^\/es(?=\/|$)/.test(request.nextUrl.pathname) ? "/es" : "";
+
+  return {
+    redirectTo: redirectPath === null ? null : new URL(`${localePrefix}${redirectPath}`, request.url),
+    /** Every response must carry the renewed session: the old one stops working. */
+    saveSession(response: NextResponse) {
+      saves.forEach((save) => save(response));
+      return response;
+    },
+  };
+}

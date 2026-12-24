@@ -15,6 +15,7 @@ import {
 import {
   CATACLYSM_BASE_DAMAGE,
   CATACLYSM_DAMAGE_MULTIPLIER,
+  MAX_KNOWN_NPCS,
 } from "../constants";
 import {
   synthesizeArenaCataclysm,
@@ -74,7 +75,8 @@ export class NpcOverloadResolver implements BasePhaseResolver {
       settings.customNpcs = [];
     }
     for (const item of themedNpcBatch) {
-      if (!settings.customNpcs.some((c) => c.name === item.name)) {
+      const isKnown = settings.customNpcs.some((c) => c.name === item.name);
+      if (!isKnown && settings.customNpcs.length < MAX_KNOWN_NPCS) {
         settings.customNpcs.push(item);
       }
     }

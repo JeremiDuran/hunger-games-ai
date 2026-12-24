@@ -42,6 +42,33 @@ export function createDevVisitor(): DbClient {
   return createClient<Database>(devUrl(), requireEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"), CLIENT_OPTIONS);
 }
 
+/**
+ * Creates a temporary account and signs `visitor` in to it. No email is sent, and nobody ever sees its password.
+ * Always delete it again with `deleteTestUser`.
+ */
+export async function signInTestMember(admin: DbClient, visitor: DbClient): Promise<string> {
+  const email = `test-${crypto.randomUUID()}@example.com`;
+  const password = crypto.randomUUID();
+  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  if (error) throw new Error(`Could not create the temporary account: ${error.message}`);
+
+  const signIn = await visitor.auth.signInWithPassword({ email, password });
+  if (signIn.error) {
+    await deleteTestUser(admin, data.user.id);
+    throw new Error(`Could not sign in to the temporary account: ${signIn.error.message}`);
+  }
+  return data.user.id;
+}
+
+/** Deletes a temporary user with its games. Usage records outlive their user, so they go first. */
+export async function deleteTestUser(admin: DbClient, userId: string) {
+  const ledger = await admin.from("usage_ledger").delete().eq("user_id", userId);
+  const { error } = await admin.auth.admin.deleteUser(userId);
+  if (error || ledger.error) {
+    throw new Error(`CLEANUP FAILED for user ${userId}: ${(error ?? ledger.error)?.message}`);
+  }
+}
+
 /** The account that owns the games these scripts keep for inspection. */
 export async function findGamemakerId(admin: DbClient): Promise<string> {
   const email = requireEnv("ADMIN_EMAIL").toLowerCase();
@@ -116,7 +143,7 @@ export async function narrateEvent(admin: DbClient, event: Tables<"game_phase_ev
   if (!narrative) throw new Error(`Event ${event.id} does not exist`);
 
   const result = await generateNarrativeWithMetadata(narrative.request);
-  if (!result.isFallback) await saveNarrative(admin, ref, result.text);
+  if (!result.isFallback) await saveNarrative(admin, ref, { text: result.text, model: result.modelId });
 
   const source = result.isFallback ? `${result.modelId}, not saved` : result.modelId;
   console.log(`   [#${event.event_order} ${event.event_category} | ${source}] ${result.text}`);

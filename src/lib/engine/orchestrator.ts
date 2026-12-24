@@ -13,6 +13,7 @@ import {
 import { createPRNG, PRNG } from "./prng";
 import { getPhaseResolver } from "./phases";
 import {
+  STALEMATE_PHASE_ORDER,
   FEAST_MIN_LIVING_TRIBUTES,
   FEAST_EARLIEST_DAY,
   FEAST_HARD_CAP_DAY,
@@ -363,6 +364,11 @@ export function computeNextPhaseStep(params: ComputePhaseStepParams): {
       : gameState.settings.enableBloodbath
       ? gameState.phaseOrder % 2 === 0
       : gameState.phaseOrder % 2 === 1;
+
+  // The Gamemakers end a stalemate with one cataclysm after another, whatever the hazard settings say.
+  if (gameState.phaseOrder >= STALEMATE_PHASE_ORDER) {
+    return { nextPhaseType: "cataclysm", nextDayNumber: gameState.currentDay + (wasDaytime ? 0 : 1) };
+  }
 
   // =========================================================================
   // Case A: Daytime Phase Just Concluded -> Transition to Nighttime Slot

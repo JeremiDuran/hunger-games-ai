@@ -2,6 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 import { PRESET_KINDS, presetDraftSchemas, type NewPreset, type PresetKind } from "@/lib/schemas/presets";
+import { logError } from "@/lib/log-error";
 import { createClient } from "@/lib/supabase/server";
 import type { SetupDraft } from "@/types/setup";
 
@@ -62,7 +63,7 @@ export async function loadPreset(presetId: string): Promise<SavedPreset | null> 
   const kind = presetKindSchema.parse(data.kind);
   const draft = presetDraftSchemas[kind].safeParse(data.payload);
   if (!draft.success) {
-    console.error("[presets] Saved preset is no longer valid", { presetId }, draft.error);
+    logError("[presets] Saved preset is no longer valid", draft.error, { presetId });
     return null;
   }
   return { kind, name: data.name, draft: draft.data };

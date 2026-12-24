@@ -20,9 +20,7 @@ The **Live Arena View (`/game/[id]`)** is the centerpiece of the Hunger Games AI
 
 ## 2. Layout & Wireframe Specification
 
-The interface follows the focused wireframe layout illustrated below:
-
-![Live Arena Wireframe Layout](C:/Users/Herob/.gemini/antigravity/brain/97a5720d-3b65-47ff-9f57-b971f7f95341/.user_uploaded/media_1788210740759.png)
+The interface follows this focused wireframe:
 
 ```
 +-----------------------------------------------------------------------------------------------+
@@ -234,7 +232,7 @@ sequenceDiagram
     participant User as Gamemaker Client (/game/[id])
     participant Engine as Engine Route (/api/game/[id]/phase)
     participant DB as Supabase Postgres
-    participant AI as Narrative AI (/api/narrative)
+    participant AI as Narrative route (…/events/[eventId]/narrative)
 
     User->>Engine: POST /api/game/[id]/phase (Advance Phase)
     Note over Engine: 1. Fetch alive tributes & game settings<br/>2. Procedural engine (in TypeScript) pairs tributes & resolves encounters<br/>3. Compute deterministic outcomes (deaths, loot, HP/Sanity deltas)
@@ -243,11 +241,11 @@ sequenceDiagram
     Engine-->>User: Return structured Phase & Event list
 
     loop For each event (or batched)
-        User->>AI: POST /api/narrative (Event state + tribute traits + arena lore)
+        User->>AI: POST /api/game/[id]/events/[eventId]/narrative (no body)
+        AI->>DB: Read the event, count the request against the limits
         AI-->>User: Stream real-time flavor narrative
+        AI->>DB: Save `game_phase_events.narrative_text`
     end
-
-    User->>DB: Update `game_phase_events.narrative_text` (Cache generated text)
 ```
 
 ---
@@ -264,4 +262,4 @@ sequenceDiagram
 4. **Victory Trigger**:
    - **Sole Victor**: $\le 1$ tribute remains alive.
    - **District Duo Twist**: Exactly 2 tributes remain alive and share the same `district` number (if `victory_condition === 'district_duo_twist'`).
-   - When victory is triggered, `games.status` is set to `'finished'`, `games.winner_id` is assigned, and the user is offered a transition to `/game/[id]/summary`.
+   - When victory is triggered, `games.status` is set to `'finished'`, `games.winner_id` is assigned, and the user is offered a transition to `/game/[id]/hub`.

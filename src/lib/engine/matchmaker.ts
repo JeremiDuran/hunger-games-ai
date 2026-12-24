@@ -14,9 +14,8 @@ import {
   EventCategory,
   MatchmakerContext,
   MatchmakerPartitionResult,
-  CustomNPC,
 } from "./types";
-import { synthesizeSingleNpcFromDescription } from "./thematics/npc-generator";
+import { pickArenaNpc } from "./thematics/npc-generator";
 import {
   getTributeAlliance,
   calculateTributeAffinity,
@@ -849,35 +848,6 @@ function buildEncounterFormation(params: BuildFormationParams): EncounterSlotFor
 // Helper: NPC Generation Evaluation
 // ==========================================
 
-function resolveThematicMuttNpc(params: {
-  settings: MatchmakerContext["settings"];
-  arenaName?: string;
-  arenaDescription?: string;
-  prng: PRNG;
-}): CustomNPC {
-  const { settings, arenaName, arenaDescription, prng } = params;
-  const customNpcs = settings.customNpcs ?? [];
-
-  // 50% chance to pull from existing custom npcs (if available)
-  if (customNpcs.length > 0 && prng.nextBoolean(0.5)) {
-    return prng.pickOne(customNpcs);
-  }
-
-  // Otherwise (or if empty), create a single NPC using arena description
-  const newNpc = synthesizeSingleNpcFromDescription({
-    arenaName,
-    arenaDescription,
-    prng,
-    existingNames: customNpcs.map((n) => n.name),
-  });
-
-  if (!settings.customNpcs) {
-    settings.customNpcs = [];
-  }
-  settings.customNpcs.push(newNpc);
-  return newNpc;
-}
-
 function evaluateNPCGeneration(params: BuildFormationParams): NPCCombatant[] {
   const { phaseType, totalAliveCount, settings, prng, arenaName, arenaDescription } = params;
 
@@ -893,7 +863,7 @@ function evaluateNPCGeneration(params: BuildFormationParams): NPCCombatant[] {
     settings.muttationTiming === "climax_only" &&
     totalAliveCount <= CLIMAX_MUTTATION_TRIGGER_COUNT
   ) {
-    const mutt = resolveThematicMuttNpc({ settings, arenaName, arenaDescription, prng });
+    const mutt = pickArenaNpc({ settings, arenaName, arenaDescription, prng });
     npcs.push({
       id: `npc-climax-${prng.nextInt(100, 999)}`,
       name: `Alpha ${mutt.name}`,
@@ -911,7 +881,7 @@ function evaluateNPCGeneration(params: BuildFormationParams): NPCCombatant[] {
   ) {
     const muttProb = phaseType === "night" ? 0.45 : 0.15;
     if (prng.nextBoolean(muttProb)) {
-      const mutt = resolveThematicMuttNpc({ settings, arenaName, arenaDescription, prng });
+      const mutt = pickArenaNpc({ settings, arenaName, arenaDescription, prng });
       npcs.push({
         id: `npc-mutt-${prng.nextInt(100, 999)}`,
         name: mutt.name,

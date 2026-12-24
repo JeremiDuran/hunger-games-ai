@@ -20,16 +20,16 @@ For APIs not covered here, read the next-intl docs (https://next-intl.dev/docs) 
 | `src/i18n/routing.ts` | `defineRouting({ locales: ["en", "es"], defaultLocale: "en", localePrefix: "as-needed" })` + exported `Locale` type |
 | `src/i18n/request.ts` | `getRequestConfig` — reads the locale from `next/root-params` (or an explicit override), 404s unknown locales, loads `src/messages/${locale}.json` |
 | `src/i18n/navigation.ts` | Locale-aware `Link`, `redirect`, `usePathname`, `useRouter`, `getPathname` |
-| `src/proxy.ts` | Next 16 **proxy** (replaces `middleware.ts`): runs `createMiddleware(routing)`, then the Supabase session update |
+| `src/proxy.ts` | Next 16 **proxy** (replaces `middleware.ts`): sets the content security policy, updates the Supabase session, then runs `createMiddleware(routing)` |
 | `next.config.ts` | `createNextIntlPlugin("./src/i18n/request.ts")` |
-| `src/app/[locale]/layout.tsx` | Root layout: `generateStaticParams`, `getLocale()` for `<html lang>`, wraps in `NextIntlClientProvider` |
+| `src/app/[locale]/layout.tsx` | Root layout: `getLocale()` for `<html lang>`, reads the signed-in viewer (so every page is rendered per request), wraps in `NextIntlClientProvider` |
 | `src/types/global.d.ts` | Message key typing (see §6) |
 
 All routes live under `src/app/[locale]/`. API routes (`src/app/api/`) are excluded from the proxy matcher.
 
 ## 2. Messages
 
-- Top-level namespaces in `en.json`: `common`, `a11y`, `theme`, `landing`, `auth`, `lobby`, `disclaimer`, `setup`, `arena`, `gamehub`. Add keys to the namespace of the feature; create a new namespace only for a new route/feature.
+- Top-level namespaces in `en.json`: `common`, `a11y`, `theme`, `landing`, `auth`, `lobby`, `disclaimer`, `setup`, `arena`, `gamehub`, `archives`, `presets`, `profile`, `privacy`. Add keys to the namespace of the feature; create a new namespace only for a new route/feature.
 - **`en.json` is the source of truth.** Every key added to `en.json` must be added to `es.json` in the same change (translate it; don't leave English in `es.json` unless it's a proper noun).
 - Keys are camelCase and describe meaning, not position: `setup.tributes.addButton`, not `setup.button3`.
 - Use ICU syntax for interpolation, plurals and selects — never string concatenation:
@@ -57,7 +57,7 @@ import { useTranslations } from "next-intl";
 const t = useTranslations("arena");
 ```
 
-- Never use `setRequestLocale` or `requestLocale` (deprecated). Server Components get the locale from `next/root-params` automatically, including for static rendering; call `getLocale()` when you need its value.
+- Never use `setRequestLocale` or `requestLocale` (deprecated). Server Components get the locale from `next/root-params` automatically; call `getLocale()` when you need its value.
 - Route handlers and server actions cannot read root params: pass the locale explicitly, e.g. `getTranslations({ locale, namespace })`.
 - **Metadata** must be translated too — use `generateMetadata` with `getTranslations(namespace)`, not a static `metadata` export with English text.
 - Navigation: import `Link`/`redirect`/`useRouter` from `@/i18n/navigation`, never from `next/link` / `next/navigation` (they drop the locale).

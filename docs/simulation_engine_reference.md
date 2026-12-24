@@ -3,7 +3,7 @@
 > **Document Status**: Authoritative Technical & Gameplay Engine Specification  
 > **Last Updated**: 2026-09-02  
 > **Target Audience**: AI Agents, Backend Developers, Game Designers  
-> **Code Location**: [`src/lib/engine/`](file:///c:/jj_projects/hg-ai/src/lib/engine)  
+> **Code Location**: [`src/lib/engine/`](../src/lib/engine)  
 > **Related Documents**: [`event_system_and_simulation_engine.md`](./event_system_and_simulation_engine.md), [`database_schema.md`](./database_schema.md), [`simulation_rules_and_customizations.md`](./simulation_rules_and_customizations.md), [`live_arena_design.md`](./live_arena_design.md)
 
 ---
@@ -13,7 +13,7 @@
 The Hunger Games AI simulation engine is a **purely deterministic procedural state machine** written in TypeScript. It computes all arena events, combat outcomes, tribute biometrics, inventory transactions, alliance pacts, and fatalities in memory.
 
 ### Core Architectural Axioms
-1. **The LLM Never Decides Outcomes**: Large Language Models act strictly as sensory broadcasters and storytellers (`/api/narrative`). All combat rolls, item loot, wounds, alliances, and deaths are calculated mathematically before any AI call is triggered.
+1. **The LLM Never Decides Outcomes**: Large Language Models act strictly as sensory broadcasters and storytellers (`src/lib/ai.ts`). All combat rolls, item loot, wounds, alliances, and deaths are calculated mathematically before any AI call is triggered.
 2. **Deterministic Reproducibility via PRNG**: Given the same match seed, game settings, and initial tribute roster, every phase advances through identical encounters, rolls, and outcomes.
 3. **Slot-Constrained Mathematical Partitions**: Every encounter strictly bounds tributes to $[1, 4]$ and environmental NPCs/hazards to $[0, 2]$.
 4. **Zero-Residue Persistence Protocol**: In tests and simulation benchmarks, test matches are created, executed, and unconditionally cleaned up in a `finally` block to prevent lingering database state.
@@ -40,7 +40,7 @@ flowchart TD
     subgraph Output ["3. Persisted Outcome"]
         PR["EnginePhaseResult (Events, Fallen, Updated Tributes, Victory)"]
         DB["Postgres (tributes, game_phases, game_phase_events, game_alliances)"]
-        AI["AI Storyteller Payload (/api/narrative)"]
+        AI["AI Storyteller Payload (src/lib/ai.ts)"]
     end
 
     Inputs --> Matchmaker
@@ -54,28 +54,28 @@ flowchart TD
 
 ## 2. Engine Module Directory & Architecture Map
 
-All simulation code is isolated within [`src/lib/engine/`](file:///c:/jj_projects/hg-ai/src/lib/engine):
+All simulation code is isolated within [`src/lib/engine/`](../src/lib/engine):
 
 | File / Subdirectory | Purpose & Primary Exports | Key Responsibilities |
 | :--- | :--- | :--- |
-| [`index.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/index.ts) | Public API barrel export | Re-exports all domain types, resolvers, adapters, biometrics, and PRNG. |
-| [`types.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/types.ts) | Engine Domain Types | `EngineTribute`, `EngineGameState`, `EnginePhaseResult`, `EngineEventOutcome`, `EncounterSlotFormation`. |
-| [`constants.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/constants.ts) | Numerical Constants & Thresholds | Gauge thresholds, lethality multipliers, alliance limits, sponsor drop rates. |
-| [`prng.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/prng.ts) | Seedable PRNG Engine | `Mulberry32PRNG`, `createPRNG`, `hashStringToSeed`, `generateDeterministicUuid`. |
-| [`biometrics.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/biometrics.ts) | Biometric State Machine | `clampBiometric`, `evaluatePhysicalTag`, `evaluateMentalTag`, `applyBiometricDelta`. |
-| [`alliances.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/alliances.ts) | Alliance & Cohesion Manager | `calculateTributeAffinity`, `calculateAllianceCohesion`, `evaluateAllianceBetrayalRisk`. |
-| [`matchmaker.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/matchmaker.ts) | Slot Partitioner & Formation Engine | `partitionTributesIntoEncounters`, `extractTributeClusters`, `generatePartitionSizes`. |
-| [`orchestrator.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/orchestrator.ts) | Master Phase Advancement | `advanceGamePhase`, `validatePhaseEventCoverage`, `assertPhaseCompleteness`. |
-| [`adapters.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/adapters.ts) | Supabase $\leftrightarrow$ Engine Converters | `dbTributeToEngine`, `engineTributeToDbUpdate`, `enginePhaseResultToDbInserts`. |
-| [`narrative-serializer.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/narrative-serializer.ts) | AI Storyteller Payload Builder | `serializeEventToNarrativePayload`, `computeParticipantRole`. |
-| [`combat/calculus.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/combat/calculus.ts) | General Combat Power & 1v1 Clash | `calculateTotalCombatPower`, `calculateWinProbability`, `resolve1v1Clash`. |
-| [`combat/lethality.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/combat/lethality.ts) | Lethality Calibration Curves | `scaleDamageByLethality`, `getCriticalFatalProbability`, `getStandoffProbability`. |
-| [`combat/phase-calculus.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/combat/phase-calculus.ts) | Specialized Encounter Resolvers | `resolveBloodbathHornClash`, `resolveNightAmbush`, `resolveHazardEncounter`. |
-| [`items/types.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/items/types.ts) | Item Domain Contracts | `EngineItem`, `ItemCategory`, `ItemTier`, `ItemLifecycleState`. |
-| [`items/buffs.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/items/buffs.ts) | Tier Multipliers & Modifiers | `calculateWeaponBonus`, `calculateArmorMitigation`, `normalizeItems`. |
-| [`items/lifecycle.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/items/lifecycle.ts) | Inventory State Transitions | `claimItem`, `stealItem`, `destroyItem`, `dropInventoryOnDeath`, `consumeItem`. |
-| [`items/synthesizer.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/items/synthesizer.ts) | Dynamic Procedural Loot Generator | `generateThematicItemsForArena`, `generateSponsorDropItem`. |
-| [`phases/`](file:///c:/jj_projects/hg-ai/src/lib/engine/phases) | Concrete Phase Implementations | `bloodbath.ts`, `day.ts`, `night.ts`, `feast.ts`, `special.ts`, `index.ts`. |
+| [`index.ts`](../src/lib/engine/index.ts) | Public API barrel export | Re-exports all domain types, resolvers, adapters, biometrics, and PRNG. |
+| [`types.ts`](../src/lib/engine/types.ts) | Engine Domain Types | `EngineTribute`, `EngineGameState`, `EnginePhaseResult`, `EngineEventOutcome`, `EncounterSlotFormation`. |
+| [`constants.ts`](../src/lib/engine/constants.ts) | Numerical Constants & Thresholds | Gauge thresholds, lethality multipliers, alliance limits, sponsor drop rates. |
+| [`prng.ts`](../src/lib/engine/prng.ts) | Seedable PRNG Engine | `Mulberry32PRNG`, `createPRNG`, `hashStringToSeed`, `generateDeterministicUuid`. |
+| [`biometrics.ts`](../src/lib/engine/biometrics.ts) | Biometric State Machine | `clampBiometric`, `evaluatePhysicalTag`, `evaluateMentalTag`, `applyBiometricDelta`. |
+| [`alliances.ts`](../src/lib/engine/alliances.ts) | Alliance & Cohesion Manager | `calculateTributeAffinity`, `calculateAllianceCohesion`, `evaluateAllianceBetrayalRisk`. |
+| [`matchmaker.ts`](../src/lib/engine/matchmaker.ts) | Slot Partitioner & Formation Engine | `partitionTributesIntoEncounters`, `extractTributeClusters`, `generatePartitionSizes`. |
+| [`orchestrator.ts`](../src/lib/engine/orchestrator.ts) | Master Phase Advancement | `advanceGamePhase`, `validatePhaseEventCoverage`, `assertPhaseCompleteness`. |
+| [`adapters.ts`](../src/lib/engine/adapters.ts) | Supabase $\leftrightarrow$ Engine Converters | `dbTributeToEngine`, `engineTributeToDbUpdate`, `enginePhaseResultToDbInserts`. |
+| [`narrative-serializer.ts`](../src/lib/engine/narrative-serializer.ts) | AI Storyteller Payload Builder | `serializeEventToNarrativePayload`, `computeParticipantRole`. |
+| [`combat/calculus.ts`](../src/lib/engine/combat/calculus.ts) | General Combat Power & 1v1 Clash | `calculateTotalCombatPower`, `calculateWinProbability`, `resolve1v1Clash`. |
+| [`combat/lethality.ts`](../src/lib/engine/combat/lethality.ts) | Lethality Calibration Curves | `scaleDamageByLethality`, `getCriticalFatalProbability`, `getStandoffProbability`. |
+| [`combat/phase-calculus.ts`](../src/lib/engine/combat/phase-calculus.ts) | Specialized Encounter Resolvers | `resolveBloodbathHornClash`, `resolveNightAmbush`, `resolveHazardEncounter`. |
+| [`items/types.ts`](../src/lib/engine/items/types.ts) | Item Domain Contracts | `EngineItem`, `ItemCategory`, `ItemTier`, `ItemLifecycleState`. |
+| [`items/buffs.ts`](../src/lib/engine/items/buffs.ts) | Tier Multipliers & Modifiers | `calculateWeaponBonus`, `calculateArmorMitigation`, `normalizeItems`. |
+| [`items/lifecycle.ts`](../src/lib/engine/items/lifecycle.ts) | Inventory State Transitions | `claimItem`, `stealItem`, `destroyItem`, `dropInventoryOnDeath`, `consumeItem`. |
+| [`items/synthesizer.ts`](../src/lib/engine/items/synthesizer.ts) | Dynamic Procedural Loot Generator | `generateThematicItemsForArena`, `generateSponsorDropItem`. |
+| [`phases/`](../src/lib/engine/phases) | Concrete Phase Implementations | `bloodbath.ts`, `day.ts`, `night.ts`, `feast.ts`, `special.ts`, `index.ts`. |
 
 ---
 
@@ -317,11 +317,13 @@ stateDiagram-v2
 
 | Phase Type | Code Resolver | Primary Focus & Distinct Mechanics |
 | :--- | :--- | :--- |
-| **`bloodbath`** | [`phases/bloodbath.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/phases/bloodbath.ts) | Day 0 Cornucopia Horn clash. High casualty potential, contested top-tier weapons, Career sweeps vs. cowardly fleeing. |
-| **`day`** | [`phases/day.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/phases/day.ts) | Daylight exploration, foraging for food/water, duels, ambushes, sponsor drops descending from the Capitol. |
-| **`night`** | [`phases/night.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/phases/night.ts) | Cold exposure penalties, campfire bonding ($+15$ sanity), stealth assassinations, and paranoid night murders. Concludes with fallen tribute cannon count. |
-| **`feast`** | [`phases/feast.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/phases/feast.ts) | Gamemaker invitation to Cornucopia with high-tier survival crates. Desperate, wounded tributes drawn into bloody clashes ($1.4\times$ damage). |
-| **`special`** | [`phases/special.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/phases/special.ts) | Capitol Gamemaker interventions: Tracker Jacker swarms, acid fog, wildfire rings, carnivorous wolf Mutts. |
+| **`bloodbath`** | [`phases/bloodbath.ts`](../src/lib/engine/phases/bloodbath.ts) | Day 0 Cornucopia Horn clash. High casualty potential, contested top-tier weapons, Career sweeps vs. cowardly fleeing. |
+| **`day`** | [`phases/day.ts`](../src/lib/engine/phases/day.ts) | Daylight exploration, foraging for food/water, duels, ambushes, sponsor drops descending from the Capitol. |
+| **`night`** | [`phases/night.ts`](../src/lib/engine/phases/night.ts) | Cold exposure penalties, campfire bonding ($+15$ sanity), stealth assassinations, and paranoid night murders. Concludes with fallen tribute cannon count. |
+| **`feast`** | [`phases/feast.ts`](../src/lib/engine/phases/feast.ts) | Gamemaker invitation to Cornucopia with high-tier survival crates. Desperate, wounded tributes drawn into bloody clashes ($1.4\times$ damage). |
+| **`special`** | [`phases/special.ts`](../src/lib/engine/phases/special.ts) | Capitol Gamemaker interventions: Tracker Jacker swarms, acid fog, wildfire rings, carnivorous wolf Mutts. |
+
+**Stalemates**: after phase 40 (`STALEMATE_PHASE_ORDER`), every phase is a `cataclysm`, whatever the hazard settings say. Without it, the last allies can go on forever: they do not fight each other, and sponsors heal them faster than anything hurts them.
 
 ### 8.2 Victory Condition Evaluator
 At the conclusion of every phase, `orchestrator.ts` evaluates the remaining alive tributes:
@@ -333,7 +335,7 @@ At the conclusion of every phase, `orchestrator.ts` evaluates the remaining aliv
 
 ## 9. Database Persistence & RLS Adapters
 
-All database operations are mediated by [`src/lib/engine/adapters.ts`](file:///c:/jj_projects/hg-ai/src/lib/engine/adapters.ts):
+All database operations are mediated by [`src/lib/engine/adapters.ts`](../src/lib/engine/adapters.ts):
 
 ### 9.1 Mapping Contracts
 * **`dbTributeToEngine`**: Maps Supabase row `Tables<"tributes">` to `EngineTribute`. Safely parses JSONB `stats` and `inventory`.
@@ -351,9 +353,9 @@ The orchestrator strictly enforces that **every living tribute must have an even
 
 ---
 
-## 10. AI Storyteller Serialization (`/api/narrative`)
+## 10. AI Storyteller Serialization (`src/lib/ai.ts`)
 
-The engine outputs structured events that serialize directly into the `/api/narrative` Zod schema:
+The engine outputs structured events that serialize directly into the `NarrativeRequest` schema:
 
 ```json
 {

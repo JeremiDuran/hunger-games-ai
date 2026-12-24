@@ -1,13 +1,14 @@
 /**
  * Live check of game saves and database permissions against Supabase DEV, using the same save code as the app.
  *
- * Plays the canonical 26-tribute benchmark to the end as a temporary guest user. No LLM calls.
- * The guest user and every game it owns are always deleted afterwards.
+ * Plays the canonical 26-tribute benchmark to the end as a temporary account. No LLM calls.
+ * The account and every game it owns are always deleted afterwards.
  *
  * Usage: npx tsx scripts/test-game-history.ts
  */
 
 import assert from "node:assert/strict";
+import { GUEST_GAME_LIMITS } from "../src/config/limits";
 import { advanceAndSavePhase, createAndSaveGame, GameWriteError, runPhase } from "../src/lib/persistence/game-writes";
 import { loadEventNarrative, saveNarrative } from "../src/lib/persistence/narratives";
 import { DEFAULT_RULES_STATE } from "../src/lib/schemas/setup";
@@ -17,8 +18,10 @@ import {
   BENCHMARK_TRIBUTES,
   createDevAdmin,
   createDevVisitor,
+  deleteTestUser,
   loadGame as loadGameWith,
   loadPhaseEvents,
+  signInTestMember,
 } from "./lib/dev-games";
 
 const MAX_PHASES = 60;
@@ -97,7 +100,7 @@ async function checkSaveSafety(userId: string, gameId: string) {
 
   const args = { p_user_id: userId, ...dbArgs };
   const commit = await player.rpc("commit_game_phase", { p_game_id: gameId, ...args });
-  const create = await player.rpc("create_game", { p_game: {}, p_roster: [], ...args });
+  const create = await player.rpc("create_game", { p_game: {}, p_roster: [], p_limits: {}, ...args });
   assert.equal(commit.error?.code, "42501");
   assert.equal(create.error?.code, "42501");
   pass("a signed-in user cannot call the server-only functions");
@@ -155,17 +158,23 @@ async function checkLockdown(userId: string, gameId: string) {
       rules: DEFAULT_RULES_STATE,
       tributes: BENCHMARK_TRIBUTES,
       rematchOf: gameId,
+      limits: GUEST_GAME_LIMITS,
     });
     assert.equal((await loadGameWith(stranger, copyId)).game.rematch_of, null);
     pass("another user can neither see nor rename the game, nor link a rematch to it");
+
+    const ownRenamed = await stranger.from("games").update({ title: "Guest title" }).eq("id", copyId).select("id").throwOnError();
+    assert.deepEqual(ownRenamed.data, []);
+    const preset = { user_id: data.user.id, kind: "arena", name: "Guest preset", payload: {} };
+    assert.equal((await stranger.from("user_presets").insert(preset)).error?.code, "42501");
+    pass("a guest can neither rename games nor save presets");
   } finally {
-    const { error: cleanupError } = await admin.auth.admin.deleteUser(data.user.id);
-    if (cleanupError) throw new Error(`CLEANUP FAILED for guest ${data.user.id}: ${cleanupError.message}`);
+    await deleteTestUser(admin, data.user.id);
   }
 
   const ref = { gameId, eventId: event.id };
-  await saveNarrative(admin, ref, "First text.");
-  await saveNarrative(admin, ref, "Second text.");
+  await saveNarrative(admin, ref, { text: "First text.", model: "test" });
+  await saveNarrative(admin, ref, { text: "Second text.", model: "test" });
   const [saved] = await loadPhaseEvents(player, phases[0].id);
   assert.equal(saved.narrative_text, "First text.");
   pass("the server saves a narrative once and never overwrites it");
@@ -239,6 +248,7 @@ async function createRematch(userId: string, gameId: string) {
     rules: draft.rules,
     tributes: draft.tributes.tributes,
     rematchOf: gameId,
+    limits: null,
   });
   const { data: listed } = await player.rpc("list_game_archive").throwOnError();
   assert.equal(listed.find((row) => row.id === rematchId)?.rematch_title, game.title);
@@ -250,8 +260,9 @@ async function createRematch(userId: string, gameId: string) {
 async function checkPresetRules(userId: string) {
   const preset = (name: string) => ({ user_id: userId, kind: "arena", name, payload: {} });
 
-  const asGuest = await player.from("user_presets").insert(preset("Guest preset"));
-  assert.equal(asGuest.error?.code, "42501");
+  const saved = await player.from("user_presets").insert(preset("Saved by the player"));
+  assert.equal(saved.error, null);
+  await player.from("user_presets").delete().eq("user_id", userId).throwOnError();
 
   await admin.from("user_presets").insert(preset("Lava")).throwOnError();
   assert.equal((await admin.from("user_presets").insert(preset("LAVA"))).error?.code, "23505");
@@ -260,7 +271,7 @@ async function checkPresetRules(userId: string) {
 
   await admin.from("user_presets").insert(Array.from({ length: 49 }, (_, i) => preset(`Preset ${i}`))).throwOnError();
   assert.equal((await admin.from("user_presets").insert(preset("One too many"))).error?.code, "PT409");
-  pass("guests cannot save presets; names are unique, size and number are limited");
+  pass("an account can save presets; names are unique, size and number are limited");
 }
 
 /** Only a game that is already in the trash can be deleted for good. */
@@ -352,9 +363,7 @@ async function checkFinishedGame(gameId: string) {
 }
 
 async function main() {
-  const { data, error } = await player.auth.signInAnonymously();
-  if (error || !data.user) throw new Error(`Could not create the temporary guest: ${error?.message}`);
-  const userId = data.user.id;
+  const userId = await signInTestMember(admin, player);
 
   try {
     await checkArchivePaging(userId);
@@ -364,7 +373,13 @@ async function main() {
     let sawMutt = false;
     for (let round = 1; round <= MAX_GAMES && !sawMutt; round++) {
       console.log(`Game ${round}`);
-      const { gameId } = await createAndSaveGame(admin, { userId, arena, rules: DEFAULT_RULES_STATE, tributes: BENCHMARK_TRIBUTES });
+      const { gameId } = await createAndSaveGame(admin, {
+        userId,
+        arena,
+        rules: DEFAULT_RULES_STATE,
+        tributes: BENCHMARK_TRIBUTES,
+        limits: null,
+      });
       const { settings } = (await loadGame(gameId)).game;
       if (round === 1) {
         await checkSaveSafety(userId, gameId);
@@ -386,15 +401,14 @@ async function main() {
     pass("a game with new mutts is saved through to its finish");
   } finally {
     // Deleting the user cascades to its games and everything in them.
-    const { error: cleanupError } = await admin.auth.admin.deleteUser(userId);
-    if (cleanupError) throw new Error(`CLEANUP FAILED for guest ${userId}: ${cleanupError.message}`);
+    await deleteTestUser(admin, userId);
     const { count } = await admin
       .from("games")
       .select("id", { count: "exact", head: true })
       .eq("user_id", userId)
       .throwOnError();
     assert.equal(count, 0, "no test games may remain");
-    pass("temporary guest and games removed");
+    pass("temporary account and games removed");
   }
 }
 

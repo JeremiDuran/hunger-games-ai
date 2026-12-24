@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Tables } from "@/types/database";
 import { parseDbTributeStats, parseDbInventory } from "@/lib/engine/adapters";
 import { EngineItem, ItemCategory, ItemTier } from "@/lib/engine/items/types";
@@ -9,7 +9,8 @@ import { synthesizeItem } from "@/lib/engine/items/synthesizer";
 import {
   synthesizeNpcBatchFromDescription,
 } from "@/lib/engine/thematics/npc-generator";
-import { TributeBiometrics } from "@/lib/engine/types";
+import type { TributeBiometrics, TributeStateDelta } from "@/lib/engine/types";
+import { fetchGame } from "./fetch-game";
 
 export type GameDbRow = Tables<"games">;
 export type TributeDbRow = Tables<"tributes">;
@@ -100,36 +101,20 @@ export function useGameHub(gameId: string) {
   const [rawPhases, setRawPhases] = useState<GamePhaseDbRow[]>([]);
 
   // 1. Fetch Game Telemetry
-  const loadHubData = useCallback(async () => {
-    try {
-      setIsLoading(true);
-      setHasLoadError(false);
-
-      const res = await fetch(`/api/game/${gameId}`);
-      if (!res.ok) {
-        throw new Error("Failed to connect to Capitol telemetry");
-      }
-
-      const data = await res.json();
-      setGame(data.game);
-      setRawTributes(data.tributes || []);
-      setRawAlliances(data.alliances || []);
-
-      const sortedPhases: GamePhaseDbRow[] = (data.phases || []).sort(
-        (a: GamePhaseDbRow, b: GamePhaseDbRow) => a.phase_order - b.phase_order
-      );
-      setRawPhases(sortedPhases);
-    } catch (err) {
-      console.error("[useGameHub] Telemetry error:", err);
-      setHasLoadError(true);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [gameId]);
-
   useEffect(() => {
-    loadHubData();
-  }, [loadHubData]);
+    fetchGame(gameId)
+      .then((data) => {
+        setGame(data.game);
+        setRawTributes(data.tributes);
+        setRawAlliances(data.alliances);
+        setRawPhases(data.phases);
+      })
+      .catch((err) => {
+        console.error("[useGameHub] Telemetry error:", err);
+        setHasLoadError(true);
+      })
+      .finally(() => setIsLoading(false));
+  }, [gameId]);
 
   // Map phases by id for quick lookup
   const phaseMap = useMemo(() => {
@@ -327,7 +312,7 @@ export function useGameHub(gameId: string) {
           : `Day ${p.day_number} ${p.phase_type.toUpperCase()}`;
 
       for (const ev of p.game_phase_events || []) {
-        const deltaMap = (ev.state_delta || {}) as Record<string, any>;
+        const deltaMap = (ev.state_delta || {}) as unknown as Record<string, TributeStateDelta>;
         for (const [tId, delta] of Object.entries(deltaMap)) {
           const trib = tributesMap.get(tId);
           if (!trib) continue;
@@ -430,7 +415,7 @@ export function useGameHub(gameId: string) {
 
       for (const ev of p.game_phase_events || []) {
         if (ev.event_category === "mutt" || ev.event_category === "hazard") {
-          const deltaMap = (ev.state_delta || {}) as Record<string, any>;
+          const deltaMap = (ev.state_delta || {}) as unknown as Record<string, TributeStateDelta>;
           const victims: string[] = [];
           let casualties = 0;
 
@@ -594,6 +579,5 @@ export function useGameHub(gameId: string) {
     muttThreats,
     alliancesIntel,
     navigationRoutes,
-    reload: loadHubData,
   };
 }

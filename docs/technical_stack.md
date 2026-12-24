@@ -20,7 +20,7 @@ Hunger Games AI (`hg-ai`) is built on **Next.js 16 App Router** with server-firs
 | **Internationalization** | `next-intl` 4.16 | Full multi-language support from the ground up (`src/app/[locale]/...`, `src/messages/`). |
 | **Data Validation** | Zod 4 (v4.6) | Layered validation (Defense in Depth) across client forms, route handlers, and database payloads. |
 | **Testing Framework** | Vitest 5 (native `resolve.tsconfigPaths`) | High-speed unit, schema contract, and logic test runner with TypeScript path alias support. |
-| **AI / LLM Routing** | Vercel AI SDK 7 + OpenRouter | Server-side LLM streaming for dynamic narrative generation (`src/lib/ai.ts`, `/api/narrative`, `openrouter/free` default). |
+| **AI / LLM Routing** | Vercel AI SDK 7 + OpenRouter | Server-side LLM streaming for dynamic narrative generation (`src/lib/ai.ts`). The SDK is a library, requests go straight to OpenRouter. |
 | **Payments & Tokens** *(Planned)* | Stripe (`stripe`, `@stripe/stripe-js`) | Token balance purchases and Gamemaker passes. |
 
 ---
@@ -47,11 +47,12 @@ hg-ai/
 │   │   │   └── archives/             # Capitol archives (registered members)
 │   │   ├── api/
 │   │   │   ├── auth/callback/
-│   │   │   │   └── route.ts          # Supabase OAuth PKCE exchange handler
-│   │   │   ├── game/[id]/phase/
-│   │   │   │   └── route.ts          # Deterministic procedural round engine
-│   │   │   └── narrative/
-│   │   │       └── route.ts          # Vercel AI SDK streaming flavor text
+│   │   │   │   └── route.ts          # Exchanges the code of email links for a session
+│   │   │   ├── account/export/
+│   │   │   │   └── route.ts          # All data of the user as JSON
+│   │   │   └── game/[id]/
+│   │   │       ├── phase/route.ts    # Deterministic procedural round engine
+│   │   │       └── events/[eventId]/narrative/route.ts  # Streamed story text
 │   │   ├── globals.css               # Tailwind v4 theme variables & chamfer utilities
 │   │   └── favicon.ico
 │   ├── components/
@@ -67,22 +68,22 @@ hg-ai/
 │   ├── i18n/                         # next-intl routing & navigation wrappers
 │   ├── lib/
 │   │   ├── a11y/                     # Accessibility context
-│   │   ├── auth/                     # Supabase auth context & hooks
+│   │   ├── auth/                     # Server Actions for accounts, visitor context & hooks
 │   │   ├── engine/                   # Deterministic simulation engine (combat, biometrics, matchmaking, items, PRNG)
 │   │   ├── schemas/                  # Zod validation schemas (setup, game, api)
 │   │   ├── setup/                    # Setup wizard state machine context
-│   │   ├── supabase/                 # Browser, server, and proxy Supabase clients
+│   │   ├── supabase/                 # Server, admin, and proxy Supabase clients (none in the browser)
 │   │   ├── theme-context.tsx         # Universal 5-theme visual engine
 │   │   └── utils.ts                  # Class merging (cn) & helper functions
 │   ├── messages/                     # Localization JSON dictionaries (en.json, ...)
 │   ├── types/                        # TypeScript interfaces & Supabase DB types
-│   └── proxy.ts                      # Session refresh & route protection proxy
+│   └── proxy.ts                      # Security policy, session refresh & route protection
 ├── supabase/
 │   └── migrations/                   # Versioned, reproducible SQL migrations
 ├── docs/                             # Architecture specifications & design systems
 ├── AGENTS.md                         # AI agent instructions & database environment rules
 ├── package.json                      # Dependency manifests & build scripts
-└── next.config.ts                    # Turbopack & Tailwind configuration
+└── next.config.ts                    # Security headers, Turbopack & Tailwind configuration
 ```
 
 ---
@@ -110,7 +111,7 @@ export default nextConfig;
 ### B. Dual Database Environments (Dev & Prod)
 The project connects to two distinct Supabase environments via dedicated Model Context Protocol (MCP) servers:
 - **DEV (`supabase` in `.mcp.json`)**: Full read/write access for SQL migration authoring, procedural testing, and development. Local `.env.local` points here.
-- **PROD (`supabase-hunger-games-ai-prod`)**: Strict read-only access for monitoring live logs and advisors.
+- **PROD (`supabase-hunger-games-ai-prod`)**: Strict read-only access for monitoring live logs and advisors. Not in `.mcp.json` yet.
 
 ### C. Agent Devtools MCP (`.mcp.json`)
 The `next-devtools-mcp` server provides real-time access to Next.js 16 compiler diagnostics:

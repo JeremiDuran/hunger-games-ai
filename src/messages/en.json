@@ -27,7 +27,7 @@
       "items": {
         "help": "Toggle Keyboard Shortcuts Guide",
         "escape": "Close active modal / Return to previous view",
-        "guestPlay": "Continue as Guest / Enter Local Arena",
+        "guestPlay": "Continue as Guest",
         "register": "Apply as Gamemaker / Create Account",
         "backHome": "Return to Perimeter (Home)",
         "storyForward": "Advance to next event or phase",
@@ -76,64 +76,72 @@
       "guestTier": "Zero Login Required",
       "guestTitle": "Continue as Guest",
       "guestDescription": "Jump directly into the arena without registering. Configure your first Hunger Games and experience autonomous procedural combat.",
-      "guestCta": "EXPLORE LOCAL REGISTRIES",
+      "guestCta": "ENTER AS GUEST",
       "guestLoading": "INITIALIZING GUEST SESSION..."
     },
     "announcements": {
-      "enteringGuest": "Entering local arena as guest...",
+      "enteringGuest": "Entering the arena as guest...",
       "navigatingRegister": "Navigating to Gamemaker registration..."
     }
   },
   "auth": {
+    "metaTitle": "Sign In — Hunger Games AI",
+    "modeLabel": "Sign in or register",
     "returnToPerimeter": "RETURN TO PERIMETER",
     "secureTerminal": "SECURE CAPITOL TERMINAL",
     "signinTitle": "Capitol Authorization",
     "signinSubtitle": "Enter your credentials to access stored archives & live simulations",
     "registerTitle": "Gamemaker Commission",
     "registerSubtitle": "Register permanent Panem citizenship with cloud persistence",
+    "recoverTitle": "Passphrase Recovery",
+    "recoverSubtitle": "We will email you a link to choose a new one",
+    "signinCta": "AUTHORIZE ACCESS",
+    "registerCta": "CONFIRM CITIZENSHIP",
+    "recoverCta": "SEND RECOVERY LINK",
+    "forgotPassword": "Forgot your passphrase?",
+    "backToSignin": "Back to sign in",
     "progressPreservationActive": "Progress Preservation Active",
     "progressPreservationDescription": "Registering now directly attaches credentials to your ongoing guest session, preserving your active games, presets, and tributes.",
     "tabSignin": "Sign In",
     "tabRegister": "Apply / Register",
     "usernameLabel": "Gamemaker Call-sign / Username",
+    "usernameHint": "A nickname of 3 to 30 characters. Do not use your real name.",
     "usernamePlaceholder": "e.g. SenecaCrane",
     "emailLabel": "Panem Email Address",
     "emailPlaceholder": "gamemaker@capitol.panem",
     "passwordLabel": "Security Passphrase",
-    "passwordPlaceholder": "••••••••••••",
+    "newPasswordLabel": "New Security Passphrase",
+    "passwordHint": "At least {min} characters. A few unrelated words are easy to remember and hard to guess.",
     "confirmPasswordLabel": "Confirm Security Passphrase",
-    "confirmPasswordPlaceholder": "Re-enter passphrase",
     "showPassword": "Show passphrase",
     "hidePassword": "Hide passphrase",
-    "passwordRequirements": "Passphrase Requirements:",
-    "reqMinLength": "At least 8 characters",
-    "reqUppercase": "At least one uppercase letter (A-Z)",
-    "reqLowercase": "At least one lowercase letter (a-z)",
-    "reqNumber": "At least one number (0-9)",
-    "reqSymbol": "At least one special symbol (!@#$%^&*)",
-    "strength": "Security Strength:",
-    "strengthWeak": "Weak",
-    "strengthFair": "Fair",
-    "strengthStrong": "Strong",
     "submitting": "AUTHENTICATING WITH CAPITOL...",
-    "ctaSignin": "AUTHORIZE ACCESS",
-    "ctaRegister": "CONFIRM CITIZENSHIP",
     "guestBypass": "Skip authentication and play as Guest →",
-    "footerNotice": "Hunger Games AI Protocol • PKCE Encrypted • Capitol Security Directive 14",
-    "fallbackLoading": "CONNECTING TO CAPITOL SECURE GATEWAY...",
+    "guestNotice": "By continuing you confirm that you are at least {age} years old and have read the <privacy>privacy notice</privacy>.",
+    "registerNotice": "By registering you confirm that you are at least {age} years old and have read the <privacy>privacy notice</privacy>.",
+    "privacyLink": "Privacy and legal notice",
+    "footerNotice": "Hunger Games AI Protocol • Capitol Security Directive 14",
     "messages": {
-      "callbackFailed": "Authentication callback failed. Please try signing in again.",
+      "callbackFailed": "That link has expired, was already used, or was opened in a different browser than the one that asked for it. If you were confirming your email, try signing in. Otherwise ask for a new link here.",
       "signinSuccess": "Access granted. Initializing Capitol session...",
-      "upgradeConfirmEmail": "Confirmation sent to {email}. Open the link in that email to make your account permanent — your game progress and tributes stay attached to this session.",
-      "registerSuccess": "Gamemaker credentials registered successfully! Loading command hub...",
-      "emailConflict": "An account with this email already exists. Switch to Sign In tab to access your account.",
-      "signinFailed": "Failed to sign in. Please verify your credentials.",
-      "registerFailed": "Failed to create account.",
-      "passwordMismatch": "Passphrases do not match. Please verify both fields.",
-      "passwordInvalid": "Passphrase does not satisfy all required security criteria.",
+      "confirmEmail": "If {email} can be registered, a confirmation link is on its way. Open it in this browser to finish: your games and tributes stay with you. No email? You may already have an account, so try signing in.",
+      "resetSent": "If {email} has an account, a recovery link is on its way. Open it in this browser within one hour.",
+      "signOutFailed": "You could not be signed out. Check your connection and try again.",
+      "invalid": "Please check the form and try again.",
+      "unauthorized": "Your session has ended. Please sign in again.",
+      "invalidCredentials": "The email or passphrase is not correct.",
+      "emailNotConfirmed": "Open the confirmation link in your email first, then sign in.",
+      "wrongPassword": "The current passphrase is not correct.",
+      "samePassword": "Choose a passphrase that is different from the current one.",
+      "weakPassword": "This passphrase is too easy to guess, or appeared in a known data leak. Choose another one.",
+      "rateLimited": "Too many attempts. Please wait a few minutes and try again.",
+      "failed": "Something went wrong. Please try again.",
       "emailInvalid": "Please provide a valid email address.",
-      "usernameInvalid": "Username must be 3-30 characters (alphanumeric, underscores, hyphens only).",
-      "unexpectedError": "An unexpected error occurred."
+      "usernameInvalid": "The username must have 3 to 30 letters, numbers, spaces, hyphens or underscores.",
+      "passwordRequired": "Please enter your passphrase.",
+      "passwordTooShort": "The passphrase must have at least {min} characters.",
+      "passwordTooLong": "The passphrase can take up at most {max} bytes: letters without accents count as one, emoji as four or more.",
+      "passwordMismatch": "Passphrases do not match. Please verify both fields."
     },
     "badge": {
       "guestUser": "Guest Gamemaker",
@@ -155,11 +163,10 @@
     "roleCitizen": "Capitol Citizen Clearance",
     "guestNotice": "You are operating under Guest Clearance. Sign in or register to persist simulations permanently to cloud archives.",
     "verificationPendingTitle": "Email Verification Pending",
-    "verificationPendingDesc": "A confirmation email was sent to {email}. Verify your email to secure your account and enable password recovery.",
+    "verificationPendingDesc": "A confirmation email was sent to {email}. Open its link in this browser to make your account permanent.",
     "resendVerification": "Resend Verification Email",
     "resending": "Transmitting...",
     "resendSuccess": "Verification email resent! Please check your inbox.",
-    "resendError": "Failed to resend verification email.",
     "verifiedBadge": "Verified Citizen Clearance",
     "tokensAvailable": "{count} Simulation Tokens",
     "actions": {
@@ -326,6 +333,7 @@
       "totalTributesMax": "There can be at most 48 tributes",
       "totalTributesEven": "The total number of tributes must be a multiple of two",
       "tributesCountEven": "The tribute roster capacity must be a multiple of two",
+      "avatarUrlInvalid": "Use an image address that starts with https:// and has at most 512 characters",
       "stepIncomplete": "Please resolve validation errors before advancing",
       "invalidValue": "This value is invalid"
     },
@@ -430,7 +438,7 @@
         "rulesReady": "Directives Armed",
         "allReady": "ALL PROTOCOLS VERIFIED",
         "incompleteWarning": "RESOLVE SETUP ERRORS",
-        "guestNotice": "Guest Session Active • Progress stored locally in your browser",
+        "guestNotice": "Guest Session Active • Your games are saved to a temporary guest account that only this browser can open",
         "registeredNotice": "Capitol Account Active • Cloud synchronization enabled",
         "launchCta": "SOUND THE CANNON & ENTER ARENA",
         "launching": "INITIALIZING ARENA PODS...",
@@ -471,6 +479,16 @@
       "validationErrorBanner": "One or more earlier subsystems contain incomplete or invalid configurations.",
       "launchGameCta": "SOUND THE CANNON & ENTER ARENA",
       "launchingProgress": "DEPLOYING ARENA PODS & CALIBRATING SIMULATION...",
+      "launchError": "The game could not be created. Please try again.",
+      "limitReached": "You have created the most games allowed in 24 hours. Please try again later.",
+      "storageFull": "You have reached the most games you can keep. Delete some from your archive, including the trash, and try again.",
+      "activeGame": {
+        "title": "You already have a game in progress",
+        "description": "Guests can have one unfinished game at a time. Continue it, or delete it for good and start this new one.",
+        "continue": "Continue my game",
+        "replace": "Delete it and start",
+        "cancel": "Back to setup"
+      },
       "returnLobbyCta": "Return to Gamemaker Hub",
       "compactDossierTooltip": "District {district} • {name}",
       "unnamedTribute": "Tribute {number}",
@@ -558,7 +576,10 @@
       "advanceError": "The next phase could not be saved. Nothing was lost, so you can try again.",
       "returnLobby": "Return to Lobby",
       "loadError": "This game could not be loaded."
-    }
+    },
+    "aiNotice": "Automatically generated text (AI)",
+    "builtInNotice": "Built-in text. The AI storyteller is not available right now.",
+    "interruptedNotice": "The connection broke off, so this story is incomplete. Open the game again to get the full text."
   },
   "gamehub": {
     "header": {
@@ -854,6 +875,11 @@
       "cancel": "Cancel"
     }
   },
+  "notFound": {
+    "title": "Page not found",
+    "body": "There is nothing at this address. The link may be old or misspelled.",
+    "backHome": "Back to the start"
+  },
   "gameNotFound": {
     "title": "Game not available",
     "body": "It may be in your trash, deleted, or belong to another account. If it is yours, sign in to the account that played it.",
@@ -918,5 +944,93 @@
       "title": "Your presets could not be loaded",
       "body": "They are still saved. Try again in a moment."
     }
+  },
+  "profile": {
+    "metaTitle": "Your Profile — Hunger Games AI",
+    "backToLobby": "Back to lobby",
+    "title": "Gamemaker Dossier",
+    "subtitle": "Your account, your data and your security credentials.",
+    "guestSubtitle": "You are playing as a guest. Your games belong to this browser until you register.",
+    "guestRegister": "Register to keep my games",
+    "account": {
+      "title": "Account",
+      "username": "Username",
+      "email": "Email"
+    },
+    "password": {
+      "title": "Change passphrase",
+      "description": "Your other devices will be signed out.",
+      "current": "Current passphrase",
+      "cta": "Save new passphrase",
+      "success": "Your passphrase has been changed. Your other devices have been signed out."
+    },
+    "export": {
+      "title": "Download my data",
+      "description": "One JSON file with your account, sign-ins, presets and games, including the games in the trash. Up to {limit} times a day.",
+      "cta": "Download my data"
+    },
+    "delete": {
+      "title": "Delete account",
+      "guestTitle": "Delete my data",
+      "description": "Deletes your account, presets and every game right away. This cannot be undone.",
+      "guestDescription": "Deletes your guest account and every game right away. This cannot be undone.",
+      "cta": "Delete account",
+      "guestCta": "Delete my data",
+      "confirmTitle": "Delete everything forever?",
+      "confirmDescription": "Your games cannot be recovered afterwards. Download your data first if you want to keep a copy.",
+      "password": "Your passphrase",
+      "cancel": "Cancel",
+      "confirmCta": "Delete forever"
+    }
+  },
+  "privacy": {
+    "metaTitle": "Privacy and Legal Notice — Hunger Games AI",
+    "backHome": "Back to the start",
+    "title": "Privacy and legal notice",
+    "updated": "Last updated: {date}",
+    "missingContact": "The person responsible for this app has not entered their contact details yet. The app must not be published without them.",
+    "sections": {
+      "controller": {
+        "title": "Who is responsible",
+        "body": "{controller} decides how your data is used in this app. For questions or requests about your data, write to {contact}."
+      },
+      "age": {
+        "title": "Minimum age",
+        "body": "You must be at least {age} years old to use this app. The stories describe violence between fictional characters."
+      },
+      "data": {
+        "title": "What we store",
+        "body": "<li>As a guest: a random identifier and the games you create.</li><li>With an account: also your email address, your username and a scrambled form of your passphrase, which cannot be turned back into it.</li><li>In your games: the names, descriptions, image addresses and arena texts you type, and what happens in the game.</li><li>For security: your IP address, your browser type, the times you sign in, and how many games, texts and downloads you ask for.</li>"
+      },
+      "realPeople": {
+        "title": "Do not enter real people",
+        "body": "Please use invented names. Do not type personal details about yourself or anyone else in names, descriptions or titles."
+      },
+      "purpose": {
+        "title": "Why we use it",
+        "body": "<li>To run the game and your account, as you ask us to when you play (GDPR article 6(1)(b)).</li><li>To prevent abuse, fix faults and keep the app secure, which is our legitimate interest (GDPR article 6(1)(f)).</li><li>We show no advertising, do not sell data and do not make automated decisions about you.</li>"
+      },
+      "ai": {
+        "title": "Artificial intelligence",
+        "body": "The game rules decide what happens. An AI model then writes the story. For that, we send the title of the game, the names, traits and items of the tributes, the creatures, the arena description and the event to OpenRouter, which passes them to a model provider. We do not send your email address, username or IP address. AI texts can contain mistakes, and they are fiction."
+      },
+      "recipients": {
+        "title": "Who receives it",
+        "body": "<li>Supabase: database and sign-in.</li><li>OpenRouter and the model provider it picks: the texts described above.</li><li>The company that hosts this app.</li><li>The website of any portrait you see: your browser loads the image from there, so that site sees your IP address.</li><li>Some of these companies are outside the European Union, for example in the United States.</li>"
+      },
+      "retention": {
+        "title": "How long we keep it",
+        "body": "<li>Account and games: until you delete them.</li><li>Games in the trash: {trashDays} days.</li><li>Guests who stop playing: {guestDays} days, then the guest account and its games are deleted.</li><li>Records of the games, texts and downloads you ask for: {usageDays} days.</li><li>Records of your sign-ins, with IP address and browser type: until you sign out, or {sessionDays} days after your last visit. For guests, until the guest account is deleted.</li><li>Backups can keep deleted data for a short time longer.</li>"
+      },
+      "cookies": {
+        "title": "Cookies and browser storage",
+        "body": "<li>A session cookie keeps you signed in for up to {sessionDays} days after your last visit.</li><li>A cookie remembers your language.</li><li>Your browser stores your theme and your unfinished game setup. Signing out deletes the setup.</li><li>All of these are needed for functions you ask for. There are no tracking cookies.</li>"
+      },
+      "rights": {
+        "title": "Your rights",
+        "body": "You can download or delete your data at any time in <profile>your profile</profile>, also as a guest. You can also ask us for access, correction, deletion, restriction or a copy, or object to the use of your data. If you are not satisfied, you can complain to your data protection authority."
+      }
+    },
+    "legalTitle": "Fan project"
   }
 }

@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import type { z } from "zod";
 import * as presets from "@/lib/dal/presets";
 import { getCurrentUser } from "@/lib/dal/session";
+import { logError } from "@/lib/log-error";
 import { presetIdSchema, renamePresetSchema, savePresetSchema, type SavePresetInput } from "@/lib/schemas/presets";
 
 type Refusal = "invalid" | "unauthorized" | "failed" | Exclude<presets.PresetWriteResult, "saved">;
@@ -27,7 +28,7 @@ async function runAction<Schema extends z.ZodType, Result>(
   try {
     return await action(user.id, parsed.data);
   } catch (error) {
-    console.error("[presets] Action failed", error);
+    logError("[presets] Action failed", error);
     return { ok: false, error: "failed" };
   }
 }

@@ -5,6 +5,7 @@ import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { User, Shield, Sparkles, LogOut, ChevronDown, Coins, UserPlus, Save } from "lucide-react";
 import { useAuth } from "@/lib/auth/auth-context";
+import { useSignOut } from "@/lib/auth/use-sign-out";
 import { useThemeEngine } from "@/lib/theme-context";
 
 interface AuthStatusBadgeProps {
@@ -12,20 +13,14 @@ interface AuthStatusBadgeProps {
 }
 
 export function AuthStatusBadge({ className = "" }: AuthStatusBadgeProps) {
-  const { isAuthenticated, isAnonymous, username, tokensBalance, role, signOut, isLoading } =
-    useAuth();
+  const { viewer } = useAuth();
+  const { signOut } = useSignOut();
   const { activePalette } = useThemeEngine();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const t = useTranslations("auth.badge");
 
-  if (isLoading) {
-    return (
-      <div className={`h-7 w-24 bg-muted/30 animate-pulse clip-chamfer-xs ${className}`} />
-    );
-  }
-
   // Not logged in or anonymous guest: Show only the direct Save Progress / Sign In CTA
-  if (!isAuthenticated || isAnonymous) {
+  if (!viewer || viewer.isGuest) {
     return (
       <Link
         href="/login"
@@ -41,6 +36,8 @@ export function AuthStatusBadge({ className = "" }: AuthStatusBadgeProps) {
   }
 
   // Permanent Registered User
+  const { role, tokensBalance } = viewer;
+  const username = viewer.username ?? t("roleCitizen");
   return (
     <div className={`relative inline-block ${className}`}>
       <button
@@ -112,9 +109,9 @@ export function AuthStatusBadge({ className = "" }: AuthStatusBadgeProps) {
 
             <button
               type="button"
-              onClick={async () => {
+              onClick={() => {
                 setDropdownOpen(false);
-                await signOut();
+                signOut();
               }}
               className="w-full text-left px-3 py-2 text-red-400 hover:bg-red-500/10 flex items-center gap-2 border-t border-border/60 transition-colors cursor-pointer"
             >

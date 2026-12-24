@@ -5,6 +5,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import type { GameLimits } from "@/config/limits";
 import {
   dbGameStateToEngine,
   deriveGameSeed,
@@ -16,14 +17,20 @@ import {
 import { bootstrapInitialAlliances } from "@/lib/engine/alliances";
 import { advanceGamePhase, type AdvancePhaseOutput } from "@/lib/engine/orchestrator";
 import { createPRNG } from "@/lib/engine/prng";
-import type { EngineGameState, EngineTribute, PhaseType } from "@/lib/engine/types";
+import type { EngineGameState, EngineTribute } from "@/lib/engine/types";
 import { toGameDbPayload } from "@/lib/schemas/setup";
 import type { Database, Json } from "@/types/database";
 import type { ArenaSetupState, RulesSetupState, TributeData } from "@/types/setup";
 
 type AdminClient = SupabaseClient<Database>;
 
-export type GameWriteErrorCode = "not_found" | "conflict" | "unexpected";
+export type GameWriteErrorCode =
+  | "not_found"
+  | "conflict"
+  | "active_game"
+  | "limit_reached"
+  | "storage_full"
+  | "unexpected";
 
 export class GameWriteError extends Error {
   constructor(
@@ -36,28 +43,59 @@ export class GameWriteError extends Error {
   }
 }
 
-/** Raised by the database functions in the game_history_and_atomic_saves migration. */
+/** Raised by `commit_game_phase`, `create_game` and `check_game_limits`. */
 const DB_ERROR_CODES: Record<string, GameWriteErrorCode> = {
   PT404: "not_found",
   PT409: "conflict",
+  PT423: "active_game",
+  PT429: "limit_reached",
+  PT507: "storage_full",
 };
 
 function toGameWriteError(error: { code: string; message: string }): GameWriteError {
   return new GameWriteError(DB_ERROR_CODES[error.code] ?? "unexpected", error.message, { cause: error });
 }
 
-/** JSON columns and arguments: drops `undefined` and proves the value is plain JSON. */
+/**
+ * JSON columns and arguments: drops `undefined`, proves the value is plain JSON, and replaces half characters, which
+ * Postgres would refuse.
+ */
 function toJson(value: unknown): Json {
-  return JSON.parse(JSON.stringify(value)) as Json; // JSON.parse only produces JSON values
+  const text = JSON.stringify(value, (_key, item: unknown) => (typeof item === "string" ? item.toWellFormed() : item));
+  return JSON.parse(text) as Json; // JSON.parse only produces JSON values
+}
+
+function toLimitArgs(limits: GameLimits | null, replaceUnfinished = false) {
+  return {
+    max_daily: limits?.maxDaily ?? null,
+    max_stored: limits?.maxStored ?? null,
+    max_unfinished: limits?.maxUnfinished ?? null,
+    replace_unfinished: replaceUnfinished,
+  };
+}
+
+/**
+ * Throws a `GameWriteError` when the player may not create another game. `createAndSaveGame` checks the same again:
+ * this is for refusing before any other work, such as an AI request.
+ */
+export async function checkGameLimits(
+  admin: AdminClient,
+  params: { userId: string; limits: GameLimits; replaceUnfinished: boolean }
+): Promise<void> {
+  const { error } = await admin.rpc("check_game_limits", {
+    p_user_id: params.userId,
+    p_limits: toLimitArgs(params.limits, params.replaceUnfinished),
+  });
+  if (error) throw toGameWriteError(error);
 }
 
 /**
  * Runs the next phase and prepares it for saving.
  * The engine appends new mutts to `settings.customNpcs` in place, so they are counted before it runs.
  */
-export function runPhase(gameState: EngineGameState, customPhaseType?: PhaseType) {
+export function runPhase(gameState: EngineGameState) {
   const knownNpcCount = gameState.settings.customNpcs?.length ?? 0;
-  const output = advanceGamePhase({ gameState, customPhaseType });
+  const output = advanceGamePhase({ gameState });
   return { ...output, dbArgs: toPhaseArgs(output, knownNpcCount) };
 }
 
@@ -101,9 +139,9 @@ function toSavedPhaseId(phaseId: string | null | undefined, currentPhaseId: stri
 /** Runs and saves the next phase of an existing game. */
 export async function advanceAndSavePhase(
   admin: AdminClient,
-  params: { userId: string; gameState: EngineGameState; customPhaseType?: PhaseType }
+  params: { userId: string; gameState: EngineGameState }
 ): Promise<AdvancePhaseOutput> {
-  const { phaseResult, nextGameState, dbArgs } = runPhase(params.gameState, params.customPhaseType);
+  const { phaseResult, nextGameState, dbArgs } = runPhase(params.gameState);
 
   const { error } = await admin.rpc("commit_game_phase", {
     p_user_id: params.userId,
@@ -123,6 +161,10 @@ export interface NewGameInput {
   /** The game this one replays. */
   rematchOf?: string;
   cornucopiaDescription?: string;
+  /** Null only for scripts. */
+  limits: GameLimits | null;
+  /** Deletes the player's unfinished games first. */
+  replaceUnfinished?: boolean;
 }
 
 /** Creates a game, its roster and its opening phase in one transaction. */
@@ -173,6 +215,7 @@ export async function createAndSaveGame(admin: AdminClient, input: NewGameInput)
     p_user_id: input.userId,
     p_game: toJson({ id: gameId, ...gameFields, settings, rematch_of: input.rematchOf }),
     p_roster: toJson(Array.from(roster.values(), toRosterRow)),
+    p_limits: toLimitArgs(input.limits, input.replaceUnfinished),
     ...dbArgs,
   });
   if (error) throw toGameWriteError(error);

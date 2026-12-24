@@ -75,6 +75,9 @@ export const MAX_TRIBUTE_SLOTS_PER_EVENT = 4;
 export const MIN_TRIBUTE_SLOTS_PER_EVENT = 1;
 export const MAX_NPC_SLOTS_PER_EVENT = 2;
 
+/** Mutts one game remembers, those of its settings included. The database refuses a list larger than 32 KB. */
+export const MAX_KNOWN_NPCS = 40;
+
 /** Absolute hard maximum members in a single persistent alliance */
 export const MAX_ALLIANCE_SIZE = 5;
 /** Minimum members required for an active alliance */
@@ -202,6 +205,12 @@ export const LETHALITY_FACTORS = {
     standoffProbability: 0.45,
   },
 } as const;
+
+/**
+ * Phase after which every further phase is a cataclysm. Most games end within 30 phases, but healing can outpace
+ * the damage when hazards are off, and such a game would never end.
+ */
+export const STALEMATE_PHASE_ORDER = 40;
 
 /** Special rule tag of the nightly event that shows the fallen tributes. */
 export const FALLEN_ANTHEM_RULE = "fallen_anthem_broadcast";

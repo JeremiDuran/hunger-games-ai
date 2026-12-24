@@ -219,8 +219,7 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId, isReplay }: LiveAre
                   key={event.id}
                   event={event}
                   tributesMap={tributesMap}
-                  narrativeText={narrative?.text || event.narrative_text || ""}
-                  narrativeStatus={narrative?.status || (event.narrative_text ? "complete" : "idle")}
+                  narrative={narrative}
                   pacing={pacing}
                   isCurrentEvent={isCurrent}
                 />

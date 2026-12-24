@@ -9,9 +9,8 @@ import {
   EngineEventOutcome,
   TributeStateDelta,
   EngineAlliance,
-  CustomNPC,
 } from "../types";
-import { synthesizeSingleNpcFromDescription } from "../thematics/npc-generator";
+import { pickArenaNpc } from "../thematics/npc-generator";
 import {
   FALLEN_ANTHEM_RULE,
   NIGHT_CAMP_SANITY_RECOVERY,
@@ -207,20 +206,7 @@ export class NightPhaseResolver implements BasePhaseResolver {
         (settings.muttationTiming === "night_stalkers" || livingTributes.length <= 3);
 
       if (canMuttAttack && prng.nextBoolean(0.2)) {
-        let mutt: CustomNPC;
-        const customNpcs = settings.customNpcs ?? [];
-        if (customNpcs.length > 0 && prng.nextBoolean(0.5)) {
-          mutt = prng.pickOne(customNpcs);
-        } else {
-          mutt = synthesizeSingleNpcFromDescription({
-            arenaName,
-            arenaDescription,
-            prng,
-            existingNames: customNpcs.map((n) => n.name),
-          });
-          if (!settings.customNpcs) settings.customNpcs = [];
-          settings.customNpcs.push(mutt);
-        }
+        const mutt = pickArenaNpc({ settings, arenaName, arenaDescription, prng });
 
         const stalkerResult = resolvePvEClash(
           [tribute],

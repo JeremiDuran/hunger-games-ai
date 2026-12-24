@@ -100,6 +100,7 @@ async function playStudyGame(admin: DbClient, userId: string, { rules, ...arena 
     arena: { ...arena, pacing: "cinematic" },
     rules: { ...DEFAULT_RULES_STATE, turnGranularity: "full_phase", ...rules },
     tributes: BENCHMARK_TRIBUTES,
+    limits: null,
   });
   console.log(`Game ${gameId}: ${phaseResult.events.length} events, ${phaseResult.fallenTributeIds.length} fallen`);
 

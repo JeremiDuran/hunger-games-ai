@@ -131,7 +131,13 @@ async function checkAndReport(admin: DbClient, gameId: string) {
 async function main() {
   const admin = createDevAdmin();
   const userId = await findGamemakerId(admin);
-  const { gameId, ...opening } = await createAndSaveGame(admin, { userId, arena, rules, tributes: BENCHMARK_TRIBUTES });
+  const { gameId, ...opening } = await createAndSaveGame(admin, {
+    userId,
+    arena,
+    rules,
+    tributes: BENCHMARK_TRIBUTES,
+    limits: null,
+  });
   console.log(`Game ${gameId}`);
 
   try {

@@ -5,6 +5,7 @@
  */
 
 import { PRNG } from "../prng";
+import { getArenaSnippet, getArenaWords } from "./arena-text";
 import { synthesizeNpcBatchFromDescription } from "./npc-generator";
 
 export interface SynthesizedCataclysm {
@@ -343,12 +344,7 @@ function synthesizeAdHocCataclysm(
   arenaDescription: string,
   prng: PRNG
 ): SynthesizedCataclysm {
-  const combined = `${arenaName} ${arenaDescription}`;
-  const words = combined
-    .replace(/[^a-zA-Z0-9\s]/g, " ")
-    .split(/\s+/)
-    .filter((w) => w.length >= 4)
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
+  const words = getArenaWords(`${arenaName} ${arenaDescription}`);
 
   const subjects = words.length > 0 ? words : ["Perimeter", "Arena", "Sector"];
   const prefixes = ["Catastrophic", "Seismic", "Unrelenting", "Violent", "Devastating", "Apex", "Overwhelming"];
@@ -364,7 +360,7 @@ function synthesizeAdHocCataclysm(
     : `${prefix} ${subject1} ${noun}`;
 
   const snippet = arenaDescription.trim().length > 10
-    ? arenaDescription.slice(0, 100).trim()
+    ? getArenaSnippet(arenaDescription, 100)
     : arenaName || "the arena environment";
 
   const description = `A catastrophic Gamemaker disaster erupts directly from ${snippet}: extreme environmental pressures and chaotic hazards sweep the sector, forcing every tribute to scramble for survival.`;

@@ -4,7 +4,9 @@
  */
 
 import { PRNG } from "../prng";
-import { CustomNPC } from "../types";
+import { MAX_KNOWN_NPCS } from "../constants";
+import type { CustomNPC, EngineGameSettings } from "../types";
+import { getArenaSnippet, getArenaWords } from "./arena-text";
 
 interface NpcThematicPattern {
   keywords: string[];
@@ -258,12 +260,7 @@ function synthesizeAdHocNpc(
   prng: PRNG,
   existingNames: Set<string>
 ): CustomNPC {
-  // Extract words 4+ letters
-  const words = arenaText
-    .replace(/[^a-zA-Z0-9\s]/g, " ")
-    .split(/\s+/)
-    .filter((w) => w.length >= 4)
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
+  const words = getArenaWords(arenaText);
 
   const subjects = words.length > 0 ? words : ["Arena", "Sector", "Perimeter"];
   const descriptors = ["Stalker", "Predator", "Sentinel", "Mutt", "Beast", "Hunter", "Fiend", "Drone"];
@@ -278,7 +275,7 @@ function synthesizeAdHocNpc(
     if (!existingNames.has(name)) {
       return {
         name,
-        description: `A formidable hostile native to the ${arenaText.slice(0, 60)} environment, aggressively hunting nearby tributes.`
+        description: `A formidable hostile native to the ${getArenaSnippet(arenaText, 60)} environment, aggressively hunting nearby tributes.`
       };
     }
   }
@@ -325,6 +322,31 @@ export function synthesizeSingleNpcFromDescription(params: {
   // 3. Fallback to Capitol defaults
   const availableDefault = DEFAULT_MUTT_POOL.filter((c) => !nameSet.has(c.name));
   return availableDefault.length > 0 ? prng.pickOne(availableDefault) : prng.pickOne(DEFAULT_MUTT_POOL);
+}
+
+/**
+ * A mutt for one encounter: often one the game already knows, otherwise a new one that the game remembers.
+ * The list of known mutts has a limit, because the whole list is saved with the game.
+ */
+export function pickArenaNpc(params: {
+  settings: EngineGameSettings;
+  arenaName?: string;
+  arenaDescription?: string;
+  prng: PRNG;
+}): CustomNPC {
+  const { settings, arenaName, arenaDescription, prng } = params;
+  const known = (settings.customNpcs ??= []);
+
+  if (known.length > 0 && (known.length >= MAX_KNOWN_NPCS || prng.nextBoolean(0.5))) return prng.pickOne(known);
+
+  const npc = synthesizeSingleNpcFromDescription({
+    arenaName,
+    arenaDescription,
+    prng,
+    existingNames: known.map((n) => n.name),
+  });
+  known.push(npc);
+  return npc;
 }
 
 /**

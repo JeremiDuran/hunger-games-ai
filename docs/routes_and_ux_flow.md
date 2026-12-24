@@ -29,7 +29,7 @@ flowchart TD
         E2 --> E3["Night Phase & Anthem for the Fallen"]
         E3 --> E4{"Winner Standing?"}
         E4 -- "No" --> E2
-        E4 -- "Yes" --> F["4. Victor Hall & Post-Game Analysis (/game/[id]/summary)"]
+        E4 -- "Yes" --> F["4. Gamehub with the results (/game/[id]/hub)"]
     end
     E --> GameLoop
 ```
@@ -42,15 +42,20 @@ flowchart TD
 |---|---|---|---|
 | `/` | Page (Client) | Public | **Hunger Games Ad-Infinitum Landing**: Introductory landing page with 3 brainstorm drafts, GSAP background visuals, and Account vs. Guest onboarding cards. |
 | `/lobby` | Page (RSC + Client) | Public / Guest | **Capitol Command Hub**: Central menu to launch a new simulation, resume in-progress games, view guest vs. member perks, and access lore/archives. |
-| `/login` | Page (Client) | Public | **Dedicated Auth Portal**: Full-screen Capitol Terminal authentication with Google OAuth, Discord, and Email Magic Links. |
-| `/api/auth/callback` | Route Handler | Public | **OAuth PKCE Exchange**: Server-side endpoint handling OAuth redirects from Supabase Auth and setting session cookies. |
+| `/login` | Page (Client) | Public | **Dedicated Auth Portal**: Sign-in, registration and password reset with email and password. |
+| `/api/auth/callback` | Route Handler | Public | Exchanges the code of an email link for a session, see [`auth_architecture.md`](./auth_architecture.md). |
 | `/setup` | Page (Client) | Public / Guest | **3-Step Game Setup Wizard**: Arena and lore configurator, rules/hazard toggles, and interactive District tribute roster editor with randomizers. |
-| `/game/[id]` | Page (Client + Streaming) | Public / Guest | **Live Arena Orchestrator**: The main game interface displaying real-time events, health/status monitors, LLM-streamed flavor narratives, and phase transitions. |
-| `/game/[id]/summary` | Page (RSC + Client) | Public / Guest | **Victor's Hall & Statistics**: Post-game report detailing the winner, kill counts, lethal events timeline, and full narrative chronicle. |
-| `/archives` | Page (RSC) | Registered | **Capitol Archives**: Saved simulations history, past victors, and exportable game chronicles (members only). |
-| `/profile` | Page (RSC + Client) | Registered | **User Account & Tokens**: Manage profile, token balances for LLM generation, linked OAuth accounts, and pass tiers. |
-| `/api/narrative` | Route Handler | Internal (Edge) | **LLM Narrative Generator**: Streams dynamic flavor text generated via Vercel AI SDK + OpenRouter. |
-| `/api/game/[id]/phase` | Route Handler | Internal | **Game Engine Orchestrator**: Advances deterministic phase outcomes, draws event templates, and updates tribute statuses. |
+| `/game/[id]` | Page (Client + Streaming) | Owner | **Live Arena Orchestrator**: The main game interface displaying real-time events, health/status monitors, LLM-streamed flavor narratives, and phase transitions. |
+| `/game/[id]/hub` | Page (Client) | Owner | **Gamehub**: roster, statistics, timeline and, after the end, the winner. |
+| `/archives` | Page (RSC) | Registered | **Capitol Archives**: saved games, favorites and trash (members only). |
+| `/presets` | Page (RSC) | Registered | Saved arenas and rosters (members only). |
+| `/profile` | Page (RSC + Client) | Guest / Registered | Account details, password change, data export and account deletion. |
+| `/privacy` | Page (RSC) | Public | Privacy policy and legal notice. |
+| `/api/game` | Route Handler | Session | Creates a game. |
+| `/api/game/[id]` | Route Handler | Owner | Reads one saved game. |
+| `/api/game/[id]/phase` | Route Handler | Owner | **Game Engine Orchestrator**: advances deterministic phase outcomes and updates tribute statuses. |
+| `/api/game/[id]/events/[eventId]/narrative` | Route Handler | Owner | Streams and saves the story of one event. |
+| `/api/account/export` | Route Handler | Session | Downloads all data of the user as JSON. |
 
 ---
 
@@ -69,21 +74,8 @@ flowchart TD
 +------------------------------------+------------------------------------+
 ```
 
-### B. Supabase Anonymous Sign-In (Frictionless Onboarding)
-1. When a user clicks **"Quick Play as Guest"**, the app silently calls `supabase.auth.signInAnonymously()`.
-2. A temporary `user_id` (UUID) is created in Supabase. This satisfies foreign keys (`games.user_id`) without requiring a form fill.
-3. **Seamless Account Upgrade**: If the guest later decides to save their game or buy tokens, they click **"Link Account / Save Progress"**. Supabase's `linkIdentity()` seamlessly connects their Google/Email credentials to the existing anonymous user UUID without losing the active game.
-
-### C. OAuth & Authentication Providers
-- **OAuth Providers**:
-  - **Google** (Primary, zero-friction 1-tap sign in)
-  - **Discord** (Gaming community favorite)
-  - **GitHub** (Developer friendly)
-- **Direct Auth**:
-  - **Magic Link (Passwordless Email)** / Email + Password.
-- **Form Factor**:
-  - **Dedicated Page (`/login`)**: For direct navigation, bookmarking, and OAuth callbacks.
-  - **Overlay Drawer/Modal (`<AuthDialog />`)**: Can be invoked from the navbar or inside `/setup` without navigating away from the current configuration.
+### B. Accounts
+Guests, registration, sign-in and sessions are described in [`auth_architecture.md`](./auth_architecture.md).
 
 ---
 
@@ -184,7 +176,6 @@ sequenceDiagram
 
 1. **User lands on `/`**: Reads legal disclaimer and selects visual aesthetic theme (Mockingjay, Fire, Revolt, Serpent, Reaping).
 2. **User checks acknowledgment and clicks "Enter the Simulation"**:
-   - Client stores acknowledgment in `localStorage` (`hg_disclaimer_ack = true`).
    - Smooth GSAP exit transition routes user to `/lobby`.
 3. **On `/lobby`**:
    - Top banner welcomes the user as a Capitol Gamemaker.

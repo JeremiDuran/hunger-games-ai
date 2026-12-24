@@ -5,7 +5,8 @@ import { Link, useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { UserPlus, Play, Sparkles, Flame, ArrowRight, RefreshCw } from "lucide-react";
 import { useThemeEngine } from "@/lib/theme-context";
-import { useAuth } from "@/lib/auth/auth-context";
+import { GuestNotice } from "@/components/auth/GuestNotice";
+import { startGuestSession } from "@/lib/auth/actions";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { useA11y } from "@/lib/a11y/a11y-context";
 
@@ -16,7 +17,6 @@ interface AuthActionCardsProps {
 export function AuthActionCards({ className = "" }: AuthActionCardsProps) {
   const router = useRouter();
   const { activePalette } = useThemeEngine();
-  const { isAuthenticated, signInAnonymously } = useAuth();
   const { announcePolite } = useA11y();
   const [isStartingGuest, setIsStartingGuest] = useState(false);
   const t = useTranslations("landing");
@@ -25,21 +25,17 @@ export function AuthActionCards({ className = "" }: AuthActionCardsProps) {
     if (isStartingGuest) return;
     announcePolite(t("announcements.enteringGuest"));
 
-    if (isAuthenticated) {
-      router.push("/setup");
-      return;
-    }
-
+    setIsStartingGuest(true);
     try {
-      setIsStartingGuest(true);
-      await signInAnonymously();
-      router.push("/setup");
-    } catch {
-      router.push("/setup");
+      await startGuestSession();
+    } catch (error) {
+      // Setup works without a session. Launching the game asks for one again, and reports a failure there.
+      console.error("[landing] Could not start a guest session", error);
     } finally {
       setIsStartingGuest(false);
     }
-  }, [isAuthenticated, isStartingGuest, router, signInAnonymously, announcePolite, t]);
+    router.push("/setup");
+  }, [isStartingGuest, router, announcePolite, t]);
 
   const handleRegisterEntry = useCallback(() => {
     announcePolite(t("announcements.navigatingRegister"));
@@ -159,6 +155,7 @@ export function AuthActionCards({ className = "" }: AuthActionCardsProps) {
             </>
           )}
         </button>
+        <GuestNotice className="mt-3 text-left" />
       </div>
     </div>
   );

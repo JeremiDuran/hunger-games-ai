@@ -1,6 +1,5 @@
 "use client";
 
-import React, { useState } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import {
@@ -18,12 +17,16 @@ import {
   Terminal,
   User,
 } from "lucide-react";
+import { FormMessage } from "@/components/auth/FormMessage";
+import { resendConfirmation } from "@/lib/auth/actions";
 import { useAuth } from "@/lib/auth/auth-context";
+import { useAuthForm } from "@/lib/auth/use-auth-form";
+import { useSignOut } from "@/lib/auth/use-sign-out";
 import { useThemeEngine } from "@/lib/theme-context";
-import { useA11y } from "@/lib/a11y/a11y-context";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { ThemeSidePanel } from "@/components/disclaimer/ThemeSidePanel";
 import { BackgroundConstellation } from "@/components/landing/backgrounds/BackgroundConstellation";
+import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 
 /** `children` is content rendered on the server, shown between the welcome panel and the actions. */
@@ -32,48 +35,10 @@ export function LobbyWorkspace({ children }: { children: React.ReactNode }) {
   const t = useTranslations("lobby");
   const tAuth = useTranslations("auth");
 
-  const {
-    user,
-    username,
-    role,
-    tokensBalance,
-    isAuthenticated,
-    isPermanent,
-    isAnonymous,
-    isLoading,
-    resendVerificationEmail,
-    signOut,
-  } = useAuth();
+  const { viewer, isPermanent } = useAuth();
+  const { signOut } = useSignOut();
   const { activePalette } = useThemeEngine();
-  const { announceAssertive, announcePolite } = useA11y();
-
-  const [isResending, setIsResending] = useState(false);
-  const [resendStatus, setResendStatus] = useState<"idle" | "success" | "error">("idle");
-  const [resendMessage, setResendMessage] = useState<string | null>(null);
-
-  const isEmailVerified = Boolean(user?.email_confirmed_at);
-
-  const handleResend = async () => {
-    if (!user?.email || isResending) return;
-    setIsResending(true);
-    setResendStatus("idle");
-    setResendMessage(null);
-
-    const result = await resendVerificationEmail(user.email);
-    setIsResending(false);
-
-    if (result.success) {
-      setResendStatus("success");
-      const msg = t("resendSuccess");
-      setResendMessage(msg);
-      announcePolite(msg);
-    } else {
-      setResendStatus("error");
-      const msg = result.error || t("resendError");
-      setResendMessage(msg);
-      announceAssertive(msg);
-    }
-  };
+  const { status, isPending, run } = useAuthForm();
 
   useKeyboardShortcuts({
     BACK_HOME: () => router.push("/"),
@@ -108,7 +73,7 @@ export function LobbyWorkspace({ children }: { children: React.ReactNode }) {
                 <span>{t("title")}</span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-serif font-bold tracking-wider text-foreground uppercase">
-                {t("welcome", { username: isLoading ? "..." : username })}
+                {t("welcome", { username: (isPermanent && viewer?.username) || tAuth("badge.guestUser") })}
               </h1>
               <p className="text-xs sm:text-sm font-mono text-muted-foreground mt-1">
                 {t("subtitle")}
@@ -120,69 +85,51 @@ export function LobbyWorkspace({ children }: { children: React.ReactNode }) {
               <div className="px-3 py-1.5 clip-chamfer-xs bg-muted/60 border border-border text-xs font-mono flex items-center gap-1.5">
                 <Shield className="h-3.5 w-3.5 text-primary" />
                 <span className="font-bold text-foreground">
-                  {role === "admin" ? t("roleAdmin") : t("roleCitizen")}
+                  {viewer?.role === "admin" ? t("roleAdmin") : t("roleCitizen")}
                 </span>
               </div>
 
               <div className="px-3 py-1.5 clip-chamfer-xs bg-amber-500/10 border border-amber-500/40 text-amber-300 text-xs font-mono font-bold flex items-center gap-1.5 shadow-[0_0_12px_rgba(245,158,11,0.2)]">
                 <Coins className="h-3.5 w-3.5 text-amber-400" />
-                <span>{t("tokensAvailable", { count: tokensBalance })}</span>
+                <span>{t("tokensAvailable", { count: viewer?.tokensBalance ?? 0 })}</span>
               </div>
             </div>
           </div>
 
-          {/* Email Verification Banner (Pending) */}
-          {isAuthenticated && isPermanent && !isEmailVerified && user?.email && (
-            <div
-              role="alert"
-              className="mt-6 p-4 clip-chamfer-xs bg-amber-950/40 border-2 border-amber-500/60 text-amber-200 text-xs font-mono flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-[0_0_20px_rgba(245,158,11,0.25)]"
-            >
-              <div className="flex items-start gap-3">
-                <AlertTriangle className="h-5 w-5 text-amber-400 shrink-0 mt-0.5" />
-                <div>
-                  <strong className="block text-sm font-bold text-amber-300 uppercase tracking-wider">
-                    {t("verificationPendingTitle")}
-                  </strong>
-                  <p className="text-xs text-amber-200/90 mt-0.5">
-                    {t("verificationPendingDesc", { email: user.email })}
-                  </p>
-                  {resendMessage && (
-                    <div
-                      className={`mt-2 font-bold ${
-                        resendStatus === "success"
-                          ? "text-emerald-300"
-                          : "text-red-300"
-                      }`}
-                    >
-                      {resendMessage}
-                    </div>
-                  )}
+          {/* A guest who registered, but has not opened the confirmation email yet */}
+          {viewer?.pendingEmail && (
+            <div className="mt-6 p-4 clip-chamfer-xs bg-amber-950/40 border-2 border-amber-500/60 text-amber-200 text-xs font-mono shadow-[0_0_20px_rgba(245,158,11,0.25)]">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <AlertTriangle className="h-5 w-5 text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
+                  <div>
+                    <strong className="block text-sm font-bold text-amber-300 uppercase tracking-wider">
+                      {t("verificationPendingTitle")}
+                    </strong>
+                    <p className="mt-0.5">{t("verificationPendingDesc", { email: viewer.pendingEmail })}</p>
+                  </div>
                 </div>
-              </div>
 
-              <button
-                type="button"
-                onClick={handleResend}
-                disabled={isResending}
-                className="shrink-0 px-3.5 py-2 clip-chamfer-xs bg-amber-500/20 hover:bg-amber-500/30 active:bg-amber-500/40 border border-amber-400 text-amber-200 font-mono font-bold text-xs uppercase tracking-wider transition-colors disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
-              >
-                {isResending ? (
-                  <>
-                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                    <span>{t("resending")}</span>
-                  </>
-                ) : (
-                  <>
-                    <Mail className="h-3.5 w-3.5" />
-                    <span>{t("resendVerification")}</span>
-                  </>
-                )}
-              </button>
+                <button
+                  type="button"
+                  onClick={() => run(resendConfirmation, () => t("resendSuccess"))}
+                  disabled={isPending}
+                  className="shrink-0 min-h-11 px-3.5 py-2 clip-chamfer-xs bg-amber-500/20 hover:bg-amber-500/30 active:bg-amber-500/40 border border-amber-400 text-amber-200 font-mono font-bold text-xs uppercase tracking-wider transition-colors disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+                >
+                  {isPending ? (
+                    <RefreshCw className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                  ) : (
+                    <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  <span>{t(isPending ? "resending" : "resendVerification")}</span>
+                </button>
+              </div>
+              <FormMessage status={status} />
             </div>
           )}
 
-          {/* Email Verification Banner (Confirmed) */}
-          {isAuthenticated && isPermanent && isEmailVerified && (
+          {/* Accounts exist only after their email is confirmed */}
+          {isPermanent && (
             <div className="mt-6 p-3 clip-chamfer-xs bg-emerald-950/30 border border-emerald-500/40 text-emerald-300 text-xs font-mono flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
               <span>{t("verifiedBadge")}</span>
@@ -190,7 +137,7 @@ export function LobbyWorkspace({ children }: { children: React.ReactNode }) {
           )}
 
           {/* Guest Account Info */}
-          {isAuthenticated && isAnonymous && (
+          {viewer?.isGuest && (
             <div className="mt-6 p-3.5 clip-chamfer-xs bg-primary/10 border border-primary/40 text-primary text-xs font-mono flex items-start gap-2.5">
               <Sparkles className="h-4 w-4 shrink-0 mt-0.5" />
               <p>{t("guestNotice")}</p>
@@ -272,10 +219,10 @@ export function LobbyWorkspace({ children }: { children: React.ReactNode }) {
                 <span>{t("actions.terminalCta")}</span>
               </Link>
 
-              {isAuthenticated && (
+              {viewer && (
                 <button
                   type="button"
-                  onClick={() => signOut()}
+                  onClick={signOut}
                   aria-label={tAuth("badge.logout")}
                   className="px-3 py-3 clip-chamfer-xs bg-red-950/30 hover:bg-red-950/60 border border-red-500/40 text-red-300 transition-colors cursor-pointer"
                 >
@@ -287,10 +234,7 @@ export function LobbyWorkspace({ children }: { children: React.ReactNode }) {
         </div>
       </main>
 
-      {/* Footer */}
-      <footer className="w-full text-center text-xs font-mono text-muted-foreground py-4 px-4 z-20 border-t border-border/40 bg-background/60 backdrop-blur-xs mt-8">
-        <p>{tAuth("footerNotice")}</p>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

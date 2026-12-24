@@ -1,7 +1,7 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
-import { getSupabasePublicEnv } from "./env";
+import { getSupabasePublicEnv, getSupabaseSecretKey } from "./env";
 
 /**
  * Bypasses Row Level Security. Use only for game outcomes and narrative text,
@@ -9,13 +9,7 @@ import { getSupabasePublicEnv } from "./env";
  */
 export function createAdminClient() {
   const { url } = getSupabasePublicEnv();
-  const secretKey = process.env.SUPABASE_SECRET_KEY;
-
-  if (!secretKey) {
-    throw new Error("Missing SUPABASE_SECRET_KEY environment variable");
-  }
-
-  return createClient<Database>(url, secretKey, {
+  return createClient<Database>(url, getSupabaseSecretKey(), {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
 }

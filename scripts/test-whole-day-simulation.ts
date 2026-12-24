@@ -174,6 +174,7 @@ async function main() {
     arena,
     rules: { ...DEFAULT_RULES_STATE, turnGranularity: "full_phase", narrativeVoice: "gamemaker_log" },
     tributes: CUSTOM_ROSTER.map((tribute, index) => ({ ...tribute, id: `t-${index}`, avatarUrl: null })),
+    limits: null,
   });
   console.log(`Game ${gameId}: ${phaseResult.events.length} events, ${phaseResult.fallenTributeIds.length} fallen`);
 

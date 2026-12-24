@@ -30,9 +30,9 @@ This project enforces a **multi-layer validation architecture** to maintain pris
     - Whitespace trimming (`.trim()`) and sanitization
     - Case conversion (`camelCase` state -> `snake_case` DB column payload)
                   │
-                  ├─── If Guest Session ───► Validate & write to `sessionStorage`
+                  ├─── Setup draft ────────► Validate & write to `sessionStorage`
                   │
-                  └─── If Authenticated ───► Validate API Boundary / Supabase Client
+                  └─── Everything saved ───► Validate again in the Server Action / route handler (guests and members alike)
                                                    │
                                                    ▼
  3. Database Layer (Supabase PostgreSQL)
@@ -98,5 +98,5 @@ Before marking any form, API endpoint, or DB table ready:
 - [ ] Client form gives immediate feedback and sets `aria-invalid` appropriately
 - [ ] Forward navigation / submission is blocked when form state is invalid
 - [ ] Payload serializer converts React `camelCase` to PostgreSQL `snake_case`
-- [ ] Guest mode writes valid schema-compliant data to `sessionStorage`
+- [ ] The setup draft in `sessionStorage` is validated when it is read back
 - [ ] Supabase table has corresponding `NOT NULL`, check constraints, and RLS enabled

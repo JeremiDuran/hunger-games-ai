@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { GUEST_GAME_LIMITS } from "@/config/limits";
 import type { AdvancePhaseInput } from "@/lib/engine/orchestrator";
 import { TEST_ARENA, TEST_RULES, TEST_TRIBUTES } from "@/test/game-fixtures";
 import type { Database } from "@/types/database";
@@ -37,7 +38,13 @@ function fakeAdmin(status = 200, body: unknown = null) {
   return { admin, calls };
 }
 
-const newGame = { userId: "user-1", arena: TEST_ARENA, rules: TEST_RULES, tributes: TEST_TRIBUTES };
+const newGame = {
+  userId: "user-1",
+  arena: TEST_ARENA,
+  rules: TEST_RULES,
+  tributes: TEST_TRIBUTES,
+  limits: GUEST_GAME_LIMITS,
+};
 
 async function startGame() {
   const { nextGameState } = await createAndSaveGame(fakeAdmin().admin, newGame);
@@ -66,6 +73,7 @@ describe("createAndSaveGame", () => {
       settings: { cornucopia_description: "A horn on a basalt island." },
     });
     expect(args.p_phase).toMatchObject({ game_id: gameId, phase_type: "bloodbath", phase_order: 1 });
+    expect(args.p_limits).toEqual({ max_daily: 5, max_stored: 10, max_unfinished: 1, replace_unfinished: false });
   });
 
   it("gives every tribute a database ID that the saved results use too", async () => {

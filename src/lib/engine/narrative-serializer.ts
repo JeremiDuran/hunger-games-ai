@@ -1,6 +1,6 @@
 /**
  * Hunger Games AI — AI Storyteller Payload Serializer
- * Pure transformation from procedural EngineEventOutcome to validated NarrativeRequest for /api/narrative.
+ * Pure transformation from procedural EngineEventOutcome to validated NarrativeRequest for src/lib/ai.ts.
  */
 
 import { NarrativeVoice } from "@/types/setup";

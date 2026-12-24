@@ -1,5 +1,6 @@
 import { ThemeSidePanel } from "@/components/disclaimer/ThemeSidePanel";
 import { BackgroundConstellation } from "@/components/landing/backgrounds/BackgroundConstellation";
+import { SiteFooter } from "./SiteFooter";
 import { SiteHeader } from "./SiteHeader";
 
 /** Frame of the pages where registered users manage what they saved. */
@@ -16,6 +17,7 @@ export function SiteLayout({ children }: { children: React.ReactNode }) {
       >
         {children}
       </main>
+      <SiteFooter />
     </div>
   );
 }

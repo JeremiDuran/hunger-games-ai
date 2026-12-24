@@ -1,7 +1,7 @@
 # Database Schema Design (Supabase / PostgreSQL)
  
 > **Document Status**: Approved Technical Specification  
-> **Last Updated**: 2026-09-02  
+> **Last Updated**: 2026-12-24  
 > **Related Documents**: [`simulation_engine_reference.md`](./simulation_engine_reference.md), [`technical_stack.md`](./technical_stack.md), [`auth_architecture.md`](./auth_architecture.md), [`routes_and_ux_flow.md`](./routes_and_ux_flow.md)
  
 This document outlines the database architecture for the Hunger Games AI Simulator. Built on Supabase (PostgreSQL), we leverage relational tables with strict Row-Level Security (RLS) and optimized subquery evaluation.
@@ -13,9 +13,8 @@ This document outlines the database architecture for the Hunger Games AI Simulat
 ### `profiles` (Extends Supabase `auth.users`)
 Stores user citizenship, token quota for AI generation, and display metadata for both Guest (anonymous) and Registered accounts.
 - `id` (`UUID`, PK, `REFERENCES auth.users(id) ON DELETE CASCADE`)
-- `username` (`TEXT`, e.g., `"Gamemaker-9a4f21"`)
+- `username` (`TEXT`, 3 to 30 characters, default: `"Gamemaker-"` and the start of the user id)
 - `role` (`user_role` ENUM: `'user'`, `'admin'`, default: `'user'`)
-- `avatar_url` (`TEXT`, nullable)
 - `tokens_balance` (`INTEGER`, default: `50`, `CHECK >= 0`)
 - `created_at` (`TIMESTAMPTZ`, default: `now()`)
 - `updated_at` (`TIMESTAMPTZ`, default: `now()`)
@@ -24,8 +23,8 @@ Stores user citizenship, token quota for AI generation, and display metadata for
 Represents an instance of a Hunger Games simulation configured by a user.
 - `id` (`UUID`, PK, default: `gen_random_uuid()`)
 - `user_id` (`UUID`, FK `-> auth.users.id ON DELETE CASCADE`)
-- `title` (`TEXT`, default: `'The 74th Annual Hunger Games'`)
-- `status` (`game_status` ENUM: `'setup'`, `'in_progress'`, `'finished'`, `'archived'`)
+- `title` (`TEXT`, 3 to 80 characters, no spaces at the ends and no control characters)
+- `status` (`game_status` ENUM: `'setup'`, `'in_progress'`, `'finished'`). The trash and the archive are the dates `deleted_at` and `archived_at`
 - **Arena Environment & Storytelling Lore**:
   - `arena_name` (`TEXT`, default: `'Verdant Tropics'`)
   - `arena_description` (`TEXT`, rich environmental lore injected into LLM storytelling prompts)
@@ -110,26 +109,50 @@ To guarantee match integrity and prevent retro-active tampering during simulatio
 
 1. **`trigger_validate_game_state_update`**:
    - `id`, `user_id`, and `created_at` are strictly immutable.
-   - When a game is `in_progress` or `finished`, its core setup parameters (`title`, `arena_name`, `arena_description`, `settings`, `tribute_count`) are locked and cannot be updated.
+   - When a game is `in_progress` or `finished`, its core setup parameters (`arena_name`, `arena_description`, `settings`, `tribute_count`) are locked. The owner may change `title` at any time and cannot be updated.
    - When a game is `finished`, outcome fields (`winner_id`, `current_day`, `current_phase_type`, `ended_at`) cannot be modified.
 2. **`trigger_validate_tribute_state_mutation`**:
-   - Tributes can only be inserted or deleted when the parent game is in `'setup'` or `'archived'` status. Adding or removing tributes from an active or finished match throws an exception.
+   - Tributes can only be inserted or deleted when the parent game is in `'setup'` status. Adding or removing tributes from an active or finished match throws an exception.
 
 ---
 
-## 4. Maintenance Stored Procedures
+## 4. Usage Ledger and Scheduled Jobs
 
-### `cleanup_stale_anonymous_users(p_older_than interval)`
-- **Security**: Restricted to caller with `role = 'admin'` in `public.profiles` (`SECURITY DEFINER`).
-- **Function**: Safely cascades deletions for stale guest users (`is_anonymous = true` or `email is null`) older than the threshold (default: `24 hours`), automatically cascading deletion of their associated `games`, `tributes`, and event rows.
+`usage_ledger` counts the games, AI requests and account exports of each user for the limits in `src/config/limits.ts`.
+Only the server can read or write it. The database checks every limit under a lock, so requests that arrive together
+cannot pass one:
+
+| Function | Called | What it decides |
+|---|---|---|
+| `check_game_limits()` | Before the AI request for a new game, and again inside `create_game()` | Games per day, stored games, unfinished games |
+| `claim_ai_request()` | Before every AI request | Per player, per event, all guests together, whole app |
+| `claim_account_export()` | Before every export | Exports per day |
+
+`get_account_records()` returns the sign-ins and usage records of one user for the export. `is_guest` is only set for AI
+requests, because only their limit needs it.
+
+Scheduled jobs:
+
+| Function | Runs | What it deletes |
+|---|---|---|
+| `purge_trashed_games()` | Daily, `purge-trashed-games` | Games that were in the trash for 30 days |
+| `purge_usage_ledger()` | Daily, `purge-usage-ledger` | Usage records older than 30 days |
+| `purge_expired_sessions()` | Daily, `purge-expired-sessions` | Sessions of accounts that were not used for 30 days, with their IP address and browser name |
+| `purge_inactive_guests(p_inactive_days)` | Daily, `purge-inactive-guests`, **switched off until the owner decides** | Guests who were not active for 90 days, with their games |
 
 ---
 
 ## 5. Row-Level Security (RLS) & Performance Standards
 
-All tables enforce Row-Level Security:
-1. **Profiles**: Users can SELECT and UPDATE only their own profile (`(select auth.uid()) = id`).
-2. **Games**: Users can manage only games where `user_id = (select auth.uid())`.
-3. **Tributes**: Access is granted if the user owns the parent game via `EXISTS (SELECT 1 FROM games WHERE games.id = tributes.game_id AND games.user_id = (select auth.uid()))`.
-4. **Game Phases, Events & Alliances**: Access is granted if the user owns the parent game via `EXISTS (SELECT 1 FROM games WHERE games.id = <table_name>.game_id AND games.user_id = (select auth.uid()))`.
-5. **Performance**: All `auth.uid()` calls use subquery caching `(select auth.uid())` per Supabase best practices. Foreign keys (`user_id`, `game_id`, `phase_id`, `winner_id`) are indexed with GIN indexing on `UUID[]` arrays (`tribute_ids`).
+All tables enforce Row-Level Security, and visitors have only the rights they need:
+
+1. **Profiles**: users read their own profile and may change only `username`.
+2. **Games, tributes, phases, events and alliances**: users read what belongs to their own games.
+   Members may also change the title, favourite, archive and trash fields of a game and delete it from the trash. Guests
+   change nothing.
+3. **Writes**: the server checks the user, then calls database functions that only the secret key may run. Refusals use
+   `PTxxx` error codes, which the app turns into HTTP status codes.
+4. **Usage ledger**: no policy, so visitors cannot see it.
+5. **New tables**: an event trigger turns on Row-Level Security, and creating the table fails when that is not possible.
+6. **Performance**: policies use `(select auth.uid())`, foreign keys are indexed, and policies of child tables compare
+   `game_id` with one list of the user's games, which can use the index.

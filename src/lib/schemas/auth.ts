@@ -1,134 +1,83 @@
 import { z } from "zod";
 
-/**
- * Regex rules for password complexity enforcement.
- */
-export const PASSWORD_RULES = {
-  MIN_LENGTH: 8,
-  MAX_LENGTH: 72,
-  UPPERCASE_REGEX: /[A-Z]/,
-  LOWERCASE_REGEX: /[a-z]/,
-  NUMBER_REGEX: /[0-9]/,
-  SYMBOL_REGEX: /[^A-Za-z0-9]/,
-  USERNAME_REGEX: /^[\p{L}\p{N}_ -]+$/u,
-} as const;
+export const PASSWORD_MIN_LENGTH = 12;
+/** The password hash of Supabase Auth reads 72 bytes and refuses longer passwords. */
+export const PASSWORD_MAX_BYTES = 72;
 
-export interface PasswordCriteriaState {
-  hasMinLength: boolean;
-  hasUppercase: boolean;
-  hasLowercase: boolean;
-  hasNumber: boolean;
-  hasSymbol: boolean;
-  metCount: number;
-  isValid: boolean;
-  strength: "weak" | "fair" | "strong";
+const USERNAME_PATTERN = /^[\p{L}\p{N}_ -]+$/u;
+
+/** Issue messages are the keys of `auth.messages`, so that every form can translate them. */
+export const AUTH_FIELD_ERRORS = [
+  "emailInvalid",
+  "usernameInvalid",
+  "passwordRequired",
+  "passwordTooShort",
+  "passwordTooLong",
+  "passwordMismatch",
+] as const;
+export type AuthFieldError = (typeof AUTH_FIELD_ERRORS)[number];
+
+function message(error: AuthFieldError) {
+  return { error };
 }
 
-/**
- * Real-time password criteria evaluation for live UI feedback.
- */
-export function evaluatePasswordCriteria(password: string): PasswordCriteriaState {
-  const hasMinLength = password.length >= PASSWORD_RULES.MIN_LENGTH;
-  const hasUppercase = PASSWORD_RULES.UPPERCASE_REGEX.test(password);
-  const hasLowercase = PASSWORD_RULES.LOWERCASE_REGEX.test(password);
-  const hasNumber = PASSWORD_RULES.NUMBER_REGEX.test(password);
-  const hasSymbol = PASSWORD_RULES.SYMBOL_REGEX.test(password);
-
-  const criteria = [hasMinLength, hasUppercase, hasLowercase, hasNumber, hasSymbol];
-  const metCount = criteria.filter(Boolean).length;
-  const isValid = metCount === 5 && password.length <= PASSWORD_RULES.MAX_LENGTH;
-
-  let strength: "weak" | "fair" | "strong" = "weak";
-  if (metCount >= 5 && password.length >= 12) {
-    strength = "strong";
-  } else if (metCount >= 4) {
-    strength = "fair";
-  }
-
-  return {
-    hasMinLength,
-    hasUppercase,
-    hasLowercase,
-    hasNumber,
-    hasSymbol,
-    metCount,
-    isValid,
-    strength,
-  };
+/** The first problem of a form, or null for one that has no translation. */
+export function getAuthFieldError(error: z.ZodError): AuthFieldError | null {
+  return AUTH_FIELD_ERRORS.find((key) => key === error.issues[0]?.message) ?? null;
 }
 
-/**
- * Base password schema enforcing uppercase, lowercase, number, and special character.
- */
+/** Length is what makes a password strong, so there are no rules about which characters to use. */
 export const passwordSchema = z
   .string()
-  .min(PASSWORD_RULES.MIN_LENGTH, { error: "passwordMinLength" })
-  .max(PASSWORD_RULES.MAX_LENGTH, { error: "passwordMaxLength" })
-  .regex(PASSWORD_RULES.UPPERCASE_REGEX, { error: "passwordRequiresUppercase" })
-  .regex(PASSWORD_RULES.LOWERCASE_REGEX, { error: "passwordRequiresLowercase" })
-  .regex(PASSWORD_RULES.NUMBER_REGEX, { error: "passwordRequiresNumber" })
-  .regex(PASSWORD_RULES.SYMBOL_REGEX, { error: "passwordRequiresSymbol" });
+  .min(PASSWORD_MIN_LENGTH, message("passwordTooShort"))
+  .refine((password) => new TextEncoder().encode(password).length <= PASSWORD_MAX_BYTES, message("passwordTooLong"));
 
-/**
- * Email validation schema with whitespace trimming and lowercase transformation.
- */
 export const emailSchema = z
   .string()
   .trim()
-  .min(1, { error: "emailRequired" })
   .toLowerCase()
-  .pipe(z.email({ error: "invalidEmail" }));
+  .max(254, message("emailInvalid"))
+  .pipe(z.email(message("emailInvalid")));
 
-/**
- * Username validation schema.
- */
 export const usernameSchema = z
   .string()
   .trim()
-  .min(3, { error: "usernameMin" })
-  .max(30, { error: "usernameMax" })
-  .regex(PASSWORD_RULES.USERNAME_REGEX, { error: "usernameAlphanumeric" });
+  .min(3, message("usernameInvalid"))
+  .max(30, message("usernameInvalid"))
+  .regex(USERNAME_PATTERN, message("usernameInvalid"));
 
-/**
- * Sign-in form schema.
- */
-export const signInSchema = z.object({
-  email: emailSchema,
-  password: z.string().min(1, { error: "passwordRequired" }),
-});
+/** Not checked against the current rules: it may have been chosen before they changed. */
+const existingPasswordSchema = z.string().min(1, message("passwordRequired")).max(1024, message("passwordTooLong"));
 
-export type SignInInput = z.infer<typeof signInSchema>;
+export const signInSchema = z.object({ email: emailSchema, password: existingPasswordSchema });
+export type SignInInput = z.input<typeof signInSchema>;
 
-/**
- * Registration form schema with confirmation match refinement.
- */
+const newPasswordShape = { password: passwordSchema, confirmPassword: z.string() };
+
+function passwordsMatch({ password, confirmPassword }: { password: string; confirmPassword: string }) {
+  return password === confirmPassword;
+}
+const mismatch = { ...message("passwordMismatch"), path: ["confirmPassword"] };
+
 export const registerSchema = z
+  .object({ username: usernameSchema, email: emailSchema, ...newPasswordShape })
+  .refine(passwordsMatch, mismatch);
+export type RegisterInput = z.input<typeof registerSchema>;
+
+export const passwordResetSchema = z.object({ email: emailSchema });
+export type PasswordResetInput = z.input<typeof passwordResetSchema>;
+
+export const changePasswordSchema = z
   .object({
-    username: usernameSchema,
-    email: emailSchema,
-    password: passwordSchema,
-    confirmPassword: z.string().min(1, { error: "confirmPasswordRequired" }),
+    /** Left out by someone who came from a recovery email, because they do not know it. */
+    currentPassword: existingPasswordSchema.optional(),
+    ...newPasswordShape,
   })
-  .refine((data) => data.password === data.confirmPassword, {
-    error: "passwordMismatch",
-    path: ["confirmPassword"],
-  });
+  .refine(passwordsMatch, mismatch);
+export type ChangePasswordInput = z.input<typeof changePasswordSchema>;
 
-export type RegisterInput = z.infer<typeof registerSchema>;
-
-/**
- * Upgrade guest account schema.
- */
-export const upgradeGuestSchema = z
-  .object({
-    username: usernameSchema.optional(),
-    email: emailSchema,
-    password: passwordSchema,
-    confirmPassword: z.string().min(1, { error: "confirmPasswordRequired" }),
-  })
-  .refine((data) => data.password === data.confirmPassword, {
-    error: "passwordMismatch",
-    path: ["confirmPassword"],
-  });
-
-export type UpgradeGuestInput = z.infer<typeof upgradeGuestSchema>;
+export const deleteAccountSchema = z.object({
+  /** Guests have no password. */
+  password: existingPasswordSchema.optional(),
+});
+export type DeleteAccountInput = z.input<typeof deleteAccountSchema>;

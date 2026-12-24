@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import Image from "next/image";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import {
@@ -19,8 +18,10 @@ import {
   Volume2,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { TributePortrait } from "@/components/tributes/TributePortrait";
 import { Tables } from "@/types/database";
 import { GamePacing } from "@/types/setup";
+import type { EventNarrativeState } from "@/lib/arena/use-live-arena";
 import { getWaitingFlavorText } from "@/lib/narrative/waiting-flavor";
 
 if (typeof window !== "undefined") {
@@ -33,8 +34,8 @@ export type TributeDbRow = Tables<"tributes">;
 export interface ArenaEventCardProps {
   event: EventPhaseDbRow;
   tributesMap: Map<string, TributeDbRow>;
-  narrativeText?: string;
-  narrativeStatus: "idle" | "generating" | "streaming" | "complete" | "error";
+  /** Undefined until the story of this event is asked for. */
+  narrative?: EventNarrativeState;
   pacing?: GamePacing;
   isCurrentEvent?: boolean;
 }
@@ -42,8 +43,7 @@ export interface ArenaEventCardProps {
 export function ArenaEventCard({
   event,
   tributesMap,
-  narrativeText = "",
-  narrativeStatus,
+  narrative,
   pacing = "cinematic",
   isCurrentEvent = false,
 }: ArenaEventCardProps) {
@@ -54,7 +54,6 @@ export function ArenaEventCard({
   const versusIconRef = useRef<HTMLDivElement>(null);
 
   const [viewMode, setViewMode] = useState<"narrative" | "jsonb">("narrative");
-  const [imageErrors, setImageErrors] = useState<Record<string, boolean>>({});
 
   // Participating tributes
   const participants = (event.tribute_ids || [])
@@ -148,10 +147,6 @@ export function ArenaEventCard({
     { scope: cardRef, dependencies: [event.id, pacing] }
   );
 
-  const handleImageError = (tributeId: string) => {
-    setImageErrors((prev) => ({ ...prev, [tributeId]: true }));
-  };
-
   const getCategoryColor = (cat: string) => {
     switch (cat) {
       case "combat":
@@ -171,9 +166,7 @@ export function ArenaEventCard({
     }
   };
 
-  const hasNarrativeReady =
-    Boolean(narrativeText && narrativeText.trim().length > 0) &&
-    (narrativeStatus === "complete" || narrativeStatus === "streaming");
+  const hasNarrativeReady = narrative !== undefined && narrative.text.trim() !== "";
 
   return (
     <article
@@ -244,19 +237,13 @@ export function ArenaEventCard({
         {participants.length === 1 && (
           <div className="flex flex-col items-center text-center space-y-2">
             <div className="relative w-20 h-24 sm:w-24 sm:h-28 clip-chamfer-sm bg-background/80 border-2 border-border/80 overflow-hidden shadow-md flex items-center justify-center">
-              {participants[0].avatar_url && !imageErrors[participants[0].id] ? (
-                <Image
-                  src={participants[0].avatar_url}
-                  alt={participants[0].name}
-                  fill
-                  sizes="96px"
-                  className="object-cover object-top"
-                  onError={() => handleImageError(participants[0].id)}
-                  unoptimized
-                />
-              ) : (
-                <User className="h-10 w-10 text-muted-foreground/60" />
-              )}
+              <TributePortrait
+                src={participants[0].avatar_url}
+                alt={participants[0].name}
+                sizes="96px"
+                className="object-cover object-top"
+                fallback={<User className="h-10 w-10 text-muted-foreground/60" />}
+              />
             </div>
             <div>
               <span className="inline-block px-2 py-0.5 clip-chamfer-xs bg-muted/60 text-muted-foreground font-mono text-[10px] uppercase font-bold border border-border">
@@ -282,19 +269,13 @@ export function ArenaEventCard({
                     : "border-border/80"
                 }`}
               >
-                {participants[0].avatar_url && !imageErrors[participants[0].id] ? (
-                  <Image
-                    src={participants[0].avatar_url}
-                    alt={participants[0].name}
-                    fill
-                    sizes="88px"
-                    className="object-cover object-top"
-                    onError={() => handleImageError(participants[0].id)}
-                    unoptimized
-                  />
-                ) : (
-                  <User className="h-9 w-9 text-muted-foreground/60" />
-                )}
+                <TributePortrait
+                  src={participants[0].avatar_url}
+                  alt={participants[0].name}
+                  sizes="88px"
+                  className="object-cover object-top"
+                  fallback={<User className="h-9 w-9 text-muted-foreground/60" />}
+                />
                 {event.killer_ids?.includes(participants[0].id) && (
                   <div className="absolute top-1 right-1 bg-yellow-500 text-black text-[9px] font-mono font-bold px-1 rounded">
                     KILLER
@@ -353,19 +334,13 @@ export function ArenaEventCard({
                     : "border-border/80"
                 }`}
               >
-                {participants[1].avatar_url && !imageErrors[participants[1].id] ? (
-                  <Image
-                    src={participants[1].avatar_url}
-                    alt={participants[1].name}
-                    fill
-                    sizes="88px"
-                    className="object-cover object-top"
-                    onError={() => handleImageError(participants[1].id)}
-                    unoptimized
-                  />
-                ) : (
-                  <User className="h-9 w-9 text-muted-foreground/60" />
-                )}
+                <TributePortrait
+                  src={participants[1].avatar_url}
+                  alt={participants[1].name}
+                  sizes="88px"
+                  className="object-cover object-top"
+                  fallback={<User className="h-9 w-9 text-muted-foreground/60" />}
+                />
                 {event.killer_ids?.includes(participants[1].id) && (
                   <div className="absolute top-1 right-1 bg-yellow-500 text-black text-[9px] font-mono font-bold px-1 rounded">
                     KILLER
@@ -393,19 +368,13 @@ export function ArenaEventCard({
             {participants.map((tribute) => (
               <div key={tribute.id} className="flex flex-col items-center text-center space-y-1">
                 <div className="relative w-14 h-18 sm:w-16 sm:h-20 clip-chamfer-xs bg-background/80 border border-border/80 overflow-hidden shadow-xs flex items-center justify-center">
-                  {tribute.avatar_url && !imageErrors[tribute.id] ? (
-                    <Image
-                      src={tribute.avatar_url}
-                      alt={tribute.name}
-                      fill
-                      sizes="64px"
-                      className="object-cover object-top"
-                      onError={() => handleImageError(tribute.id)}
-                      unoptimized
-                    />
-                  ) : (
-                    <User className="h-7 w-7 text-muted-foreground/60" />
-                  )}
+                  <TributePortrait
+                    src={tribute.avatar_url}
+                    alt={tribute.name}
+                    sizes="64px"
+                    className="object-cover object-top"
+                    fallback={<User className="h-7 w-7 text-muted-foreground/60" />}
+                  />
                 </div>
                 <span className="text-[8px] font-mono uppercase text-muted-foreground font-bold">
                   D{tribute.district}
@@ -468,12 +437,19 @@ export function ArenaEventCard({
             aria-live="polite"
             className="text-sm sm:text-base font-serif text-foreground/95 leading-relaxed tracking-wide animate-fadeIn"
           >
-            <p>{narrativeText}</p>
-            {narrativeStatus === "streaming" && (
+            {/* The attribute marks AI text for programs, as the notice below does for people. */}
+            <p data-ai-generated={narrative.isAi}>{narrative.text}</p>
+            {narrative.status === "streaming" && (
               <span className="inline-block w-2 h-4 ml-1 bg-primary animate-pulse" />
             )}
+            {narrative.status === "interrupted" && (
+              <p className="mt-2 text-xs font-mono text-amber-400">{t("interruptedNotice")}</p>
+            )}
+            <p className="mt-2 text-xs font-mono text-muted-foreground">
+              {narrative.isAi ? t("aiNotice") : t("builtInNotice")}
+            </p>
           </div>
-        ) : narrativeStatus === "error" ? (
+        ) : narrative?.status === "error" ? (
           /* Narrative Failed -> Graceful Fallback into Technical Telemetry */
           <div className="space-y-2">
             <div className="p-2 clip-chamfer-xs bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-mono flex items-center justify-between">
@@ -493,7 +469,7 @@ export function ArenaEventCard({
               </span>
             </div>
             <p className="text-xs sm:text-sm font-sans italic text-muted-foreground/90 leading-relaxed border-l-2 border-primary/40 pl-3">
-              "{waitingText}"
+              &ldquo;{waitingText}&rdquo;
             </p>
           </div>
         )}

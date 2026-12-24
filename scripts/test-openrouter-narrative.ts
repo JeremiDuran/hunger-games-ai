@@ -13,7 +13,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { generateNarrative, buildNarrativeUserPrompt } from "../src/lib/ai";
+import { generateNarrativeWithMetadata, buildNarrativeUserPrompt } from "../src/lib/ai";
 import { serializeEventToNarrativePayload } from "../src/lib/engine/narrative-serializer";
 import { EngineEventOutcome, EngineTribute } from "../src/lib/engine/types";
 import { NarrativeVoice } from "../src/types/setup";
@@ -320,11 +320,6 @@ async function runLiveOpenRouterTestSuite() {
         tributes: mockTributes,
       });
 
-      // Override model if specified
-      if (selectedModel) {
-        payload.model = selectedModel;
-      }
-
       console.log(`\n📝 [Structured Prompt Dispatched to LLM]:`);
       const userPrompt = buildNarrativeUserPrompt(payload);
       console.log(userPrompt.split("\n").map((l) => `   | ${l}`).join("\n"));
@@ -332,7 +327,7 @@ async function runLiveOpenRouterTestSuite() {
       console.log(`\n⏳ Requesting Narrative from OpenRouter (${selectedModel})...`);
       const startTime = Date.now();
 
-      const narrativeText = await generateNarrative(payload, {
+      const { text: narrativeText, isFallback } = await generateNarrativeWithMetadata(payload, {
         apiKey: OPENROUTER_API_KEY,
         model: selectedModel,
       });
@@ -344,8 +339,8 @@ async function runLiveOpenRouterTestSuite() {
       console.log(`   "${narrativeText}"`);
 
       // Assertions
-      if (!narrativeText || narrativeText.length < 15) {
-        throw new Error("Narrative response was empty or too short");
+      if (isFallback || narrativeText.length < 15) {
+        throw new Error("The AI gave no usable text");
       }
 
       console.log(`\n✅ Result: PASSED`);

@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import type { z } from "zod";
 import { curateGames, deleteTrashedGames } from "@/lib/dal/archives";
 import { getCurrentUser } from "@/lib/dal/session";
+import { logError } from "@/lib/log-error";
 import {
   deleteGamesSchema,
   moveGamesSchema,
@@ -40,7 +41,7 @@ async function runAction<Schema extends z.ZodType>(
     refresh();
     return count > 0 ? { ok: true, count } : { ok: false, error: "notFound" };
   } catch (error) {
-    console.error("[archives] Could not save the change", parsed.data, error);
+    logError("[archives] Could not save the change", error, { userId: user.id });
     return { ok: false, error: "failed" };
   }
 }

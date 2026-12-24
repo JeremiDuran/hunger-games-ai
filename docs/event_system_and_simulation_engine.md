@@ -17,7 +17,7 @@ flowchart TD
     A["Alive Tribute Pool (12–48 Tributes)"] --> B["1. Dynamic Group Matchmaker"]
     B -->|"Solo, 1v1, 1v2, 1v1v1 FFA, PvE, Pack"| C["2. Procedural Event Generator (in-memory TypeScript)"]
     C -->|"State Checks (Survival, Sanity, Inventory, Alliances)"| D["3. Deterministic State Delta Resolver"]
-    D -->|"HP/Sanity deltas, Deaths, Loot, Betrayals"| E["4. LLM Narrative Storyteller (/api/narrative)"]
+    D -->|"HP/Sanity deltas, Deaths, Loot, Betrayals"| E["4. LLM Narrative Storyteller (src/lib/ai.ts)"]
     E --> F["5. Persisted Directly to Database (game_phase_events)"]
 ```
 
@@ -222,7 +222,7 @@ create index game_alliances_tributes_gin_idx on public.game_alliances using gin(
 
 ---
 
-## 8. AI Storyteller Payload Integration (`/api/narrative`)
+## 8. AI Storyteller Payload (`src/lib/ai.ts`)
 
 The engine serializes the rich deterministic outcome into a structured JSON payload for LLM generation:
 

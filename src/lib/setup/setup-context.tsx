@@ -43,10 +43,7 @@ import {
   ArenaFieldErrorMap,
   TributeFieldErrorMap,
 } from "@/lib/schemas/setup";
-
-const ARENA_DRAFT_STORAGE_KEY = "hg_setup_arena_draft";
-const TRIBUTES_DRAFT_STORAGE_KEY = "hg_setup_tributes_draft";
-const RULES_DRAFT_STORAGE_KEY = "hg_setup_rules_draft";
+import { ARENA_DRAFT_STORAGE_KEY, RULES_DRAFT_STORAGE_KEY, TRIBUTES_DRAFT_STORAGE_KEY } from "./draft-storage";
 
 export type DraftStatus = "synced" | "error";
 
