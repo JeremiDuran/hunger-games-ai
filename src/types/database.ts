@@ -382,7 +382,6 @@ export type Database = {
           finished_at: string | null
           id: number
           input_tokens: number | null
-          is_guest: boolean
           kind: string
           model: string | null
           outcome: string | null
@@ -396,7 +395,6 @@ export type Database = {
           finished_at?: string | null
           id?: never
           input_tokens?: number | null
-          is_guest?: boolean
           kind: string
           model?: string | null
           outcome?: string | null
@@ -409,7 +407,6 @@ export type Database = {
           finished_at?: string | null
           id?: never
           input_tokens?: number | null
-          is_guest?: boolean
           kind?: string
           model?: string | null
           outcome?: string | null
@@ -475,8 +472,6 @@ export type Database = {
           p_app_daily: number
           p_event_attempts: number
           p_event_id: string
-          p_guests_daily: number
-          p_is_guest: boolean
           p_user_daily: number
           p_user_hourly: number
           p_user_id: string
@@ -547,10 +542,6 @@ export type Database = {
       }
       purge_expired_sessions: {
         Args: Record<PropertyKey, never>
-        Returns: number
-      }
-      purge_inactive_guests: {
-        Args: { p_inactive_days?: number }
         Returns: number
       }
       purge_trashed_games: { Args: Record<PropertyKey, never>; Returns: number }

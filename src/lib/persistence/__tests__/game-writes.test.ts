@@ -73,7 +73,7 @@ describe("createAndSaveGame", () => {
       settings: { cornucopia_description: "A horn on a basalt island." },
     });
     expect(args.p_phase).toMatchObject({ game_id: gameId, phase_type: "bloodbath", phase_order: 1 });
-    expect(args.p_limits).toEqual({ max_daily: 20, max_stored: 100, max_unfinished: null, replace_unfinished: false });
+    expect(args.p_limits).toEqual({ max_daily: 20, max_stored: 100 });
   });
 
   it("gives every tribute a database ID that the saved results use too", async () => {

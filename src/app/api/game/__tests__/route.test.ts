@@ -137,8 +137,6 @@ describe("POST /api/game", () => {
     expect(argsOf("create_game")[0].p_limits).toEqual({
       max_daily: 20,
       max_stored: 100,
-      max_unfinished: null,
-      replace_unfinished: false,
     });
   });
 
