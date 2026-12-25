@@ -146,7 +146,7 @@ export async function changePassword(input: ChangePasswordInput): Promise<AuthRe
   const user = await getCurrentUser();
   if (!user?.email) return fail("unauthorized");
 
-  // Supabase Auth accepts a new password from any open session, so the app asks for proof that this is the owner.
+  // Supabase Auth asks for the current password too, except in a session from a recovery email, however old it is.
   if (currentPassword === undefined) {
     if (!(await cameFromEmailLink())) return fail("wrongPassword");
   } else {

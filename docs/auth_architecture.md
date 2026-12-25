@@ -1,6 +1,6 @@
 # Hunger Games AI: Authentication & Sessions
 
-> **Last Updated**: 2026-12-24
+> **Last Updated**: 2026-12-25
 > **Related Documents**: [`routes_and_ux_flow.md`](./routes_and_ux_flow.md), [`database_schema.md`](./database_schema.md)
 
 Playing needs an account, and there is only one kind. A visitor without one sees the landing page, the login page and the
@@ -72,7 +72,8 @@ Absolute addresses are built from `SITE_URL`, never from request headers.
 - **Forgotten password**: the answer never tells whether the account exists. The link opens `/profile`, where a new
   password can be set without the old one for 15 minutes.
 - **Email links** use PKCE, so they work only in the browser that asked for them. `/api/auth/callback` exchanges the code.
-- **Password change**: the app checks the current password itself, because Supabase accepts a change without it. Other
+- **Password change**: needs the current password. Supabase requires it too (`require_current_password`), so a stolen token
+  is not enough. After a recovery email Supabase does not ask for it, and the app allows that for 15 minutes only. Other
   devices are signed out.
 - **Sign-out**: ends the session of this device and clears the setup drafts in the browser.
 - **Export and deletion**: `GET /api/account/export` streams all data of the user as JSON, with their sign-ins and usage
