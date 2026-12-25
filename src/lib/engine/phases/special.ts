@@ -8,6 +8,7 @@ import {
   EngineTribute,
   EngineEventOutcome,
 } from "../types";
+import { withStateBefore } from "../event-context";
 import {
   resolveArenaHazardAoE,
   resolveMuttationSwarm,
@@ -122,19 +123,20 @@ export class NpcOverloadResolver implements BasePhaseResolver {
       }
 
       events.push({
-        eventId: `event-${gameId.slice(0, 6)}-npcoverload-${eventCounter++}`,
-        eventOrder: eventCounter,
+        eventId: `event-${gameId.slice(0, 6)}-npcoverload-${eventCounter}`,
+        eventOrder: eventCounter++,
         eventCategory: "mutt",
         outcomeType: swarmResult.fallenTributeIds.length > 0 ? "death" : "wound",
         tributeIds: group.map((t) => t.id),
         killerIds: null,
         victimIds: swarmResult.fallenTributeIds.length > 0 ? swarmResult.fallenTributeIds : null,
-        stateDeltas: swarmResult.stateDeltas,
+        stateDeltas: withStateBefore(swarmResult.stateDeltas, group),
         thematicContext: {
           npcName: npc.name,
           locationDescription: npc.description
             ? `[ARENA MUTTATION OVERLOAD]: ${npc.name} (${npc.description}) converges aggressively upon the sector!`
             : `[ARENA MUTTATION OVERLOAD]: An apex pack of ${npc.name} converges aggressively upon the sector!`,
+          outcomeSummary: swarmResult.narrativeNotes,
         },
       });
     }
@@ -216,16 +218,14 @@ export class CataclysmResolver implements BasePhaseResolver {
       const isDead = delta?.isFatal ?? false;
 
       events.push({
-        eventId: `event-${gameId.slice(0, 6)}-cataclysm-${eventCounter++}`,
-        eventOrder: eventCounter,
+        eventId: `event-${gameId.slice(0, 6)}-cataclysm-${eventCounter}`,
+        eventOrder: eventCounter++,
         eventCategory: "hazard",
         outcomeType: isDead ? "death" : "wound",
         tributeIds: [tribute.id],
         killerIds: null,
         victimIds: isDead ? [tribute.id] : null,
-        stateDeltas: {
-          [tribute.id]: delta,
-        },
+        stateDeltas: withStateBefore({ [tribute.id]: delta }, [tribute]),
         thematicContext: {
           hazardName: cataclysm.name,
           locationDescription: `[ARENA CATACLYSM]: ${cataclysm.name} sweeps the sector. ${cataclysm.description}`,

@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import { estimateGameCredits } from "../credits";
 
 describe("estimateGameCredits", () => {
-  // Averages and 99th percentiles of 200 to 500 simulated games per size.
+  // Averages and 99th percentiles of 200 to 400 simulated games per size.
   it.each([
-    [12, 29, 50],
-    [24, 68, 100],
-    [36, 107, 149],
-    [48, 143, 190],
+    [12, 26, 45],
+    [24, 62, 86],
+    [36, 98, 131],
+    [48, 132, 177],
   ])("stays close to the simulated games with %i tributes", (tributes, average, percentile99) => {
     const { usual, high } = estimateGameCredits(tributes, "standard");
     expect(Math.abs(usual - average)).toBeLessThanOrEqual(5);
@@ -15,7 +15,7 @@ describe("estimateGameCredits", () => {
   });
 
   it("follows the price of the narrator", () => {
-    expect(estimateGameCredits(24, "standard")).toEqual({ usual: 70, high: 100 });
-    expect(estimateGameCredits(24, "premium")).toEqual({ usual: 270, high: 395 });
+    expect(estimateGameCredits(24, "standard")).toEqual({ usual: 60, high: 90 });
+    expect(estimateGameCredits(24, "premium")).toEqual({ usual: 245, high: 355 });
   });
 });

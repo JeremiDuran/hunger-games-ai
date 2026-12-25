@@ -105,16 +105,12 @@ describe("Phase-Specific Combat & Event Calculus", () => {
       expect(result.stateDeltas[sleeper.id].survivalDelta).toBeLessThan(0);
     });
 
-    it("evaluates exposure damage for lone uninsulated tributes and camp recovery for allies", () => {
-      const prng = createPRNG(77);
-      const loneTribute = createMockTribute("t-lone", 10);
-      const alliedTribute = createMockTribute("t-ally", 11);
+    it("wears down a lone tribute, and names the danger", () => {
+      const tribute = createMockTribute("t-lone", 10);
+      const result = resolveNightExposure(tribute, { prng: createPRNG(77), danger: "hot ash" });
 
-      const loneResult = resolveNightExposure(loneTribute, { prng, isCampedWithAllies: false });
-      const allyResult = resolveNightExposure(alliedTribute, { prng, isCampedWithAllies: true });
-
-      expect(loneResult.stateDelta.survivalDelta).toBeLessThan(0);
-      expect(allyResult.stateDelta.sanityDelta).toBeGreaterThan(0);
+      expect(result.stateDelta.survivalDelta).toBeLessThan(0);
+      expect(result.narrativeNotes).toContain("hot ash");
     });
   });
 

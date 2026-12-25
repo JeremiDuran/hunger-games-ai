@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { CataclysmResolver, NpcOverloadResolver } from "../phases/special";
 import {
+  pickArenaHazard,
   synthesizeArenaCataclysm,
   synthesizeThemedArenaNpcs,
 } from "../thematics/arena-synthesizer";
@@ -39,6 +40,21 @@ function createMockTribute(id: string, name: string, district = 1): EngineTribut
 
 describe("Special Phases: Cataclysms & NPC Overloads", () => {
   describe("1. Arena Thematic Synthesizer", () => {
+    it.each([
+      ["Sawmill Complex", "An industrial logging site with saws and sawdust.", "Runaway Log Roll"],
+      ["Frozen Reach", "Snow, ice and a glacier.", "Crevasse Ice Collapse"],
+      ["Tidal Atoll", "A reef in the open ocean.", "Flash Tsunami Surge"],
+      // "ice" in "office" and "device" and "log" in "logic" must not count.
+      ["Abandoned Office", "Rows of desks where every device follows its own logic.", "Concealed Pit Trap"],
+    ])("picks hazards that fit %s", (arenaName, arenaDescription, expected) => {
+      const prng = createPRNG("test-hazards");
+      const names = new Set(
+        Array.from({ length: 100 }, () => pickArenaHazard({ arenaName, arenaDescription, prng }).name)
+      );
+      expect(names).toContain(expected);
+      expect(names.size).toBe(5);
+    });
+
     it("synthesizes volcanic disaster & mutts for caldera arena", () => {
       const prng = createPRNG("test-volcanic-prng");
       const cataclysm = synthesizeArenaCataclysm({

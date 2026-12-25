@@ -16,10 +16,18 @@ import {
   getBestWeapon,
   getBestArmor,
 } from "../items/buffs";
-import { claimItem, consumeItem, dropInventoryOnDeath, stealItem, destroyItem } from "../items/lifecycle";
+import {
+  claimItem,
+  consumeItem,
+  dropInventoryOnDeath,
+  stealItem,
+  destroyItem,
+  type DeathLootResult,
+} from "../items/lifecycle";
 import {
   calculateTotalCombatPower,
   calculateWinProbability,
+  describeThreatOutcome,
   resolve1v1Clash,
   Clash1v1Result,
 } from "./calculus";
@@ -37,10 +45,21 @@ import {
   HAZARD_BASE_AOE_DAMAGE,
   HAZARD_AGILITY_EVASION_SURVIVAL_THRESHOLD,
   MUTT_SWARM_POWER_PER_MEMBER,
-  NIGHT_CAMP_SANITY_RECOVERY,
   NIGHT_LONE_EXPOSURE_SURVIVAL_PENALTY,
   NIGHT_LONE_ISOLATION_SANITY_PENALTY,
 } from "../constants";
+
+/** Adds what the killer took from the victim to both deltas. */
+function recordLoot(
+  stateDeltas: Record<string, TributeStateDelta>,
+  victorId: string,
+  loserId: string,
+  { lootedItems, droppedItems }: DeathLootResult
+): void {
+  const victorDelta = stateDeltas[victorId];
+  victorDelta.itemsGained = [...(victorDelta.itemsGained ?? []), ...lootedItems.map((item) => item.name)];
+  stateDeltas[loserId].itemsLost = droppedItems.map((item) => item.name);
+}
 
 // ==========================================
 // 1. Bloodbath Horn Rush & Career Sweep Calculus
@@ -108,8 +127,10 @@ export function resolveBloodbathHornClash(
           survivalDelta: 0,
           sanityDelta: 5,
           itemsGained: [contestedWeapon.name],
+          fightResult: "draw",
           narrativeNotes: `${updatedVictor.name} seized the ${contestedWeapon.name} as ${rawLoser.name} backed away into the chaos.`,
         },
+        [rawLoser.id]: { tributeId: rawLoser.id, survivalDelta: 0, sanityDelta: 0, fightResult: "draw" },
       },
       narrativeNotes: `${rawVictor.name} and ${rawLoser.name} clashed for the ${contestedWeapon.name} but disengaged.`,
     };
@@ -168,6 +189,7 @@ export function resolveBloodbathHornClash(
       tributeId: updatedVictor.id,
       survivalDelta: -finalDamageToVictor,
       sanityDelta: isFatal ? 12 : 6,
+      fightResult: "won",
       itemsGained: [contestedWeapon.name],
     },
     [updatedLoser.id]: {
@@ -176,6 +198,7 @@ export function resolveBloodbathHornClash(
       sanityDelta: -30,
       isFatal,
       killerId: isFatal ? updatedVictor.id : undefined,
+      fightResult: "lost",
     },
   };
 
@@ -185,6 +208,7 @@ export function resolveBloodbathHornClash(
     if (lootResult.updatedLooter) {
       updatedVictor = lootResult.updatedLooter;
     }
+    recordLoot(stateDeltas, updatedVictor.id, updatedLoser.id, lootResult);
   }
 
   return {
@@ -269,6 +293,7 @@ export function resolveBloodbathCareerSweep(
       tributeId: victor.id,
       survivalDelta: -finalDamageToVictor,
       sanityDelta: isFatal ? 10 : 5,
+      fightResult: "won",
     },
     [loser.id]: {
       tributeId: loser.id,
@@ -276,6 +301,7 @@ export function resolveBloodbathCareerSweep(
       sanityDelta: -25,
       isFatal,
       killerId: isFatal ? victor.id : undefined,
+      fightResult: "lost",
     },
   };
 
@@ -285,6 +311,7 @@ export function resolveBloodbathCareerSweep(
     if (lootResult.updatedLooter) {
       updatedVictor = lootResult.updatedLooter;
     }
+    recordLoot(stateDeltas, updatedVictor.id, updatedLoser.id, lootResult);
   }
 
   return {
@@ -295,9 +322,13 @@ export function resolveBloodbathCareerSweep(
     updatedVictor,
     updatedLoser,
     stateDeltas,
-    narrativeNotes: isFatal
-      ? `${victor.name} chased down and killed ${loser.name} along the Cornucopia perimeter.`
-      : `${victor.name} ambushed ${loser.name}, but ${loser.name} broke free and fled.`,
+    narrativeNotes: hunterWins
+      ? isFatal
+        ? `${hunter.name} chased down and killed ${target.name} along the Cornucopia perimeter.`
+        : `${hunter.name} ambushed and wounded ${target.name}, but ${target.name} broke free and fled.`
+      : isFatal
+      ? `${hunter.name} ambushed ${target.name}, but ${target.name} fought back and killed ${hunter.name}.`
+      : `${hunter.name} ambushed ${target.name}, but ${target.name} fought back, wounded ${hunter.name} and got away.`,
   };
 }
 
@@ -320,16 +351,20 @@ export function resolveDaySkirmish(
 export function resolveNightAmbush(
   attacker: EngineTribute,
   sleepingDefender: EngineTribute,
-  context: { prng: PRNG; lethality?: CombatLethality }
+  /** `helpForDefender` is extra power from others who help the defender. */
+  context: { prng: PRNG; lethality?: CombatLethality; livingCount?: number; helpForDefender?: number }
 ): Clash1v1Result {
-  const { prng, lethality = "balanced" } = context;
+  const { prng, lethality = "balanced", livingCount, helpForDefender } = context;
 
   const attackerPower = calculateTotalCombatPower(attacker, {
     isAmbush: true,
     numericalMultiplier: NIGHT_AMBUSH_POWER_MULTIPLIER,
   });
   // Sleeping defender has -40% reaction power
-  const defenderPower = Math.max(5, calculateTotalCombatPower(sleepingDefender) * 0.6);
+  const defenderPower = Math.max(
+    5,
+    calculateTotalCombatPower(sleepingDefender, { numericalMultiplier: helpForDefender }) * 0.6
+  );
 
   const probAttacker = calculateWinProbability(attackerPower, defenderPower);
   const attackerWins = prng.nextFloat() < probAttacker;
@@ -345,7 +380,7 @@ export function resolveNightAmbush(
   const finalDamage = scaleDamageByLethality(rawDamage, lethality);
 
   // Procedural Philosophy: Survival influences fatality probability rather than directly triggering death
-  const baseFatalProb = getCriticalFatalProbability(lethality) + NIGHT_AMBUSH_CRITICAL_FATAL_BONUS;
+  const baseFatalProb = getCriticalFatalProbability(lethality, livingCount) + NIGHT_AMBUSH_CRITICAL_FATAL_BONUS;
   const powerFactor = Math.min(2.0, Math.max(0.6, victorPower / loserPower));
   const betrayalSurvivalVulnerability = (100 - loser.biometrics.survival) / 100;
 
@@ -375,6 +410,7 @@ export function resolveNightAmbush(
       tributeId: victor.id,
       survivalDelta: 0,
       sanityDelta: isFatal ? 10 : 5,
+      fightResult: "won",
     },
     [loser.id]: {
       tributeId: loser.id,
@@ -382,6 +418,8 @@ export function resolveNightAmbush(
       sanityDelta: -30,
       isFatal,
       killerId: isFatal ? victor.id : undefined,
+      fightResult: "lost",
+      wasAsleep: isFatal && attackerWins,
     },
   };
 
@@ -391,6 +429,7 @@ export function resolveNightAmbush(
     if (lootResult.updatedLooter) {
       updatedVictor = lootResult.updatedLooter;
     }
+    recordLoot(stateDeltas, updatedVictor.id, updatedLoser.id, lootResult);
   }
 
   return {
@@ -401,9 +440,13 @@ export function resolveNightAmbush(
     updatedVictor,
     updatedLoser,
     stateDeltas,
-    narrativeNotes: isFatal
-      ? `${victor.name} ambushed ${loser.name} in their sleep, delivering a fatal strike in the dark.`
-      : `${victor.name} launched a nocturnal ambush on ${loser.name}, but ${loser.name} managed to wake and escape into the darkness.`,
+    narrativeNotes: attackerWins
+      ? isFatal
+        ? `${attacker.name} ambushed ${sleepingDefender.name} in their sleep and killed them in the dark.`
+        : `${attacker.name} ambushed and wounded ${sleepingDefender.name}, who woke and escaped into the darkness.`
+      : isFatal
+      ? `${attacker.name} tried to ambush ${sleepingDefender.name}, who woke, fought back and killed ${attacker.name}.`
+      : `${attacker.name} tried to ambush ${sleepingDefender.name}, who woke, fought back and wounded ${attacker.name}.`,
   };
 }
 
@@ -414,11 +457,12 @@ export interface NightExposureResult {
   narrativeNotes: string;
 }
 
+/** A night alone without shelter. `danger` is what wears the tribute down, from the scenery of the arena. */
 export function resolveNightExposure(
   tribute: EngineTribute,
-  context: { prng: PRNG; isCampedWithAllies: boolean }
+  context: { prng: PRNG; danger: string }
 ): NightExposureResult {
-  const { prng, isCampedWithAllies } = context;
+  const { prng, danger } = context;
 
   // Check if tribute has warm insulation (coat, blanket, thermal tent)
   const hasWarmth = tribute.inventory.some((item) => {
@@ -426,23 +470,6 @@ export function resolveNightExposure(
     return name.includes("coat") || name.includes("blanket") || name.includes("tent") || name.includes("thermal") || name.includes("sleeping");
   });
 
-  if (isCampedWithAllies) {
-    // Sharing watch & warmth with allies
-    const updated = applyBiometricDelta(tribute, { sanityDelta: NIGHT_CAMP_SANITY_RECOVERY });
-    return {
-      updatedTribute: updated,
-      stateDelta: {
-        tributeId: tribute.id,
-        survivalDelta: 0,
-        sanityDelta: NIGHT_CAMP_SANITY_RECOVERY,
-        narrativeNotes: `${tribute.name} shared camp with allies, keeping warm and recovering sanity.`,
-      },
-      isFatal: false,
-      narrativeNotes: `${tribute.name} spent the night safely in camp with allies.`,
-    };
-  }
-
-  // Lone tribute in the cold
   const survivalPenalty = hasWarmth ? Math.round(NIGHT_LONE_EXPOSURE_SURVIVAL_PENALTY * 0.4) : NIGHT_LONE_EXPOSURE_SURVIVAL_PENALTY;
   const sanityPenalty = NIGHT_LONE_ISOLATION_SANITY_PENALTY;
 
@@ -468,14 +495,11 @@ export function resolveNightExposure(
       survivalDelta: isFatal ? -(tribute.biometrics.survival - 1) : survivalPenalty,
       sanityDelta: sanityPenalty,
       isFatal,
-      narrativeNotes: isFatal
-        ? `${tribute.name} succumbed to severe hypothermia and freezing exposure in the night.`
-        : `${tribute.name} endured a freezing, sleepless night in isolation.`,
     },
     isFatal,
     narrativeNotes: isFatal
-      ? `${tribute.name} froze to death during the bitter arena night.`
-      : `${tribute.name} shivered through the dark, cold night alone.`,
+      ? `${tribute.name} did not live until morning: ${danger} killed them.`
+      : `${tribute.name} hardly slept: ${danger} kept them awake and wore them down.`,
   };
 }
 
@@ -527,11 +551,13 @@ export function resolveFeastDuel(
   const isFatal = prng.nextBoolean(fatalProb);
 
   let updatedVictor = claimItem(backpackItem, victor);
+  let consumedBackpackItem: EngineItem | null = null;
 
   // If backpack contains medical item and victor is injured, consume it immediately!
   if (backpackItem.category === "medical" && updatedVictor.biometrics.survival < 80) {
     const consumeRes = consumeItem(backpackItem.id, updatedVictor);
     if (consumeRes.consumedItem) {
+      consumedBackpackItem = consumeRes.consumedItem;
       updatedVictor = consumeRes.updatedTribute;
     }
   }
@@ -557,9 +583,11 @@ export function resolveFeastDuel(
   const stateDeltas: Record<string, TributeStateDelta> = {
     [victor.id]: {
       tributeId: victor.id,
-      survivalDelta: 0,
-      sanityDelta: isFatal ? 15 : 10,
+      survivalDelta: updatedVictor.biometrics.survival - victor.biometrics.survival,
+      sanityDelta: updatedVictor.biometrics.sanity - victor.biometrics.sanity,
+      fightResult: "won",
       itemsGained: [backpackItem.name],
+      itemsConsumed: consumedBackpackItem ? [consumedBackpackItem.name] : undefined,
     },
     [loser.id]: {
       tributeId: loser.id,
@@ -567,6 +595,7 @@ export function resolveFeastDuel(
       sanityDelta: -35,
       isFatal,
       killerId: isFatal ? victor.id : undefined,
+      fightResult: "lost",
     },
   };
 
@@ -576,6 +605,7 @@ export function resolveFeastDuel(
     if (lootResult.updatedLooter) {
       updatedVictor = lootResult.updatedLooter;
     }
+    recordLoot(stateDeltas, updatedVictor.id, updatedLoser.id, lootResult);
   }
 
   return {
@@ -729,8 +759,6 @@ export function resolveMuttationSwarm(
     fallenTributeIds,
     updatedTributes,
     stateDeltas,
-    narrativeNotes: tributesWin
-      ? `${tributes.map((t) => t.name).join(" and ")} repelled the ${swarm.name}.`
-      : `The ${swarm.name} savaged ${tributes.map((t) => t.name).join(" and ")}.`,
+    narrativeNotes: describeThreatOutcome(swarm.name, tributes, fallenTributeIds, tributesWin),
   };
 }

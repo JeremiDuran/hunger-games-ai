@@ -17,6 +17,7 @@ import {
   TurnGranularity,
 } from "@/types/setup";
 
+import type { BehaviorTag } from "./behaviors";
 import { EngineItem } from "./items/types";
 
 // ==========================================
@@ -125,14 +126,30 @@ export type OutcomeType =
   | "alliance"
   | "idle";
 
+/** What a tribute was like when an event began. The saved tribute only shows the end of the latest phase. */
+export interface TributeStateBefore {
+  survival: number;
+  sanity: number;
+  physicalTag: PhysicalConditionTag;
+  mentalTag: MentalConditionTag;
+  inventory: string[];
+}
+
 export interface TributeStateDelta {
   tributeId: string;
+  before?: TributeStateBefore;
   survivalDelta: number;
   sanityDelta: number;
   newPhysicalTag?: PhysicalConditionTag;
   newMentalTag?: MentalConditionTag;
   isFatal?: boolean;
   killerId?: string;
+  /** How a fight between tributes ended for this one. Missing when they did not fight. */
+  fightResult?: "won" | "lost" | "draw";
+  /** They were killed in their sleep. */
+  wasAsleep?: boolean;
+  /** How they acted, as a tag from `behaviors.ts`. The storyteller builds the scene on it. */
+  behavior?: BehaviorTag;
   itemsGained?: (EngineItem | string)[];
   itemsLost?: (EngineItem | string)[];
   itemsConsumed?: (EngineItem | string)[];
@@ -157,7 +174,12 @@ export interface EngineEventOutcome {
     npcName?: string;
     hazardName?: string;
     locationDescription?: string;
-    specialRulesTriggered?: string[];
+    /** Who won and how, in one or two sentences. */
+    outcomeSummary?: string;
+    /** What a sponsor sent to one of the tributes after the event. */
+    sponsorGift?: string;
+    /** What this moment means for the whole game. Set only near its end. */
+    stakes?: string;
   };
 }
 
@@ -243,6 +265,7 @@ export type EncounterType =
   | "stand_1v3"
   | "asymmetric_2v1v1"
   | "squad_pve_4way"
+  | "allied_camp_4"
   // Special Cornucopia & Feast Events
   | "bloodbath_horn_clash"
   | "feast_supply_clash";
@@ -273,7 +296,6 @@ export interface ThematicEncounterContext {
   npcName?: string;
   hazardName?: string;
   locationDescription?: string;
-  specialRulesTriggered?: string[];
 }
 
 export interface EncounterSlotFormation {

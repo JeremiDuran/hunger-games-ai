@@ -14,8 +14,6 @@
  */
 
 import assert from "node:assert/strict";
-import { advanceGamePhase, validatePhaseEventCoverage } from "../src/lib/engine/orchestrator";
-import type { EngineTribute } from "../src/lib/engine/types";
 import { createAndSaveGame } from "../src/lib/persistence/game-writes";
 import { DEFAULT_RULES_STATE } from "../src/lib/schemas/setup";
 import type { ArenaSetupState, RulesSetupState } from "../src/types/setup";
@@ -95,7 +93,7 @@ const STUDY_GAMES: StudyGame[] = [
 async function playStudyGame(admin: DbClient, userId: string, { rules, ...arena }: StudyGame) {
   console.log(`\n${arena.simulationTitle} (${arena.arenaName})`);
 
-  const { gameId, phaseResult, nextGameState } = await createAndSaveGame(admin, {
+  const { gameId, phaseResult } = await createAndSaveGame(admin, {
     userId,
     arena: { ...arena, pacing: "cinematic" },
     rules: { ...DEFAULT_RULES_STATE, turnGranularity: "full_phase", ...rules },
@@ -106,22 +104,6 @@ async function playStudyGame(admin: DbClient, userId: string, { rules, ...arena 
 
   assert.equal(phaseResult.phaseType, "day");
   assert.equal(phaseResult.dayNumber, 1);
-
-  // Everyone was alive when this phase started.
-  const startingRoster = new Map<string, EngineTribute>(
-    Array.from(phaseResult.updatedTributes, ([id, tribute]) => [id, { ...tribute, status: "alive" }])
-  );
-  assert.ok(validatePhaseEventCoverage({ livingTributes: startingRoster, phaseEvents: phaseResult.events }).isValid);
-
-  // Without its first event the phase leaves someone out, unless they also appear in another event.
-  const incompleteEvents = phaseResult.events.slice(1);
-  if (!validatePhaseEventCoverage({ livingTributes: startingRoster, phaseEvents: incompleteEvents }).isValid) {
-    assert.throws(
-      () => advanceGamePhase({ gameState: { ...nextGameState, tributes: startingRoster }, previousPhaseEvents: incompleteEvents }),
-      /Phase event coverage incomplete/
-    );
-    console.log("PASS: the engine refuses to continue after an incomplete phase");
-  }
 
   const narratives = await narratePhase(admin, phaseResult.phaseId);
   const generated = narratives.filter(({ isFallback }) => !isFallback).length;

@@ -398,7 +398,7 @@
         "sponsorFamineDesc": "Cero entregas de patrocinadores; la supervivencia depende solo de la recolección y caza.",
         "muttationTitle": "Comportamiento de Mutaciones",
         "muttationClimax": "Liberación en Clímax Final",
-        "muttationClimaxDesc": "Bestias bioingenieriles desatadas solo en la fase final para forzar el desenlace.",
+        "muttationClimaxDesc": "Las bestias son raras hasta la fase final, cuando un alfa caza a los últimos tributos.",
         "muttationNight": "Acechadores Nocturnos Dinámicos",
         "muttationNightDesc": "Mutaciones depredadoras merodean por los terrenos de la arena cada noche.",
         "disasterTitle": "Frecuencia de Desastres Ambientales",
@@ -513,7 +513,9 @@
       "title": "Fases",
       "ariaLabel": "Riel de Navegación Cronológica de Fases",
       "live": "En vivo",
-      "casualties": "{count, plural, one {Cayó # tributo} other {Cayeron # tributos}} en esta fase"
+      "casualties": "{count, plural, one {Cayó # tributo} other {Cayeron # tributos}} en esta fase",
+      "fallen": "Caídos",
+      "fallenAfterNight": "Los caídos tras la noche {day}"
     },
     "viewModes": {
       "narrative": "Narrativa",
@@ -524,11 +526,25 @@
     "surveillanceLock": "Seguimiento de Vigilancia del Capitolio",
     "cannonAlert": {
       "title": "CAÑONAZO DISPARADO • BAJA CONFIRMADA",
-      "victim": "La telemetría del Capitolio informa que {name} ha caído en la arena."
+      "victim": "La telemetría del Capitolio informa que {name} {count, plural, one {ha caído} other {han caído}} en la arena."
+    },
+    "badges": {
+      "killer": "ASESINO",
+      "fallen": "CAÍDO"
+    },
+    "fallen": {
+      "title": "Los Caídos",
+      "afterNight": "Tras la noche {day}",
+      "summary": "{count, plural, =0 {No sonó ningún cañón. Todos los que vieron la última mañana verán la próxima.} one {# tributo no verá la mañana.} other {# tributos no verán la mañana.}}",
+      "district": "Distrito {district}",
+      "killedBy": "A manos de {name}",
+      "lostTo": "Causa: {name}",
+      "lostToArena": "Víctima de la arena"
     },
     "bottomBar": {
       "prevPhase": "Fase Anterior",
       "nextPhase": "Siguiente Fase",
+      "showFallen": "Ver los Caídos",
       "nextEvent": "Siguiente Evento ({current}/{total})",
       "streamingNarrative": "Transmitiendo Narrativa...",
       "advanceSimulation": "Avanzar Simulación",

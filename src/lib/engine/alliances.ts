@@ -344,6 +344,16 @@ export function areTributesAllied(
   return allianceA.tributeIds.includes(tributeIdB);
 }
 
+/** Takes the last tribute of the list who is not an ally out of it. Undefined when only allies are left. */
+export function takeOpponent(
+  candidates: EngineTribute[],
+  tribute: EngineTribute,
+  alliances: Map<string, EngineAlliance>
+): EngineTribute | undefined {
+  const index = candidates.findLastIndex(({ id }) => !areTributesAllied(alliances, tribute.id, id));
+  return index === -1 ? undefined : candidates.splice(index, 1)[0];
+}
+
 /**
  * Returns the array of tribute IDs who are allied with the specified tribute.
  */
@@ -404,6 +414,17 @@ export function betrayAlliance(
     dissolvedPhaseId,
     cohesion: 0,
   };
+}
+
+/** One member leaves. The alliance ends when nobody would be left to be allied with. */
+export function leaveAlliance(
+  alliance: EngineAlliance,
+  tributeId: string,
+  phaseId: string | null = null
+): EngineAlliance {
+  const remainingIds = alliance.tributeIds.filter((id) => id !== tributeId);
+  if (remainingIds.length < MIN_ALLIANCE_SIZE) return dissolveAlliance(alliance, phaseId);
+  return { ...alliance, tributeIds: remainingIds };
 }
 
 /**

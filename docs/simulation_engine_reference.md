@@ -64,8 +64,8 @@ All simulation code is isolated within [`src/lib/engine/`](../src/lib/engine):
 | [`prng.ts`](../src/lib/engine/prng.ts) | Seedable PRNG Engine | `Mulberry32PRNG`, `createPRNG`, `hashStringToSeed`, `generateDeterministicUuid`. |
 | [`biometrics.ts`](../src/lib/engine/biometrics.ts) | Biometric State Machine | `clampBiometric`, `evaluatePhysicalTag`, `evaluateMentalTag`, `applyBiometricDelta`. |
 | [`alliances.ts`](../src/lib/engine/alliances.ts) | Alliance & Cohesion Manager | `calculateTributeAffinity`, `calculateAllianceCohesion`, `evaluateAllianceBetrayalRisk`. |
-| [`matchmaker.ts`](../src/lib/engine/matchmaker.ts) | Slot Partitioner & Formation Engine | `partitionTributesIntoEncounters`, `extractTributeClusters`, `generatePartitionSizes`. |
-| [`orchestrator.ts`](../src/lib/engine/orchestrator.ts) | Master Phase Advancement | `advanceGamePhase`, `validatePhaseEventCoverage`, `assertPhaseCompleteness`. |
+| [`matchmaker.ts`](../src/lib/engine/matchmaker.ts) | Slot Partitioner & Formation Engine | `partitionTributesIntoEncounters`, `groupTributes`. |
+| [`orchestrator.ts`](../src/lib/engine/orchestrator.ts) | Master Phase Advancement | `advanceGamePhase`, `assertOneEventPerTribute`. |
 | [`adapters.ts`](../src/lib/engine/adapters.ts) | Supabase $\leftrightarrow$ Engine Converters | `dbTributeToEngine`, `engineTributeToDbUpdate`, `enginePhaseResultToDbInserts`. |
 | [`narrative-serializer.ts`](../src/lib/engine/narrative-serializer.ts) | AI Storyteller Payload Builder | `serializeEventToNarrativePayload`, `computeParticipantRole`. |
 | [`combat/calculus.ts`](../src/lib/engine/combat/calculus.ts) | General Combat Power & 1v1 Clash | `calculateTotalCombatPower`, `calculateWinProbability`, `resolve1v1Clash`. |
@@ -148,7 +148,7 @@ Every phase encounter is generated through dynamic slot matchmaking:
 | allied_camp_2             | 2 Trib | social   | Allied duo sharing shelter, fire, and sanity buff.  |
 | peaceful_encounter_2      | 2 Trib | social   | Spontaneous truce between non-hostile tributes.     |
 +---------------------------+--------+----------+-----------------------------------------------------+
-| ffa_3way                  | 3 Trib | combat   | {T1} vs {T2} vs {T3} chaotic 3-way clash.           |
+| ffa_3way                  | 3 Trib | combat   | {T1} vs {T2} vs {T3}, everyone fights (§4.3).       |
 | ambush_1v2                | 3 Trib | combat   | {T1} vs {T2, T3} (Solo ambushed by a pack).         |
 | spontaneous_truce_1v2     | 3 Trib | social   | 3 tributes negotiate uneasy temporary ceasefire.    |
 | coop_pve_3                | 3 Trib | mutt     | Trio cooperative stand against Mutts/Cataclysms.    |
@@ -159,18 +159,37 @@ Every phase encounter is generated through dynamic slot matchmaking:
 | stand_1v3                 | 4 Trib | combat   | {T1} vs {T2, T3, T4} Desperate solo last stand.     |
 | asymmetric_2v1v1          | 4 Trib | combat   | {T1, T2} vs {T3} vs {T4} multi-sided skirmish.      |
 | squad_pve_4way            | 4 Trib | mutt     | 4 tributes (truce or allied) fighting Alpha Mutts.  |
+| allied_camp_4             | 4 Trib | social   | 4 allied tributes spending the day together.        |
 +---------------------------+--------+----------+-----------------------------------------------------+
 | bloodbath_horn_clash      | 2 Trib | combat   | Cornucopia mouth melee contesting high-tier weapon. |
 | feast_supply_clash        | 2 Trib | combat   | Mid-game feast clash over district supply crates.   |
 +-----------------------------------------------------------------------------------------------------+
 ```
 
-### 4.2 Partition Sizing Algorithm
+### 4.2 Who Meets Whom by Day
 The matchmaker guarantees that **100% of alive tributes** participate in an encounter each phase:
-1. Clusters active tributes by alliance into preserved groups.
-2. Decomposes remaining tributes into slot partitions summing to the total alive count.
-3. Randomly shuffles non-allied tributes to ensure varied pairing.
-4. Fallback invariant: If 1 tribute remains unpartnered, they are assigned a solo forage, rest, or PvE event.
+1. `groupTributes()` draws the size of each event with `DAY_GROUP_SIZE_WEIGHTS`, whatever the rules of the game: mostly 2 tributes, then 1, less often 3 or 4.
+2. Each further place goes to an ally of the first tribute with `ALLIES_TOGETHER_CHANCE`, or else to anyone. So allies are often together, but not always, and they can meet others.
+3. The last two tributes always meet.
+4. Any event can get a hazard, or a mutt with `DAY_MUTTATION_CHANCE`. With 3 tributes or fewer left and `climax_only`, an alpha comes with `CLIMAX_MUTTATION_CHANCE`. The last two get either only with `FINALE_NPC_CHANCE`, because they should settle it between themselves.
+
+---
+
+### 4.3 Free-for-Alls ([`phases/free-for-all.ts`](../src/lib/engine/phases/free-for-all.ts))
+When 3 or 4 tributes without any allies among them meet by day, **everybody fights**. It is a chain of duels (`resolve1v1Clash`): the loser is out, dead or wounded, and the winner can meet the next one. Once everybody has fought, those who still stand go on with `FREE_FOR_ALL_CONTINUE_CHANCE`. Whoever is killed takes the killer along with `FREE_FOR_ALL_MUTUAL_KILL_CHANCE`.
+* 0 to 4 deaths, several killers, and a killer can be a victim too. `state_delta[victim].killerId` says who killed whom.
+
+### 4.4 Fights with Bystanders ([`phases/group-fight.ts`](../src/lib/engine/phases/group-fight.ts))
+In a day fight of 3 or 4 tributes with allies among them, and in a betrayal with witnesses, two tributes from **different sides** fight. The others react before the outcome is rolled (`BYSTANDER_REACTION_WEIGHTS`):
+
+| Reaction | Who | Consequence |
+| :--- | :--- | :--- |
+| `helps` | partner of a fighter | The fighter's power × `BYSTANDER_HELP_MULTIPLIER`. If their side loses, the helper is hurt, but never killed. |
+| `deserts` | partner of a fighter | Runs away and leaves the alliance (`leaveAlliance()`); a duo ends. |
+| `stunned` | anyone | Too surprised to react. |
+| `watches`, `escapes` | on nobody's side | None, apart from a little sanity. |
+
+Allies never fight each other unless one betrays the others. At the Cornucopia and the Feast, `takeOpponent()` skips allies, and whoever has only allies left takes the item without a fight.
 
 ---
 
@@ -213,6 +232,16 @@ The `combatLethality` setting alters damage multipliers, fatal strike chances, a
 | **`high_bloodbath`** | $1.35\times$ | $40\%$ | $10\%$ | 30%–50% roster eliminated in Bloodbath |
 | **`balanced`** (Default) | $1.00\times$ | $20\%$ | $25\%$ | 15%–25% roster eliminated in Bloodbath |
 | **`gritty_survival`** | $0.80\times$ | $8\%$ | $45\%$ | 5%–10% Bloodbath deaths; heavy injury rate |
+
+**Fewer tributes, deadlier fights**: lethality does not depend on the day, but on how many are alive in the whole game (`ENDGAME_PRESSURE`). It applies to duels, free-for-alls, betrayals and night ambushes.
+
+| Tributes left | Fatal probability | Standoff probability |
+| :--- | :---: | :---: |
+| 8 or fewer | $\times 1.15$ | $\times 0.8$ |
+| 4 or fewer | $\times 1.4$ | $\times 0.5$ |
+| 2 | $\times 1.9$ | $\times 0.2$ |
+
+Between the last two (`FINALE_TRIBUTE_COUNT`), peace by day is rare (`FINALE_TRUCE_FACTOR`), nobody is killed in their sleep, and at night they mostly go looking for each other (`FINALE_NIGHT_DUEL_CHANCE`). Cataclysms and mutt attacks need at least `SPECIAL_EVENT_MIN_LIVING` tributes. In about 7% of the games the last two are still together for more than two phases.
 
 Damage is mitigated by worn armor:
 $$\text{DamageDealt} = \text{BaseDamage} \times \text{LethalityMultiplier} \times (1 - \text{ArmorMitigation})$$
@@ -303,7 +332,7 @@ When betrayal strikes:
 stateDiagram-v2
     [*] --> Bloodbath: Day 0 (Cornucopia)
     Bloodbath --> Day: Day 1
-    Day --> Night: Night 1 (Anthem)
+    Day --> Night: Night 1
     Night --> Feast: Day X (Optional)
     Night --> Special: Cataclysm / Mutt Event
     Night --> Day: Day + 1
@@ -319,16 +348,26 @@ stateDiagram-v2
 | :--- | :--- | :--- |
 | **`bloodbath`** | [`phases/bloodbath.ts`](../src/lib/engine/phases/bloodbath.ts) | Day 0 Cornucopia Horn clash. High casualty potential, contested top-tier weapons, Career sweeps vs. cowardly fleeing. |
 | **`day`** | [`phases/day.ts`](../src/lib/engine/phases/day.ts) | Daylight exploration, foraging for food/water, duels, ambushes, sponsor drops descending from the Capitol. |
-| **`night`** | [`phases/night.ts`](../src/lib/engine/phases/night.ts) | Cold exposure penalties, campfire bonding ($+15$ sanity), stealth assassinations, and paranoid night murders. Concludes with fallen tribute cannon count. |
+| **`night`** | [`phases/night.ts`](../src/lib/engine/phases/night.ts), [`phases/night-encounters.ts`](../src/lib/engine/phases/night-encounters.ts) | Betrayals in camp, then one event for each camp, each lone tribute and each pair of loners who cross paths. The last two fight awake. |
 | **`feast`** | [`phases/feast.ts`](../src/lib/engine/phases/feast.ts) | Gamemaker invitation to Cornucopia with high-tier survival crates. Desperate, wounded tributes drawn into bloody clashes ($1.4\times$ damage). |
 | **`special`** | [`phases/special.ts`](../src/lib/engine/phases/special.ts) | Capitol Gamemaker interventions: Tracker Jacker swarms, acid fog, wildfire rings, carnivorous wolf Mutts. |
 
 **Stalemates**: after phase 40 (`STALEMATE_PHASE_ORDER`), every phase is a `cataclysm`, whatever the hazard settings say. Without it, the last allies can go on forever: they do not fight each other, and sponsors heal them faster than anything hurts them.
 
+**Nights**: `createNight()` picks an event with the weights in `NIGHT_ENCOUNTER_WEIGHTS`, among those that are possible for the tributes. Each use makes a kind less likely for the rest of the night, and the dangers and hiding places (`ArenaNight`, from the arena profile) are drawn like cards, so that a night does not repeat itself.
+
+| Who | Events |
+| :--- | :--- |
+| Alone | Night in the open (can kill), arena hazard (can kill, only with disasters on), hiding place, treating wounds, meal, bad dreams, finding or losing an item |
+| Two loners (`NIGHT_PAIR_CHANCE`) | Ambush (can kill), theft, truce for one night, near miss |
+| Camp | Keeping watch, talk, false alarm, treating the weakest ally, shared meal |
+
 ### 8.2 Victory Condition Evaluator
 At the conclusion of every phase, `orchestrator.ts` evaluates the remaining alive tributes:
+**Someone always survives**: a phase that leaves nobody alive is rolled again with another seed (`advanceGamePhase`), unless the rule is `no_victors`.
+
 1. **Sole Victor**: Exactly 1 tribute alive $\to$ `winner_ids = [victor.id]`, `status = 'finished'`, placement = 1.
-2. **Mutual Destruction**: 0 tributes alive $\to$ `winner_ids = []`, `status = 'finished'`, placements assigned by phase fall order.
+2. **No Victors** (`no_victors` only): the game goes on with one tribute left, with a `cataclysm` in each phase until they die. 0 tributes alive $\to$ `winner_ids = []`, `status = 'finished'`, placements assigned by phase fall order.
 3. **District Duo Twist**: If `settings.victoryCondition === "district_duo_twist"` and exactly 2 tributes remain from the same district $\to$ both are declared joint Victors.
 
 ---
@@ -342,14 +381,11 @@ All database operations are mediated by [`src/lib/engine/adapters.ts`](../src/li
 * **`engineTributeToDbUpdate`**: Maps updated `EngineTribute` into strict database update payloads (`status`, `stats`, `inventory`, `kill_count`, `placement`, `death_phase_id`).
 * **`enginePhaseResultToDbInserts`**: Transforms `EnginePhaseResult` into bulk inserts for `game_phases` and `game_phase_events`.
 
-### 9.2 Coverage Assertion (Phase Invariant)
-```typescript
-assertPhaseCompleteness({
-  livingTributes: gameState.tributes,
-  phaseEvents: phaseEvents,
-});
-```
-The orchestrator strictly enforces that **every living tribute must have an event record in the phase before the game can advance to the next phase**. Attempting to advance an incomplete phase throws an unrecoverable validation error.
+### 9.2 One Event per Tribute (Phase Invariant)
+Every living tribute is in **exactly one** event of each phase: never none, never two. `advanceGamePhase` checks this with `assertOneEventPerTribute` right after the resolver runs, and throws before anything is saved.
+
+* **Bloodbath**: a career tribute who hunts at the edge (`BLOODBATH_CAREER_SWEEP_CHANCE`) does not fight at the horn.
+* **Sponsor gifts**: a gift joins the event the tribute already has that day (`thematicContext.sponsorGift`). A quiet rest becomes a `sponsor` event.
 
 ---
 
@@ -370,6 +406,8 @@ The engine outputs structured events that serialize directly into the `Narrative
       "id": "c1f7289b-98b1-4f16-8bb0-2e02a0a2f701",
       "name": "Larry the Evil Cat",
       "district": 13,
+      "personality": "Chaotic predator",
+      "physical_aspect": "Black fur, yellow eyes",
       "survival": 82.5,
       "physical_tag": "unscathed",
       "sanity": 65.0,
@@ -381,8 +419,10 @@ The engine outputs structured events that serialize directly into the `Narrative
       "id": "d2f8390c-09c2-4a27-9cc1-3f13b1b3f802",
       "name": "Sentient Plastic Chair",
       "district": 13,
-      "survival": 0.0,
-      "physical_tag": "fatal",
+      "personality": "Stoic",
+      "physical_aspect": "White plastic lawn chair",
+      "survival": 80.0,
+      "physical_tag": "unscathed",
       "sanity": 100.0,
       "mental_tag": "resolute",
       "inventory": [],
@@ -393,21 +433,36 @@ The engine outputs structured events that serialize directly into the `Narrative
     "fatalities": ["d2f8390c-09c2-4a27-9cc1-3f13b1b3f802"],
     "health_changes": { "c1f7289b-98b1-4f16-8bb0-2e02a0a2f701": -5.0, "d2f8390c-09c2-4a27-9cc1-3f13b1b3f802": -80.0 },
     "sanity_changes": { "c1f7289b-98b1-4f16-8bb0-2e02a0a2f701": 5.0 },
-    "loot_transferred": {}
+    "narrative_notes": "Larry the Evil Cat dealt a fatal strike to Sentient Plastic Chair."
   }
 }
 ```
 
+Participants are described **as they were when the event began**: resolvers save that in `state_delta[id].before` with `withStateBefore()`. The `tributes` row only holds the state at the end of the latest phase, so never describe an event from it. `narrative_notes` starts with `thematicContext.outcomeSummary`, which says who won and how.
+
+`addStakes()` marks the events that decide the game (`thematicContext.stakes`): those between the last two, and the death that ends it. The prompt then asks for a text with that weight.
+
+**The fallen are not an event.** The arena shows them on a view of their own between a night and the next morning, built from the saved phases (`src/lib/arena/phase-navigation.ts`). It needs no text from the AI.
+
+### Behavior Tags ([`behaviors.ts`](../src/lib/engine/behaviors.ts))
+Every participant of every event gets one random tag that says how they acted, such as "froze, too surprised to react". Without them, events of the same kind read the same.
+* The catalog is grouped by the **part** a tribute played (`killer`, `killed`, `winner`, `threatSurvivor`, `finder`, `camp`, …). `assignBehaviors()` runs in `advanceGamePhase` after the outcome is known, reads the part from it and picks the tag, least used first within a phase.
+* Tags add color and never change an outcome. Only the bystander reactions of §4.4 do; their resolvers pick the tag themselves with `pickBehavior()`.
+* `when` limits a tag to tributes it fits (armed, weak, shaken, …). `pace` keeps "sudden" and "long" tags out of the same event.
+* `notIn` leaves a tag out where it would be an anticlimax. `getMoment()` tells these moments apart: `finale` (the event has stakes), `arenaEvent` (cataclysm or mutt attack on the whole arena), `endgame` (`ENDGAME_TRIBUTE_COUNT` tributes or fewer) and `ordinary`.
+* A text completes "<name> …" and must fit **every** event of its part, so it never says who won, died or got an item.
+* Saved as `state_delta[id].behavior`, for example `stunned.froze`. The prompt shows the text and asks the model to name every participant.
+
 ### Participant Role Mapping
 Roles are computed procedurally via `computeParticipantRole`:
-* `killer`: Tribute in `event.killerIds`.
-* `victim`: Tribute in `event.victimIds`.
-* `attacker`: Slot 0 in combat.
-* `defender`: Slot 1 in combat.
-* `witness`: Slots 2–3 in combat.
+* `victim`: Tribute in `event.victimIds`, also when they killed someone first. `killedBy` in the prompt data says who killed whom.
+* `killer`: Any other tribute in `event.killerIds`.
+* `fighter`: Anyone else with a `fightResult`, or both sides of a theft or near miss.
+* `witness`: Someone who was present but did not fight, or `ally` when they helped a fighter.
 * `scavenger`: Solo or duo in `forage` category.
 * `ally`: Participants in `social` category.
 * `solo`: Unpaired tribute in solo encounter.
+* No role: groups that face a mutt or a hazard.
 
 ---
 

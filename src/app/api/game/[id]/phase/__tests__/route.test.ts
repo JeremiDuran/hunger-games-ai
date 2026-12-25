@@ -207,9 +207,7 @@ describe("Route Handler: /api/game/[id]/phase", () => {
         if (table === "game_phases") {
           return {
             select: vi.fn().mockReturnValue({
-              eq: vi.fn().mockReturnValue({
-                order: vi.fn().mockResolvedValue({ data: [], error: null }),
-              }),
+              eq: vi.fn().mockResolvedValue({ data: [], error: null }),
             }),
           };
         }

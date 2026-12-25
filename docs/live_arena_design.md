@@ -57,7 +57,7 @@ The interface follows this focused wireframe:
   - **Phase Type Badge**: High-visibility status badge with distinct thematic styling:
     - 🩸 `BLOODBATH` (Day 0 Opening Cornucopia clash)
     - ☀️ `DAY PHASE` (Exploration, Foraging & Skirmishes)
-    - 🌙 `NIGHT PHASE` (Encampments, Fallen Anthem & Mutts)
+    - 🌙 `NIGHT PHASE` (Encampments & Mutts)
     - 🍖 `FEAST` (Mid-Game Cornucopia Supply Clash)
 
 ---
@@ -69,6 +69,7 @@ A sticky, slim vertical navigation rail containing chronological phase pills:
   - `1 D` / `1 N`: Day 1 / Night 1
   - `2 D` / `2 N`: Day 2 / Night 2
   - `X F`: Feast Phase (if triggered)
+  - `Fallen` (dashed, with a skull): everyone who died since the last morning. It follows the second phase of each day, also when a cataclysm takes the place of the night. After the latest night it appears only once all events are read, and never after the last phase of a game.
 - **Visual States**:
   - **Active / Selected Phase**: Highlighted with primary theme glow and active border.
   - **Casualty Marker**: Small red dot or skull icon (`💀`) indicating that one or more tributes died during that phase.
@@ -258,7 +259,7 @@ sequenceDiagram
 2. **Day Phase (Day N)**:
    - Exploration, survival foraging, clashes, sponsor drops, and hazard encounters.
 3. **Night Phase (Day N)**:
-   - Campfire rests, hypothermia/predator hazards, and the **Fallen Anthem** recap of all tributes eliminated in Day N.
+   - Campfire rests, hypothermia/predator hazards. Before the next morning, **The Fallen** shows everyone who died that day and night: portrait, district, cause and phase. It is built from the saved phases, is not an event and costs no credits.
 4. **Victory Trigger**:
    - **Sole Victor**: $\le 1$ tribute remains alive.
    - **District Duo Twist**: Exactly 2 tributes remain alive and share the same `district` number (if `victory_condition === 'district_duo_twist'`).

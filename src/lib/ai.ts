@@ -12,7 +12,6 @@ import { z } from "zod";
 import { DEFAULT_NARRATOR, NARRATORS, type Narrator } from "@/config/narrators";
 import { NarrativeVoice } from "@/types/setup";
 import { NarrativeRequest } from "./schemas/narrative";
-import { FALLEN_ANTHEM_RULE } from "./engine/constants";
 
 // ==========================================
 // 1. Constants & Model Configuration
@@ -168,12 +167,13 @@ export function buildNarrativeUserPrompt(rawRequest: NarrativeRequest): string {
   } = request;
 
   // Selectively include arena biome lore:
-  // - Critical for hazards, mutts, opening cornucopia clashes, and fatal climaxes.
+  // - Critical for hazards, mutts, foraging, opening cornucopia clashes, and fatal climaxes.
   // - Omitted for quick combat skirmishes, sponsor parachutes, and social pacts to prevent prompt clutter.
   const shouldIncludeArenaLore = Boolean(
     arenaLore &&
       (eventCategory === "hazard" ||
         eventCategory === "mutt" ||
+        eventCategory === "forage" ||
         Boolean(thematicContext?.cornucopiaDescription) ||
         Boolean(thematicContext?.hazardName) ||
         outcomeType === "death")
@@ -183,17 +183,19 @@ export function buildNarrativeUserPrompt(rawRequest: NarrativeRequest): string {
     ? `${arenaName} (${arenaLore})`
     : arenaName;
 
-  const isFallenAnthem = thematicContext?.specialRulesTriggered?.includes(FALLEN_ANTHEM_RULE) ?? false;
-
   const participantLines = participants
     .map((p) => {
-      if (isFallenAnthem) return `- ${p.name} (District ${p.district}) | DEAD`;
       const roleStr = p.role ? ` [Role: ${p.role.toUpperCase()}]` : "";
       const invStr =
         p.inventory && p.inventory.length > 0
           ? ` | Inventory: ${p.inventory.join(", ")}`
           : " | Inventory: none";
-      return `- ${p.name} (District ${p.district})${roleStr} | Condition: ${p.physicalTag}, ${p.mentalTag}${invStr}`;
+      const traits = [
+        p.personality && ` | Personality: ${p.personality}`,
+        p.physicalAspect && ` | Appearance: ${p.physicalAspect}`,
+        p.behavior && ` | Behavior: ${p.behavior}`,
+      ].join("");
+      return `- ${p.name} (District ${p.district})${roleStr} | Condition: ${p.physicalTag}, ${p.mentalTag}${invStr}${traits}`;
     })
     .join("\n");
 
@@ -207,14 +209,16 @@ export function buildNarrativeUserPrompt(rawRequest: NarrativeRequest): string {
           .join(", ")
       : "None";
 
-  const killerNames = participants.filter((p) => p.role === "killer").map((p) => p.name).join(" and ");
-  const victimNames = participants
-    .filter((p) => stateDelta.fatalities?.includes(p.id))
-    .map((p) => p.name)
-    .join(" and ");
-  const deathReport = victimNames
-    ? `\nDeath to report: ${killerNames ? `${killerNames} killed ${victimNames}` : `${victimNames} died`}`
-    : "";
+  const victims = participants.filter((p) => stateDelta.fatalities?.includes(p.id));
+  const deathReport =
+    victims.length > 0
+      ? `\nDeaths to report: ${victims
+          .map((victim) => {
+            const killer = participants.find((p) => p.id === stateDelta.killedBy?.[victim.id]);
+            return killer ? `${killer.name} killed ${victim.name}` : `${victim.name} died`;
+          })
+          .join("; ")}`
+      : "";
 
   const physicalUpdates = Object.entries(stateDelta.healthChanges || {})
     .map(([id, delta]) => {
@@ -238,6 +242,22 @@ export function buildNarrativeUserPrompt(rawRequest: NarrativeRequest): string {
     })
     .join("; ");
 
+  const itemChanges = (
+    [
+      [stateDelta.itemsGained, "gains"],
+      [stateDelta.itemsLost, "loses"],
+      [stateDelta.itemsConsumed, "uses up"],
+      [stateDelta.itemsDestroyed, "breaks"],
+    ] as const
+  )
+    .flatMap(([changes, verb]) =>
+      Object.entries(changes ?? {}).map(([id, items]) => {
+        const name = participants.find((p) => p.id === id)?.name ?? id;
+        return `${name} ${verb} ${items.join(", ")}`;
+      })
+    )
+    .join("; ");
+
   const contextItems: string[] = [];
   if (thematicContext?.cornucopiaDescription) {
     contextItems.push(`Cornucopia Structure: ${thematicContext.cornucopiaDescription}`);
@@ -248,6 +268,9 @@ export function buildNarrativeUserPrompt(rawRequest: NarrativeRequest): string {
   if (thematicContext?.itemDiscovered) {
     contextItems.push(`Discovered Item: ${thematicContext.itemDiscovered}`);
   }
+  if (thematicContext?.sponsorGift) {
+    contextItems.push(`Sponsor Gift After The Event: ${thematicContext.sponsorGift}`);
+  }
   if (thematicContext?.npcName) {
     contextItems.push(`Mutt/NPC Encountered: ${thematicContext.npcName}`);
   }
@@ -257,10 +280,8 @@ export function buildNarrativeUserPrompt(rawRequest: NarrativeRequest): string {
   if (thematicContext?.locationDescription) {
     contextItems.push(`Specific Location: ${thematicContext.locationDescription}`);
   }
-  if (thematicContext?.specialRulesTriggered?.length) {
-    contextItems.push(
-      `Special Rules: ${thematicContext.specialRulesTriggered.join(", ")}`
-    );
+  if (thematicContext?.stakes) {
+    contextItems.push(`Stakes: ${thematicContext.stakes}`);
   }
 
   const encounterDirective =
@@ -268,13 +289,25 @@ export function buildNarrativeUserPrompt(rawRequest: NarrativeRequest): string {
       ? "Generate one short, plain, event-specific event-feed sentence describing this exact encounter. Do not add district labels."
       : "Generate a vivid, sensory narrative describing this exact encounter.";
 
-  // The anthem lists the dead as participants, so without this the model writes them as alive.
-  const generationDirective = isFallenAnthem
-    ? "This is the nightly anthem for the dead, not an encounter. Describe the anthem playing over the arena. Tributes listed as DEAD appear only as faces in the sky: they must not act, speak or be described as alive. If the location says no tributes fell, name no one."
-    : encounterDirective;
+  // Without this the model lets the killer strike with a weapon that is only looted from the body afterwards.
+  const timingDirective =
+    " Conditions and inventories are from before the event. Item changes happen at the end of it, unless WHAT HAPPENED says that someone had the item earlier.";
 
   // Instructions of the app stay outside the data block, because the model must not follow anything inside it.
-  const deathDirective = victimNames && !isFallenAnthem ? " State clearly that everyone listed under Fatalities died." : "";
+  const deathDirective = victims.length > 0 ? " State clearly that everyone listed under Fatalities died." : "";
+
+  // The gift is the only trace the player sees of it, and the model often drops it in favour of the fight.
+  const giftDirective = thematicContext?.sponsorGift ? " Also mention the sponsor gift and who received it." : "";
+
+  // Without this the last death of a game reads like any other.
+  const stakesDirective = thematicContext?.stakes
+    ? " This moment decides the Games. Write it with the weight that the Stakes give it, and never as a joke or in passing."
+    : "";
+
+  // Without this the model copies the behavior word for word, or leaves out those who did not fight.
+  const behaviorDirective = participants.some((p) => p.behavior)
+    ? ` Build the scene on the listed Behavior: show it through what they do, in your own words and without changing the outcome.${participants.length > 1 ? ` Name all ${participants.length} participants and what each of them did, also those who did not fight.` : ""}`
+    : "";
 
   return `<player_data>
 [SIMULATION CONTEXT]
@@ -282,18 +315,19 @@ Match: ${simulationTitle}
 Arena: ${arenaDisplay}
 Event Category: ${eventCategory.toUpperCase()} | Outcome: ${outcomeType.toUpperCase()}
 
-[PARTICIPANTS]
-${participantLines}
+[PARTICIPANTS BEFORE THE EVENT]
+${participantLines || "None"}
 
 [DETERMINISTIC STATE OUTCOMES]
 Fatalities: ${fatalities}${deathReport}
 Physical Condition Updates: ${physicalUpdates || "None"}
 Mental State Updates: ${mentalUpdates || "None"}
+Item Changes: ${itemChanges || "None"}
 ${contextItems.length > 0 ? `\n[ARENA THEMATIC CONTEXT]\n${contextItems.join("\n")}` : ""}
 ${stateDelta.narrativeNotes ? `\n[WHAT HAPPENED]\n${stateDelta.narrativeNotes}` : ""}
 </player_data>
 
-${generationDirective}${deathDirective}`;
+${encounterDirective}${timingDirective}${deathDirective}${stakesDirective}${behaviorDirective}${giftDirective}`;
 }
 
 // ==========================================

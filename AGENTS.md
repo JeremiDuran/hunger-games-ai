@@ -76,7 +76,7 @@ This project operates with two isolated Supabase environments:
   - **Settings**: Default rules (`enableBloodbath: true`, `enableMuttations: true`, `enableDisasters: true`, `enableSponsorDrops: true`, `combatLethality: "balanced"`, `pacing: "cinematic"`).
 - **Granularity Testing Behavior**:
   - `event_by_event`: Simulates opening phase, executes and streams/generates narrative for Event #1 via OpenRouter, caches to `game_phase_events.narrative_text`, and stops after Event #1.
-  - `whole_day`: Simulates complete multi-phase cycle (Day 0 Bloodbath -> Day 1 -> Night 1 with Capitol Fallen Anthem broadcast), checks 15/15 invariants, and purges.
+  - `whole_day`: Simulates complete multi-phase cycle (Day 0 Bloodbath -> Day 1 -> Night 1), checks 15/15 invariants, and purges.
   - `autoplay` / `end_to_end`: Simulates continuously from Day 0 to final crowned Victor.
 
 **Coding standards** (all skills live in `.claude/skills/`, each with a `SKILL.md`; read the relevant one before starting UI or feature work):

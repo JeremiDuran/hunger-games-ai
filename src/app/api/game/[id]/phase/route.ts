@@ -40,11 +40,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
   const [tributesRes, alliancesRes, phasesRes] = await Promise.all([
     supabase.from("tributes").select("*").eq("game_id", gameId),
     supabase.from("game_alliances").select("*").eq("game_id", gameId),
-    supabase
-      .from("game_phases")
-      .select("*")
-      .eq("game_id", gameId)
-      .order("phase_order", { ascending: false }),
+    supabase.from("game_phases").select("*").eq("game_id", gameId),
   ]);
 
   // Playing on with a missing roster, pact or phase would save a wrong result.
@@ -61,8 +57,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
         gameRow,
         tributeRows: tributesRes.data,
         allianceRows: alliancesRes.data,
-        latestPhaseRow: phasesRes.data[0] ?? null,
-        hasFeastOccurred: phasesRes.data.some((phase) => phase.phase_type === "feast"),
+        phaseRows: phasesRes.data,
       }),
     });
 

@@ -398,7 +398,7 @@
         "sponsorFamineDesc": "Zero sponsor deliveries; survival depends entirely on foraging and hunting.",
         "muttationTitle": "Gamemaker Muttation Behavior",
         "muttationClimax": "Final Climax Release",
-        "muttationClimaxDesc": "Bio-engineered beasts unleashed only in the endgame to force the final confrontation.",
+        "muttationClimaxDesc": "Bio-engineered beasts stay rare until the endgame, when an alpha hunts the last tributes.",
         "muttationNight": "Dynamic Night Stalkers",
         "muttationNightDesc": "Predatory muttations roam the arena grounds every night.",
         "disasterTitle": "Environmental Disaster Frequency",
@@ -513,7 +513,9 @@
       "title": "Phases",
       "ariaLabel": "Chronological Phase Navigation Rail",
       "live": "Live",
-      "casualties": "{count, plural, one {# tribute fell} other {# tributes fell}} in this phase"
+      "casualties": "{count, plural, one {# tribute fell} other {# tributes fell}} in this phase",
+      "fallen": "Fallen",
+      "fallenAfterNight": "The fallen after night {day}"
     },
     "viewModes": {
       "narrative": "Narrative",
@@ -524,11 +526,25 @@
     "surveillanceLock": "Capitol Surveillance Tracking",
     "cannonAlert": {
       "title": "CANNON FIRED • CASUALTY CONFIRMED",
-      "victim": "Capitol telemetry reports {name} has fallen in the arena."
+      "victim": "Capitol telemetry reports {name} {count, plural, one {has} other {have}} fallen in the arena."
+    },
+    "badges": {
+      "killer": "KILLER",
+      "fallen": "FALLEN"
+    },
+    "fallen": {
+      "title": "The Fallen",
+      "afterNight": "After night {day}",
+      "summary": "{count, plural, =0 {No cannon was fired. Everyone who saw the last morning will see the next one.} one {# tribute will not see the morning.} other {# tributes will not see the morning.}}",
+      "district": "District {district}",
+      "killedBy": "Killed by {name}",
+      "lostTo": "Lost to: {name}",
+      "lostToArena": "Lost to the arena"
     },
     "bottomBar": {
       "prevPhase": "Prev Phase",
       "nextPhase": "Next Phase",
+      "showFallen": "See the Fallen",
       "nextEvent": "Next Event ({current}/{total})",
       "streamingNarrative": "Streaming Broadcast...",
       "advanceSimulation": "Advance Simulation",

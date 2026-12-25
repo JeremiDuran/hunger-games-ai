@@ -107,6 +107,10 @@ export const CROSS_DISTRICT_TRUCE_PROBABILITY = 0.45;
 
 export const ENDGAME_TRIBUTE_COUNT = 4;
 export const CLIMAX_MUTTATION_TRIGGER_COUNT = 3;
+/** Chance per day event. The rest of the time, the last tributes fight each other. */
+export const CLIMAX_MUTTATION_CHANCE = 0.4;
+/** Chance per day event that a mutt shows up before the climax. */
+export const DAY_MUTTATION_CHANCE = { climax_only: 0.08, night_stalkers: 0.15 } as const;
 
 // ==========================================
 // 5. Combat & Equipment Multipliers
@@ -138,6 +142,32 @@ export const NIGHT_CAMP_SANITY_RECOVERY = 15;
 export const NIGHT_LONE_EXPOSURE_SURVIVAL_PENALTY = -12;
 export const NIGHT_LONE_ISOLATION_SANITY_PENALTY = -15;
 
+/** How likely each event of the night is, compared with the others that are possible for the same tributes. */
+export const NIGHT_ENCOUNTER_WEIGHTS = {
+  lone: { exposure: 60, shelter: 15, treatWounds: 30, meal: 15, badDreams: 15, scavenge: 12, lostItem: 8, hazard: 40 },
+  pair: { ambush: 80, theft: 25, sharedFire: 15, nearMiss: 12 },
+  camp: { watch: 20, talk: 25, alarm: 20, treatWounds: 60, meal: 30 },
+} as const;
+
+/** Chance that a lone tribute crosses paths with another one during the night. */
+export const NIGHT_PAIR_CHANCE = 0.45;
+/** With fewer tributes left, nobody agrees to a truce. */
+export const NIGHT_TRUCE_MIN_LIVING = 4;
+export const NIGHT_THEFT_SUCCESS_CHANCE = 0.7;
+export const NIGHT_HAZARD_DAMAGE = 25;
+export const NIGHT_WOUND_TREATMENT_THRESHOLD = 75;
+export const NIGHT_CAMP_WOUND_THRESHOLD = 60;
+export const NIGHT_HUNGER_THRESHOLD = 90;
+export const NIGHT_BAD_DREAMS_SANITY_THRESHOLD = 60;
+export const NIGHT_BAD_DREAMS_SANITY_PENALTY = -20;
+export const NIGHT_LOST_ITEM_SANITY_PENALTY = -8;
+export const NIGHT_NEAR_MISS_SANITY_PENALTY = -5;
+export const NIGHT_THEFT_SANITY_PENALTY = -10;
+export const NIGHT_SHELTER_SANITY_RECOVERY = 5;
+export const NIGHT_SHARED_FIRE_SANITY_RECOVERY = 8;
+export const NIGHT_CAMP_ALARM_SANITY_RECOVERY = 5;
+export const NIGHT_SHARED_MEAL_SURVIVAL_RECOVERY = 8;
+
 // ==========================================
 // 8. Bloodbath & Feast Thresholds
 // ==========================================
@@ -149,7 +179,8 @@ export const BLOODBATH_SCARED_FLEE_THRESHOLD = 35;
 /** Bloodbath Horn Rush lethality boost (representing chaotic opening horn melee) */
 export const BLOODBATH_CHAOS_DAMAGE_MULTIPLIER = 1.6;
 export const BLOODBATH_CONTESTED_WEAPON_BASE_DAMAGE = 35;
-export const BLOODBATH_CAREER_SWEEP_CHANCE = 0.75;
+/** Chance that a career tribute who rushes in hunts down someone at the edge instead of fighting at the horn. */
+export const BLOODBATH_CAREER_SWEEP_CHANCE = 0.4;
 
 export const FEAST_DESPERATE_SURVIVAL_THRESHOLD = 40;
 export const FEAST_DESPERATE_ATTENDANCE_PROBABILITY = 0.85;
@@ -171,6 +202,38 @@ export const FEAST_HALFWAY_RATIO = 0.5;
 
 export const NIGHT_AMBUSH_POWER_MULTIPLIER = 1.35;
 export const NIGHT_AMBUSH_CRITICAL_FATAL_BONUS = 0.35;
+
+/** How many tributes a day event has. Two are the classic, then one alone. Larger groups are there, but not all the time. */
+export const DAY_GROUP_SIZES = [1, 2, 3, 4];
+export const DAY_GROUP_SIZE_WEIGHTS = [32, 44, 15, 9];
+/** Chance for each place in a day event that it goes to an ally of the first tribute, if there is one left. */
+export const ALLIES_TOGETHER_CHANCE = 0.6;
+/** How often a phase that nobody survives is rolled again before the engine gives up. */
+export const MAX_PHASE_REROLLS = 200;
+/** Chance that the ones who still stand in a free-for-all go on, once everybody has fought. */
+export const FREE_FOR_ALL_CONTINUE_CHANCE = 0.35;
+/** Chance that a tribute who is killed in a free-for-all takes their killer along. */
+export const FREE_FOR_ALL_MUTUAL_KILL_CHANCE = 0.15;
+/** Chance by day that an ally who has a reason to betray the others does it. */
+export const DAY_BETRAYAL_CHANCE = 0.65;
+export const DAY_ALLIES_SANITY_RECOVERY = 10;
+
+// ==========================================
+// 9b. Bystanders of a Fight
+// ==========================================
+
+/** How likely each reaction is for someone who is present while two others fight. Partners are on the side of a fighter. */
+export const BYSTANDER_REACTION_WEIGHTS = {
+  partner: { helps: 50, deserts: 15, stunned: 35 },
+  outsider: { watches: 50, escapes: 30, stunned: 20 },
+} as const;
+/** Combat power of a fighter for each partner who helps. */
+export const BYSTANDER_HELP_MULTIPLIER = 1.4;
+export const BYSTANDER_LOST_FIGHT_DAMAGE = 12;
+export const BYSTANDER_SANITY_CHANGES = { helps: -3, deserts: -10, stunned: -10, watches: -5, escapes: -5 } as const;
+/** Below these, partners help less, and shaken ones run away more often. */
+export const BYSTANDER_SHAKEN_SANITY = 40;
+export const BYSTANDER_WEAK_SURVIVAL = 35;
 
 // ==========================================
 // 10. Arena Hazard & Muttation Constants
@@ -206,11 +269,25 @@ export const LETHALITY_FACTORS = {
   },
 } as const;
 
+/** Fights get deadlier and standoffs rarer when few tributes are left. The first row that fits counts. */
+export const ENDGAME_PRESSURE = [
+  { maxLiving: 2, fatality: 1.9, standoff: 0.2 },
+  { maxLiving: 4, fatality: 1.4, standoff: 0.5 },
+  { maxLiving: 8, fatality: 1.15, standoff: 0.8 },
+] as const;
+/** With this many tributes left, the next death ends the game. */
+export const FINALE_TRIBUTE_COUNT = 2;
+/** Chance that the last two meet at night. They fight awake, because nobody should win against a sleeper. */
+export const FINALE_NIGHT_DUEL_CHANCE = 0.75;
+/** Chance that a mutt or hazard may disturb the last two by day. */
+export const FINALE_NPC_CHANCE = 0.25;
+/** Scales the chance that the last two make peace by day. */
+export const FINALE_TRUCE_FACTOR = 0.15;
+/** Cataclysms and mutt attacks on the whole arena need more tributes than a finale has. */
+export const SPECIAL_EVENT_MIN_LIVING = 3;
+
 /**
  * Phase after which every further phase is a cataclysm. Most games end within 30 phases, but healing can outpace
  * the damage when hazards are off, and such a game would never end.
  */
 export const STALEMATE_PHASE_ORDER = 40;
-
-/** Special rule tag of the nightly event that shows the fallen tributes. */
-export const FALLEN_ANTHEM_RULE = "fallen_anthem_broadcast";

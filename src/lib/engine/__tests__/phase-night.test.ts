@@ -25,7 +25,7 @@ function createMockTribute(id: string, district: number, overrides: Partial<Engi
   };
 }
 
-describe("Night Phase Resolver (Camps, Exposure, Betrayals, Fallen Anthem)", () => {
+describe("Night Phase Resolver (Camps, Exposure, Betrayals)", () => {
   const resolver = new NightPhaseResolver();
   const defaultSettings: EngineGameSettings = {
     ...DEFAULT_RULES_STATE,
@@ -87,58 +87,62 @@ describe("Night Phase Resolver (Camps, Exposure, Betrayals, Fallen Anthem)", () 
     expect(up1.biometrics.survival).toBe(50); // Protected from cold
   });
 
-  it("penalizes unequipped lone tributes with hypothermia and isolation", () => {
-    const prng = createPRNG(202);
-    const lone = createMockTribute("t-lone", 7, {
-      biometrics: { survival: 50, sanity: 50, physicalTag: "unscathed", mentalTag: "composed" },
-      inventory: [],
-    });
-
-    const allMap = new Map([[lone.id, lone]]);
-
+  /** One night of 12 lone tributes with something of every kind in their packs. */
+  function playLoneNight(seed: number, arena = { arenaName: "Caldera", arenaDescription: "Basalt over rising lava." }) {
+    const inventory: EngineTribute["inventory"] = [
+      { id: "med", name: "Salve", category: "medical", tier: "common", durability: 1 },
+      { id: "food", name: "Dried Fish", category: "sustenance", tier: "common", durability: 1 },
+    ];
+    const tributes = Array.from({ length: 12 }, (_, i) =>
+      createMockTribute(`t-${i}`, i + 1, {
+        biometrics: { survival: 60, sanity: 50, physicalTag: "scratched", mentalTag: "anxious" },
+        inventory: i % 3 === 0 ? inventory : [],
+      })
+    );
     const result = resolver.resolvePhase({
       gameId: "game-1",
       dayNumber: 1,
       phaseType: "night",
       phaseOrder: 3,
-      aliveTributes: [lone],
-      allTributes: allMap,
+      aliveTributes: tributes,
+      allTributes: new Map(tributes.map((tribute) => [tribute.id, tribute])),
       alliances: new Map(),
       settings: { ...defaultSettings, enableMuttations: false },
-      prng,
-      arenaName: "Cold Arena",
-      arenaDescription: "Sub-zero tundra.",
+      prng: createPRNG(seed),
+      ...arena,
     });
+    return result.events;
+  }
 
-    const updated = result.updatedTributes.get(lone.id)!;
-    expect(updated.biometrics.survival).toBeLessThan(50);
-    expect(updated.biometrics.sanity).toBeLessThan(50);
+  const nights = Array.from({ length: 40 }, (_, seed) => playLoneNight(seed));
+
+  it("does not give everyone the same night", () => {
+    for (const events of nights) {
+      const stories = events.map(({ thematicContext }) =>
+        `${thematicContext?.locationDescription} ${thematicContext?.outcomeSummary}`.replaceAll(/Tribute t-\d+/g, "X")
+      );
+      const mostCommon = Math.max(...stories.map((story) => stories.filter((other) => other === story).length));
+      expect(mostCommon).toBeLessThanOrEqual(2);
+    }
   });
 
-  it("broadcasts the Capitol anthem event recapping fallen tributes", () => {
-    const prng = createPRNG(303);
-    const survivor = createMockTribute("survivor", 1);
-    const deadId = "dead-tribute-1";
+  it("fits the dangers of the night to the arena", () => {
+    const tellAll = (events: ReturnType<typeof playLoneNight>) =>
+      events.map(({ thematicContext }) => thematicContext?.outcomeSummary).join(" ");
 
-    const result = resolver.resolvePhase({
-      gameId: "game-1",
-      dayNumber: 1,
-      phaseType: "night",
-      phaseOrder: 3,
-      aliveTributes: [survivor],
-      allTributes: new Map([[survivor.id, survivor]]),
-      alliances: new Map(),
-      settings: defaultSettings,
-      prng,
-      arenaName: "Arena",
-      arenaDescription: "Woodland.",
-      priorFallenTributeIds: [deadId],
-    });
+    expect(nights.map(tellAll).join(" ")).toContain("the heat that rose off the lava");
+    expect(nights.map(tellAll).join(" ")).not.toMatch(/freez|froze|hypothermia/);
 
-    const anthemEvent = result.events.find(
-      (e) => e.eventId.includes("anthem")
-    );
-    expect(anthemEvent).toBeDefined();
-    expect(result.fallenTributeIds).toContain(deadId);
+    const icy = { arenaName: "Glacier", arenaDescription: "Snow and ice." };
+    expect(tellAll(Array.from({ length: 5 }, (_, seed) => playLoneNight(seed, icy)).flat())).toContain("the freezing wind");
+  });
+
+  it("lets a tribute die only from the night itself, a hazard or an ambush", () => {
+    const deaths = nights.flat().filter((event) => event.victimIds?.length);
+    expect(deaths.length).toBeGreaterThan(0);
+    for (const event of deaths) {
+      expect(["hazard", "combat"]).toContain(event.eventCategory);
+      expect(event.killerIds?.length ?? 0).toBe(event.eventCategory === "combat" ? 1 : 0);
+    }
   });
 });

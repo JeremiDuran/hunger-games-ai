@@ -321,7 +321,7 @@ describe("Engine Adapters & Converters", () => {
       const gameState = dbGameStateToEngine({
         gameRow,
         tributeRows,
-        latestPhaseRow,
+        phaseRows: [latestPhaseRow],
       });
 
       expect(gameState.gameId).toBe("g-100");
@@ -329,6 +329,19 @@ describe("Engine Adapters & Converters", () => {
       expect(gameState.currentDay).toBe(2);
       expect(gameState.phaseOrder).toBe(2);
       expect(gameState.tributes.size).toBe(1);
+
+      const playedOn = dbGameStateToEngine({
+        gameRow,
+        tributeRows,
+        phaseRows: [
+          { phase_order: 4, phase_type: "cataclysm", fallen_tribute_ids: ["t5"] },
+          { phase_order: 1, phase_type: "bloodbath", fallen_tribute_ids: ["t2"] },
+          { phase_order: 3, phase_type: "feast", fallen_tribute_ids: ["t3", "t4"] },
+          latestPhaseRow,
+        ],
+      });
+      expect(playedOn.phaseOrder).toBe(4);
+      expect(playedOn.hasFeastOccurred).toBe(true);
       expect(gameState.settings.enableBloodbath).toBe(true);
       expect(gameState.settings.customNpcs?.map((npc) => npc.name)).toEqual(["Lava Hound", "Ash Stalker"]);
 

@@ -17,8 +17,7 @@ import {
 export const PARTICIPANT_ROLES = [
   "killer",
   "victim",
-  "attacker",
-  "defender",
+  "fighter",
   "ally",
   "scavenger",
   "witness",
@@ -31,12 +30,16 @@ export const narrativeParticipantSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   district: z.number().int().min(1).max(24),
+  personality: z.string().default(""),
+  physicalAspect: z.string().default(""),
   survival: z.number().min(0).max(100).default(50),
   physicalTag: z.string().default("unscathed"),
   sanity: z.number().min(0).max(100).default(50),
   mentalTag: z.string().default("composed"),
   inventory: z.array(z.string()).default([]),
   role: z.enum(PARTICIPANT_ROLES).optional(),
+  /** How they acted, for example "froze, too surprised to react". */
+  behavior: z.string().optional(),
 });
 
 export type NarrativeParticipant = z.infer<typeof narrativeParticipantSchema>;
@@ -47,12 +50,14 @@ export type NarrativeParticipant = z.infer<typeof narrativeParticipantSchema>;
 
 export const narrativeStateDeltaSchema = z.object({
   fatalities: z.array(z.string()).default([]),
+  /** Killer by victim, as IDs. Without an entry, the arena killed them. */
+  killedBy: z.record(z.string(), z.string()).optional(),
   healthChanges: z.record(z.string(), z.number()).default({}),
   sanityChanges: z.record(z.string(), z.number()).default({}),
   itemsGained: z.record(z.string(), z.array(z.string())).optional(),
   itemsLost: z.record(z.string(), z.array(z.string())).optional(),
-  lootTransferred: z.record(z.string(), z.array(z.string())).optional(),
-  itemsDestroyed: z.array(z.string()).optional(),
+  itemsConsumed: z.record(z.string(), z.array(z.string())).optional(),
+  itemsDestroyed: z.record(z.string(), z.array(z.string())).optional(),
   narrativeNotes: z.string().optional(),
 });
 
@@ -69,7 +74,9 @@ export const narrativeThematicContextSchema = z.object({
   npcName: z.string().optional(),
   hazardName: z.string().optional(),
   locationDescription: z.string().optional(),
-  specialRulesTriggered: z.array(z.string()).optional(),
+  outcomeSummary: z.string().optional(),
+  sponsorGift: z.string().optional(),
+  stakes: z.string().optional(),
 });
 
 export type NarrativeThematicContext = z.infer<

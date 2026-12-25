@@ -6,9 +6,11 @@ import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 
 interface LiveArenaBottomBarProps {
-  canGoPrevPhase: boolean;
-  canGoNextPhase: boolean;
+  canGoPrevStep: boolean;
+  canGoNextStep: boolean;
   isViewingPastPhase: boolean;
+  /** The next step shows the fallen, not a phase. */
+  isFallenNext: boolean;
   /** Set only for a finished game, which has no next round to simulate. */
   resultsHref: string | null;
   isCurrentPhaseComplete: boolean;
@@ -17,16 +19,17 @@ interface LiveArenaBottomBarProps {
   isStreaming: boolean;
   currentEventNumber: number;
   totalEventsCount: number;
-  onPrevPhase: () => void;
-  onNextPhase: () => void;
+  onPrevStep: () => void;
+  onNextStep: () => void;
   onNextEvent: () => void;
   onAdvanceSimulation: () => void;
 }
 
 export function LiveArenaBottomBar({
-  canGoPrevPhase,
-  canGoNextPhase,
+  canGoPrevStep,
+  canGoNextStep,
   isViewingPastPhase,
+  isFallenNext,
   resultsHref,
   isCurrentPhaseComplete,
   isEventActionReady,
@@ -34,8 +37,8 @@ export function LiveArenaBottomBar({
   isStreaming,
   currentEventNumber,
   totalEventsCount,
-  onPrevPhase,
-  onNextPhase,
+  onPrevStep,
+  onNextStep,
   onNextEvent,
   onAdvanceSimulation,
 }: LiveArenaBottomBarProps) {
@@ -47,8 +50,8 @@ export function LiveArenaBottomBar({
         {/* Previous Phase Button */}
         <button
           type="button"
-          onClick={onPrevPhase}
-          disabled={!canGoPrevPhase || isSimulating}
+          onClick={onPrevStep}
+          disabled={!canGoPrevStep || isSimulating}
           className="px-3.5 sm:px-4 py-2.5 clip-chamfer-xs bg-muted/60 hover:bg-muted text-foreground disabled:opacity-40 disabled:cursor-not-allowed border border-border font-mono font-bold text-xs sm:text-sm uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-1.5"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -57,15 +60,15 @@ export function LiveArenaBottomBar({
 
         {/* Central Action Zone */}
         <div className="flex items-center gap-2">
-          {isViewingPastPhase ? (
-            /* When reviewing a past phase: Next Phase view stepper */
+          {isViewingPastPhase || (isCurrentPhaseComplete && isFallenNext) ? (
+            /* Steps through what is already played */
             <button
               type="button"
-              onClick={onNextPhase}
-              disabled={!canGoNextPhase}
+              onClick={onNextStep}
+              disabled={!canGoNextStep}
               className="px-6 py-2.5 clip-chamfer-xs bg-primary text-black font-mono font-bold text-xs sm:text-sm uppercase tracking-wider transition-all hover:brightness-110 active:translate-y-0.5 cursor-pointer flex items-center gap-2 shadow-[0_0_15px_var(--theme-glow)]"
             >
-              <span>{t("nextPhase")}</span>
+              <span>{isFallenNext ? t("showFallen") : t("nextPhase")}</span>
               <ArrowRight className="h-4 w-4" />
             </button>
           ) : !isCurrentPhaseComplete ? (

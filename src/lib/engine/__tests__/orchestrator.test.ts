@@ -1,6 +1,7 @@
-import { describe, it, expect } from "vitest";
-import { advanceGamePhase, validatePhaseEventCoverage } from "../orchestrator";
-import { EngineGameState, EngineTribute } from "../types";
+import { describe, it, expect, vi } from "vitest";
+import { advanceGamePhase, assertOneEventPerTribute } from "../orchestrator";
+import { getPhaseResolver } from "../phases";
+import { EngineEventOutcome, EngineGameState, EngineTribute } from "../types";
 import { createInitialBiometrics } from "../biometrics";
 import { DEFAULT_RULES_STATE, toGameDbPayload } from "@/lib/schemas/setup";
 import { TEST_ARENA, TEST_TRIBUTES } from "@/test/game-fixtures";
@@ -147,10 +148,15 @@ describe("Engine Phase Orchestrator & State Machine", () => {
       placement: null,
     };
 
-    const tributes = new Map([
-      ["katniss", d12PartnerA],
-      ["peeta", d12PartnerB],
-    ]);
+    const cato: EngineTribute = {
+      ...d12PartnerB,
+      id: "cato",
+      name: "Cato",
+      district: 2,
+      biometrics: { ...createInitialBiometrics(), survival: 5 },
+    };
+
+    const tributes = new Map([d12PartnerA, d12PartnerB, cato].map((tribute) => [tribute.id, tribute]));
 
     const state: EngineGameState = {
       gameId: "game-duo",
@@ -175,10 +181,15 @@ describe("Engine Phase Orchestrator & State Machine", () => {
       seed: 777,
     };
 
-    const { phaseResult, nextGameState } = advanceGamePhase({ gameState: state });
+    // Not every roll kills only the weakened rival, so look for one that does.
+    const phasesPlayed = Array.from({ length: 200 }, (_, seed) => advanceGamePhase({ gameState: { ...state, seed } }));
+    const match = phasesPlayed.find(({ phaseResult }) => phaseResult.fallenTributeIds.join() === "cato");
+    expect(match).toBeDefined();
+    const { phaseResult, nextGameState } = match!; // checked above
 
     expect(phaseResult.isVictoryTriggered).toBe(true);
     expect(phaseResult.winnerIds).toEqual(["katniss", "peeta"]);
+    expect(phaseResult.events.find((event) => event.victimIds)?.thematicContext?.stakes).toContain("Katniss and Peeta won");
     expect(nextGameState.status).toBe("finished");
     expect(nextGameState.tributes.get("katniss")?.placement).toBe(1);
     expect(nextGameState.tributes.get("peeta")?.placement).toBe(1);
@@ -260,7 +271,20 @@ describe("Engine Phase Orchestrator & State Machine", () => {
     }
   });
 
-  it("handles mutual destruction (0 alive survivors) with no victors", () => {
+  it.each(["sole_victor", "no_victors"] as const)("plays whole games with %s to the right end", (victoryCondition) => {
+    for (let game = 0; game < 40; game++) {
+      const gameId = `victory-${game}`;
+      const { settings } = createMockGameState();
+      let state = createMockGameState({ gameId, seed: game, settings: { ...settings, victoryCondition } });
+      while (state.status !== "finished") state = advanceGamePhase({ gameState: state }).nextGameState;
+
+      const survivorCount = [...state.tributes.values()].filter(({ status }) => status === "alive").length;
+      expect(survivorCount).toBe(victoryCondition === "no_victors" ? 0 : 1);
+      expect(state.winnerIds).toHaveLength(survivorCount);
+    }
+  });
+
+  it("ends without a victor when the last tribute dies under the no_victors rule", () => {
     // Single tribute about to die in a hazard / PvE event
     const dyingTribute: EngineTribute = {
       id: "t-solo",
@@ -300,6 +324,7 @@ describe("Engine Phase Orchestrator & State Machine", () => {
         enableDisasters: true,
         enableSponsorDrops: true,
         disasterFrequency: "frequent",
+        victoryCondition: "no_victors",
       },
       seed: 999,
     };
@@ -361,7 +386,7 @@ describe("Engine Phase Orchestrator & State Machine", () => {
           winner_id: null,
         },
         tributeRows: [],
-        hasFeastOccurred: false,
+        phaseRows: [],
       }),
       tributes: roster,
       alliances: bootstrapInitialAlliances(
@@ -384,43 +409,43 @@ describe("Engine Phase Orchestrator & State Machine", () => {
     expect(advanceGamePhase({ gameState: state }).phaseResult).toMatchObject({ phaseType: "cataclysm", dayNumber: 20 });
   });
 
-  describe("Phase Event Completeness & Coverage Validation", () => {
-    it("validates that all living combatants must be part of at least one event in the phase", () => {
-      const state = createMockGameState({}, 4);
-      const livingTributes = Array.from(state.tributes.values());
-
-      // Incomplete events missing t-4
-      const incompleteEvents = [
-        { tributeIds: ["t-1", "t-2"] },
-        { tributeIds: ["t-3"] },
-      ];
-
-      const validation = validatePhaseEventCoverage({
-        livingTributes,
-        phaseEvents: incompleteEvents,
-      });
-
-      expect(validation.isValid).toBe(false);
-      expect(validation.missingTributeIds).toContain("t-4");
-      expect(validation.missingTributeNames).toContain("Tribute 4");
-      expect(validation.errorMessage).toContain("Missing events for 1 living tribute(s): Tribute 4");
+  describe("assertOneEventPerTribute", () => {
+    const living = [...createMockGameState({}, 3).tributes.values()];
+    const event = (...tributeIds: string[]): EngineEventOutcome => ({
+      eventId: "event",
+      eventOrder: 1,
+      eventCategory: "social",
+      outcomeType: "idle",
+      tributeIds,
+      killerIds: null,
+      victimIds: null,
+      stateDeltas: {},
     });
 
-    it("throws error in advanceGamePhase when previousPhaseEvents has missing living tributes", () => {
-      const state = createMockGameState({ phaseOrder: 1, currentPhaseType: "day", currentDay: 1 }, 4);
+    it("accepts one event each", () => {
+      expect(() => assertOneEventPerTribute(living, [event("t-1", "t-2"), event("t-3")])).not.toThrow();
+    });
 
-      // Incomplete events missing t-3 and t-4
-      const incompleteEvents = [
-        { tribute_ids: ["t-1", "t-2"] },
-      ];
+    it.each([
+      ["a tribute without an event", [event("t-1", "t-2")], "without an event: t-3"],
+      ["a tribute in two events", [event("t-1", "t-2"), event("t-3", "t-1")], "in several events: t-1"],
+      ["a tribute who was already dead", [event("t-1", "t-2", "t-3"), event("t-9")], "not alive when the phase began: t-9"],
+    ])("refuses %s", (_case, events, message) => {
+      expect(() => assertOneEventPerTribute(living, events)).toThrow(message);
+    });
 
-      expect(() => {
-        advanceGamePhase({
-          gameState: state,
-          previousPhaseEvents: incompleteEvents,
-        });
-      }).toThrow(/Phase event coverage incomplete: Missing events for 2 living tribute\(s\)/);
+    it("stops the engine from saving such a phase", () => {
+      const resolver = getPhaseResolver("day");
+      const resolvePhase = vi.spyOn(resolver, "resolvePhase").mockImplementation((context) => ({
+        events: [event("t-1", "t-2")],
+        fallenTributeIds: [],
+        updatedTributes: context.allTributes,
+        updatedAlliances: context.alliances,
+      }));
+      expect(() => advanceGamePhase({ gameState: createMockGameState({}, 3), customPhaseType: "day" })).toThrow(
+        "without an event: t-3"
+      );
+      resolvePhase.mockRestore();
     });
   });
 });
-

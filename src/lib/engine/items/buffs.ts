@@ -73,6 +73,10 @@ export function isEngineItem(item: unknown): item is EngineItem {
   );
 }
 
+export function getItemName(item: EngineItem | string): string {
+  return typeof item === "string" ? item : item.name;
+}
+
 /**
  * Normalizes an array of items (which may contain legacy string names) into structured EngineItems.
  */

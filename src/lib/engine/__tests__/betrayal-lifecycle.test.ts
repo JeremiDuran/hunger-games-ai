@@ -135,7 +135,8 @@ describe("Persistent Alliances & Betrayal Lifecycle Test Suite", () => {
         winnerIds: null,
         tributes: tributesMap,
         alliances: alliancesMap,
-        settings: defaultSettings,
+        // Neither a feast nor a special event may replace the second day.
+        settings: { ...defaultSettings, enableMidGameFeast: false, enableSpecialEvents: false },
         seed: 777,
       };
 

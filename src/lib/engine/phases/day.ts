@@ -14,11 +14,15 @@ import {
   ItemCategory,
   ItemTier,
 } from "../types";
-import { PRNG } from "../prng";
+import { createDeck, PRNG } from "../prng";
 import { partitionTributesIntoEncounters } from "../matchmaker";
 import { synthesizeItem } from "../items/synthesizer";
+import { pickArenaHazard } from "../thematics/arena-synthesizer";
 import { resolve1v1Clash, resolvePvEClash } from "../combat/calculus";
+import { resolveFreeForAll } from "./free-for-all";
+import { resolveGroupFight } from "./group-fight";
 import { applyBiometricDelta } from "../biometrics";
+import { describeThreat, withStateBefore } from "../event-context";
 import { claimItem, consumeItem } from "../items/lifecycle";
 import {
   calculateTributeAffinity,
@@ -31,12 +35,46 @@ import {
   syncDegradedAlliances,
 } from "../alliances";
 import {
+  DAY_ALLIES_SANITY_RECOVERY,
+  DAY_BETRAYAL_CHANCE,
   SPONSOR_PROBABILITY_FAMINE,
   SPONSOR_PROBABILITY_STANDARD,
   SPONSOR_PROBABILITY_ABUNDANCE,
   MAX_SPONSOR_DROPS_PER_DAY_STANDARD,
   MAX_SPONSOR_DROPS_PER_DAY_ABUNDANCE,
 } from "../constants";
+
+const QUIET_MOMENTS = [
+  "found a secure hiding place and rested",
+  "climbed to a high spot and studied the arena",
+  "watched other tributes from far away, and nobody noticed",
+  "washed off the dirt and the blood, and sat down for a while",
+  "set simple traps around a hiding place and waited",
+  "followed the tracks of another tribute, then thought better of it",
+  "found drinkable water and took all the time they needed",
+  "spoke to the cameras and asked the sponsors for help",
+  "slept for a few hours in a place that nobody else had found",
+  "practised for the next fight, far away from everyone",
+  "went over the way back to the Cornucopia and gave up on the idea",
+  "moved to a safer part of the arena and saw nobody all day",
+];
+
+interface DayEncounterParams {
+  /** At the start of the day. */
+  livingCount: number;
+  encounter: EncounterSlotFormation;
+  updatedTributes: Map<string, EngineTribute>;
+  updatedAlliances: Map<string, EngineAlliance>;
+  fallenTributeIds: string[];
+  eventCounter: number;
+  gameId: string;
+  dayNumber: number;
+  settings: EngineGameSettings;
+  prng: PRNG;
+  arenaName: string;
+  arenaDescription: string;
+  drawQuietMoment: () => string;
+}
 
 export class DayPhaseResolver implements BasePhaseResolver {
   readonly phaseType = "day" as const;
@@ -82,8 +120,13 @@ export class DayPhaseResolver implements BasePhaseResolver {
     });
 
     // 2. Resolve each slot encounter
+    const drawQuietMoment = createDeck(prng, QUIET_MOMENTS);
     for (const encounter of partition.encounters) {
+      const participantsBefore = encounter.tributeIds
+        .map((id) => updatedTributes.get(id))
+        .filter((t): t is EngineTribute => t !== undefined);
       const outcome = this.resolveDayEncounter({
+        livingCount: aliveList.length,
         encounter,
         updatedTributes,
         updatedAlliances,
@@ -95,10 +138,11 @@ export class DayPhaseResolver implements BasePhaseResolver {
         prng,
         arenaName,
         arenaDescription,
+        drawQuietMoment,
       });
 
       if (outcome) {
-        events.push(outcome);
+        events.push({ ...outcome, stateDeltas: withStateBefore(outcome.stateDeltas, participantsBefore) });
       }
     }
 
@@ -132,20 +176,14 @@ export class DayPhaseResolver implements BasePhaseResolver {
         const effectiveProb = isDesperate ? sponsorProb * 1.5 : sponsorProb;
 
         if (prng.nextBoolean(effectiveProb)) {
-          const sponsorEvent = this.resolveSponsorDrop({
-            tribute,
-            eventOrder: eventCounter++,
-            gameId,
-            prng,
-            arenaName,
-            arenaDescription,
-            updatedTributes,
-          });
+          // The gift joins the event the tribute already has, one gift per event.
+          const eventIndex = events.findIndex((event) => event.tributeIds.includes(tribute.id));
+          if (events[eventIndex].thematicContext?.sponsorGift) continue;
 
-          if (sponsorEvent) {
-            events.push(sponsorEvent);
-            dropsAwarded++;
-          }
+          const { updated, giftName, delta } = this.resolveSponsorDrop({ tribute, prng, arenaName, arenaDescription });
+          updatedTributes.set(updated.id, updated);
+          events[eventIndex] = addSponsorGift(events[eventIndex], giftName, delta);
+          dropsAwarded++;
         }
       }
     }
@@ -164,20 +202,9 @@ export class DayPhaseResolver implements BasePhaseResolver {
     };
   }
 
-  private resolveDayEncounter(params: {
-    encounter: EncounterSlotFormation;
-    updatedTributes: Map<string, EngineTribute>;
-    updatedAlliances: Map<string, EngineAlliance>;
-    fallenTributeIds: string[];
-    eventCounter: number;
-    gameId: string;
-    dayNumber: number;
-    settings: EngineGameSettings;
-    prng: PRNG;
-    arenaName: string;
-    arenaDescription: string;
-  }): EngineEventOutcome | null {
+  private resolveDayEncounter(params: DayEncounterParams): EngineEventOutcome | null {
     const {
+      livingCount,
       encounter,
       updatedTributes,
       updatedAlliances,
@@ -189,6 +216,7 @@ export class DayPhaseResolver implements BasePhaseResolver {
       prng,
       arenaName,
       arenaDescription,
+      drawQuietMoment,
     } = params;
 
     const participants = encounter.tributeIds
@@ -196,6 +224,7 @@ export class DayPhaseResolver implements BasePhaseResolver {
       .filter((t): t is EngineTribute => t !== undefined && t.status === "alive");
 
     if (participants.length === 0) return null;
+    const phaseId = `phase-${gameId.slice(0, 6)}-d${dayNumber}`;
 
     // -------------------------------------------------------------
     // Branch A: Solo Encounters (1 Tribute)
@@ -225,12 +254,7 @@ export class DayPhaseResolver implements BasePhaseResolver {
           killerIds: null,
           victimIds: pveResult.fallenTributeIds.length > 0 ? pveResult.fallenTributeIds : null,
           stateDeltas: pveResult.stateDeltas,
-          thematicContext: {
-            npcName: npc.name,
-            locationDescription: npc.description
-              ? `Navigating territory near ${npc.name}: ${npc.description}`
-              : `Navigating territory near ${npc.name}.`,
-          },
+          thematicContext: describeThreat(npc, "Alone against", pveResult.narrativeNotes),
         };
       }
 
@@ -269,7 +293,7 @@ export class DayPhaseResolver implements BasePhaseResolver {
             },
             thematicContext: {
               itemDiscovered: loot.name,
-              locationDescription: "Searching the underbrush for survival resources.",
+              locationDescription: "Searching the arena for survival resources.",
             },
           };
         }
@@ -295,12 +319,13 @@ export class DayPhaseResolver implements BasePhaseResolver {
             },
           },
           thematicContext: {
-            locationDescription: "Struggling through thorny briers and unstable ground.",
+            locationDescription: "Struggling across difficult, unstable ground.",
           },
         };
       }
 
       if (encounter.formationType === "solo_mishap") {
+        const hazard = pickArenaHazard({ arenaName, arenaDescription, prng });
         const hazardDamage = prng.nextInt(15, 30);
         // Procedural fatality: Survival influences the probability of failing to survive the mishap
         const survivalVulnerability = (100 - tribute.biometrics.survival) / 100;
@@ -336,12 +361,13 @@ export class DayPhaseResolver implements BasePhaseResolver {
               sanityDelta: -20,
               isFatal,
               narrativeNotes: isFatal
-                ? `${tribute.name} was caught in a lethal arena hazard trap and succumbed to their injuries.`
-                : `${tribute.name} triggered an environmental hazard in the arena and sustained severe injuries.`,
+                ? `${tribute.name} was caught in ${hazard.name} and died of the injuries.`
+                : `${tribute.name} was caught in ${hazard.name} and got away with severe injuries.`,
             },
           },
           thematicContext: {
-            locationDescription: "Trapped amidst dangerous arena machinery, crumbling terrain, and environmental hazards.",
+            hazardName: hazard.name,
+            locationDescription: hazard.description,
           },
         };
       }
@@ -363,11 +389,11 @@ export class DayPhaseResolver implements BasePhaseResolver {
             tributeId: tribute.id,
             survivalDelta: 5,
             sanityDelta: 8,
-            narrativeNotes: `${tribute.name} found a secure perch and rested quietly.`,
+            narrativeNotes: `${tribute.name} ${drawQuietMoment()}.`,
           },
         },
         thematicContext: {
-          locationDescription: "Concealed in a secluded shelter.",
+          locationDescription: "Alone, away from the other tributes.",
         },
       };
     }
@@ -400,83 +426,11 @@ export class DayPhaseResolver implements BasePhaseResolver {
           killerIds: null,
           victimIds: pveResult.fallenTributeIds.length > 0 ? pveResult.fallenTributeIds : null,
           stateDeltas: pveResult.stateDeltas,
-          thematicContext: {
-            npcName: npc.name,
-            locationDescription: npc.description
-              ? `Fighting together against ${npc.name}: ${npc.description}`
-              : `Fighting together against ${npc.name}.`,
-          },
+          thematicContext: describeThreat(npc, "Side by side against", pveResult.narrativeNotes),
         };
       }
 
-      if (encounter.formationType === "allied_camp_2") {
-        const alliance = getTributeAlliance(updatedAlliances, t1.id);
-        if (alliance) {
-          const livingCount = Array.from(updatedTributes.values()).filter((t) => t.status === "alive").length;
-          const strain = evaluateAllianceStrain(alliance, updatedTributes, livingCount, { settings, prng });
-
-          if (strain.shouldBetray && strain.potentialBetrayerId && prng.nextBoolean(0.65)) {
-            const betrayer = updatedTributes.get(strain.potentialBetrayerId)!;
-            const victim = betrayer.id === t1.id ? t2 : t1;
-
-            const clash = resolve1v1Clash(betrayer, victim, {
-              prng,
-              lethality: settings.combatLethality,
-              isAmbush: true,
-            });
-
-            updatedTributes.set(clash.updatedVictor.id, clash.updatedVictor);
-            updatedTributes.set(clash.updatedLoser.id, clash.updatedLoser);
-
-            if (clash.isFatal) {
-              fallenTributeIds.push(clash.updatedLoser.id);
-            }
-
-            const updatedAlliance = betrayAlliance(
-              alliance,
-              betrayer.id,
-              `phase-${gameId.slice(0, 6)}-d${dayNumber}`
-            );
-            updatedAlliances.set(updatedAlliance.id, updatedAlliance);
-
-            return {
-              eventId: `event-${gameId.slice(0, 6)}-d-${eventCounter}`,
-              eventOrder: eventCounter,
-              eventCategory: "social",
-              outcomeType: clash.isFatal ? "death" : "wound",
-              tributeIds: [betrayer.id, victim.id],
-              killerIds: clash.isFatal ? [betrayer.id] : null,
-              victimIds: clash.isFatal ? [victim.id] : null,
-              stateDeltas: clash.stateDeltas,
-              thematicContext: {
-                locationDescription: `${betrayer.name} betrayed and struck down ${victim.name} during daytime scouting.`,
-              },
-            };
-          }
-        }
-
-        const up1 = applyBiometricDelta(t1, { sanityDelta: 10 });
-        const up2 = applyBiometricDelta(t2, { sanityDelta: 10 });
-        updatedTributes.set(up1.id, up1);
-        updatedTributes.set(up2.id, up2);
-
-        return {
-          eventId: `event-${gameId.slice(0, 6)}-d-${eventCounter}`,
-          eventOrder: eventCounter,
-          eventCategory: "social",
-          outcomeType: "idle",
-          tributeIds: [t1.id, t2.id],
-          killerIds: null,
-          victimIds: null,
-          stateDeltas: {
-            [t1.id]: { tributeId: t1.id, survivalDelta: 0, sanityDelta: 10 },
-            [t2.id]: { tributeId: t2.id, survivalDelta: 0, sanityDelta: 10 },
-          },
-          thematicContext: {
-            locationDescription: "Allies scouting together in relative safety.",
-          },
-        };
-      }
+      if (encounter.formationType === "allied_camp_2") return this.resolveAlliesTogether(params, participants);
 
       if (encounter.formationType === "peaceful_encounter_2") {
         const affinity = calculateTributeAffinity(t1, t2);
@@ -509,7 +463,7 @@ export class DayPhaseResolver implements BasePhaseResolver {
               [t2.id]: { tributeId: t2.id, survivalDelta: 0, sanityDelta: 15 },
             },
             thematicContext: {
-              locationDescription: `${t1.name} and ${t2.name} agreed to form a mutual survival pact.`,
+              outcomeSummary: `${t1.name} and ${t2.name} agreed to form a mutual survival pact.`,
             },
           };
         }
@@ -534,7 +488,7 @@ export class DayPhaseResolver implements BasePhaseResolver {
               [t2.id]: { tributeId: t2.id, survivalDelta: 0, sanityDelta: 15 },
             },
             thematicContext: {
-              locationDescription: `${t2.name} was recruited into ${t1.name}'s alliance (${existingA1.name ?? "Pack"}).`,
+              outcomeSummary: `${t2.name} was recruited into ${t1.name}'s alliance (${existingA1.name ?? "Pack"}).`,
             },
           };
         }
@@ -549,7 +503,7 @@ export class DayPhaseResolver implements BasePhaseResolver {
           victimIds: null,
           stateDeltas: {},
           thematicContext: {
-            locationDescription: `${t1.name} and ${t2.name} crossed paths and cautiously separated without violence.`,
+            outcomeSummary: `${t1.name} and ${t2.name} crossed paths and cautiously separated without violence.`,
           },
         };
       }
@@ -557,6 +511,7 @@ export class DayPhaseResolver implements BasePhaseResolver {
       // Default 1v1 duel
       const clash = resolve1v1Clash(t1, t2, {
         prng,
+        livingCount,
         lethality: settings.combatLethality,
       });
 
@@ -577,7 +532,7 @@ export class DayPhaseResolver implements BasePhaseResolver {
         victimIds: clash.isFatal ? [clash.loserId] : null,
         stateDeltas: clash.stateDeltas,
         thematicContext: {
-          locationDescription: clash.narrativeNotes,
+          outcomeSummary: clash.narrativeNotes,
         },
       };
     }
@@ -607,78 +562,147 @@ export class DayPhaseResolver implements BasePhaseResolver {
         killerIds: null,
         victimIds: pveResult.fallenTributeIds.length > 0 ? pveResult.fallenTributeIds : null,
         stateDeltas: pveResult.stateDeltas,
+        thematicContext: describeThreat(npc, "Several tributes against", pveResult.narrativeNotes),
+      };
+    }
+
+    if (encounter.factions.length === 1) return this.resolveAlliesTogether(params, participants);
+
+    if (encounter.factions.length === participants.length) {
+      const result = resolveFreeForAll(participants, { prng, livingCount, lethality: settings.combatLethality });
+      for (const tribute of result.updatedTributes) updatedTributes.set(tribute.id, tribute);
+      fallenTributeIds.push(...result.victimIds);
+      const isDraw = Object.values(result.stateDeltas).every(({ fightResult }) => fightResult === "draw");
+
+      return {
+        eventId: `event-${gameId.slice(0, 6)}-d-${eventCounter}`,
+        eventOrder: eventCounter,
+        eventCategory: "combat",
+        outcomeType: result.victimIds.length > 0 ? "death" : isDraw ? "idle" : "wound",
+        tributeIds: participants.map(({ id }) => id),
+        killerIds: result.killerIds.length > 0 ? result.killerIds : null,
+        victimIds: result.victimIds.length > 0 ? result.victimIds : null,
+        stateDeltas: result.stateDeltas,
         thematicContext: {
-          npcName: npc.name,
-          locationDescription: npc.description
-            ? `Multi-tribute confrontation against ${npc.name}: ${npc.description}`
-            : `Multi-tribute confrontation against ${npc.name}.`,
+          locationDescription: "Where several tributes ran into each other, everyone against everyone.",
+          outcomeSummary: result.narrativeNotes,
         },
       };
     }
 
-    // Multi-tribute PvP clash: Pick primary attacker and defender
-    const shuffled = prng.shuffle([...participants]);
-    const primaryA = shuffled[0];
-    const primaryB = shuffled[1];
+    // Two sides fight, one tribute each. The others react: partners help, run or freeze, outsiders keep out of it.
+    const sides = prng.shuffle(encounter.factions).map(({ tributeIds }) => participants.filter((p) => tributeIds.includes(p.id)));
+    const [fighterA, fighterB] = sides.slice(0, 2).map((side) => prng.pickOne(side));
+    const bystanders = participants
+      .filter((p) => p !== fighterA && p !== fighterB)
+      .map((tribute) => ({ tribute, partner: [fighterA, fighterB].find((_, i) => sides[i].includes(tribute)) }));
 
-    const multiClash = resolve1v1Clash(primaryA, primaryB, {
+    const { clash, ...result } = resolveGroupFight({
+      fighterA,
+      fighterB,
+      bystanders,
+      alliances: updatedAlliances,
+      phaseId,
       prng,
-      lethality: settings.combatLethality,
+      fight: (helpForA, helpForB) =>
+        resolve1v1Clash(fighterA, fighterB, { prng, livingCount, lethality: settings.combatLethality, helpForA, helpForB }),
     });
-
-    updatedTributes.set(multiClash.updatedVictor.id, multiClash.updatedVictor);
-    updatedTributes.set(multiClash.updatedLoser.id, multiClash.updatedLoser);
-
-    if (multiClash.isFatal) {
-      fallenTributeIds.push(multiClash.updatedLoser.id);
-    }
-
-    // Other bystander participants suffer tension / adrenaline
-    const bystanderDeltas: Record<string, TributeStateDelta> = {};
-    for (let i = 2; i < shuffled.length; i++) {
-      const bystander = shuffled[i];
-      const updated = applyBiometricDelta(bystander, { sanityDelta: -5 });
-      updatedTributes.set(updated.id, updated);
-      bystanderDeltas[bystander.id] = {
-        tributeId: bystander.id,
-        survivalDelta: 0,
-        sanityDelta: -5,
-      };
-    }
+    for (const tribute of result.updatedTributes) updatedTributes.set(tribute.id, tribute);
+    for (const alliance of result.updatedAlliances) updatedAlliances.set(alliance.id, alliance);
+    if (clash.isFatal) fallenTributeIds.push(clash.loserId);
 
     return {
       eventId: `event-${gameId.slice(0, 6)}-d-${eventCounter}`,
       eventOrder: eventCounter,
       eventCategory: "combat",
-      outcomeType: multiClash.isFatal ? "death" : "wound",
-      tributeIds: participants.map((p) => p.id),
-      killerIds: multiClash.isFatal ? [multiClash.victorId] : null,
-      victimIds: multiClash.isFatal ? [multiClash.loserId] : null,
-      stateDeltas: { ...multiClash.stateDeltas, ...bystanderDeltas },
+      outcomeType: clash.isFatal ? "death" : clash.isStandoff ? "idle" : "wound",
+      tributeIds: [fighterA, fighterB, ...bystanders.map(({ tribute }) => tribute)].map(({ id }) => id),
+      killerIds: clash.isFatal ? [clash.victorId] : null,
+      victimIds: clash.isFatal ? [clash.loserId] : null,
+      stateDeltas: result.stateDeltas,
       thematicContext: {
-        locationDescription: `Multi-tribute arena clash involving ${participants.map((p) => p.name).join(", ")}.`,
+        locationDescription: "Where several tributes ran into each other.",
+        outcomeSummary: clash.narrativeNotes,
       },
+    };
+  }
+
+  /** Allies spend the day together, unless one of them turns on another. */
+  private resolveAlliesTogether(params: DayEncounterParams, participants: EngineTribute[]): EngineEventOutcome {
+    const { updatedTributes, updatedAlliances, fallenTributeIds, eventCounter, gameId, dayNumber, settings, prng, livingCount } = params;
+    const eventId = `event-${gameId.slice(0, 6)}-d-${eventCounter}`;
+    const phaseId = `phase-${gameId.slice(0, 6)}-d${dayNumber}`;
+
+    // Undefined when the alliance ended earlier today, somewhere else.
+    const alliance = getTributeAlliance(updatedAlliances, participants[0].id);
+    if (alliance) {
+      const strain = evaluateAllianceStrain(alliance, updatedTributes, livingCount, { settings, prng });
+
+      // The traitor or the target can be a member who is somewhere else today.
+      const betrayer = participants.find((p) => p.id === strain.potentialBetrayerId);
+
+      if (strain.shouldBetray && betrayer && prng.nextBoolean(DAY_BETRAYAL_CHANCE)) {
+        const others = participants.filter((p) => p !== betrayer);
+        const victim = others.find((p) => p.id === strain.potentialVictimId) ?? prng.pickOne(others);
+        const witnesses = others.filter((p) => p !== victim);
+
+        const { clash, ...result } = resolveGroupFight({
+          fighterA: betrayer,
+          fighterB: victim,
+          bystanders: witnesses.map((tribute) => ({ tribute, partner: victim })),
+          alliances: updatedAlliances,
+          phaseId,
+          prng,
+          fight: (_, helpForB) =>
+            resolve1v1Clash(betrayer, victim, { prng, livingCount, lethality: settings.combatLethality, isAmbush: true, helpForB }),
+        });
+        for (const tribute of result.updatedTributes) updatedTributes.set(tribute.id, tribute);
+        if (clash.isFatal) fallenTributeIds.push(clash.loserId);
+        // A betrayal ends the alliance for everyone, also for those who stayed.
+        updatedAlliances.set(alliance.id, betrayAlliance(alliance, betrayer.id, phaseId));
+
+        return {
+          eventId,
+          eventOrder: eventCounter,
+          eventCategory: "social",
+          outcomeType: clash.isFatal ? "death" : clash.isStandoff ? "idle" : "wound",
+          tributeIds: [betrayer, victim, ...witnesses].map(({ id }) => id),
+          killerIds: clash.isFatal ? [clash.victorId] : null,
+          victimIds: clash.isFatal ? [clash.loserId] : null,
+          stateDeltas: result.stateDeltas,
+          thematicContext: {
+            locationDescription: "While the allies scouted together by day.",
+            outcomeSummary: `${betrayer.name} turned on their ally ${victim.name}. ${clash.narrativeNotes}`,
+          },
+        };
+      }
+    }
+
+    const stateDeltas: Record<string, TributeStateDelta> = {};
+    for (const tribute of participants) {
+      updatedTributes.set(tribute.id, applyBiometricDelta(tribute, { sanityDelta: DAY_ALLIES_SANITY_RECOVERY }));
+      stateDeltas[tribute.id] = { tributeId: tribute.id, survivalDelta: 0, sanityDelta: DAY_ALLIES_SANITY_RECOVERY };
+    }
+    return {
+      eventId,
+      eventOrder: eventCounter,
+      eventCategory: "social",
+      outcomeType: "idle",
+      tributeIds: participants.map(({ id }) => id),
+      killerIds: null,
+      victimIds: null,
+      stateDeltas,
+      thematicContext: { locationDescription: "Allies scouting together in relative safety." },
     };
   }
 
   private resolveSponsorDrop(params: {
     tribute: EngineTribute;
-    eventOrder: number;
-    gameId: string;
     prng: PRNG;
     arenaName: string;
     arenaDescription: string;
-    updatedTributes: Map<string, EngineTribute>;
-  }): EngineEventOutcome | null {
-    const {
-      tribute,
-      eventOrder,
-      gameId,
-      prng,
-      arenaName,
-      arenaDescription,
-      updatedTributes,
-    } = params;
+  }): { updated: EngineTribute; giftName: string; delta: TributeStateDelta } {
+    const { tribute, prng, arenaName, arenaDescription } = params;
 
     const needsMedical =
       tribute.biometrics.survival < 40 ||
@@ -702,38 +726,43 @@ export class DayPhaseResolver implements BasePhaseResolver {
     let updated = claimItem(sponsorItem, tribute);
 
     // If medical or sustenance, auto-consume if injured
-    let recoveryNotes = "";
     const isConsumed = (sponsorCategory === "medical" || sponsorCategory === "sustenance") && needsMedical;
     if (isConsumed) {
-      const consumeResult = consumeItem(sponsorItem.id, updated);
-      updated = consumeResult.updatedTribute;
-      recoveryNotes = ` (+${consumeResult.recoveryDelta.survivalDelta} Survival)`;
+      updated = consumeItem(sponsorItem.id, updated).updatedTribute;
     }
 
-    updatedTributes.set(updated.id, updated);
-
     return {
-      eventId: `event-${gameId.slice(0, 6)}-sponsor-${eventOrder}`,
-      eventOrder,
-      eventCategory: "sponsor",
-      outcomeType: "loot",
-      tributeIds: [tribute.id],
-      killerIds: null,
-      victimIds: null,
-      stateDeltas: {
-        [tribute.id]: {
-          tributeId: tribute.id,
-          survivalDelta: updated.biometrics.survival - tribute.biometrics.survival,
-          sanityDelta: 10,
-          itemsGained: [sponsorItem.name],
-          itemsConsumed: isConsumed ? [sponsorItem.name] : undefined,
-          narrativeNotes: `A silver Capitol parachute drifted down delivering ${sponsorItem.name} to ${tribute.name}${recoveryNotes}.`,
-        },
-      },
-      thematicContext: {
-        itemDiscovered: sponsorItem.name,
-        locationDescription: "A silver sponsor parachute landing from above.",
+      updated,
+      giftName: sponsorItem.name,
+      delta: {
+        tributeId: tribute.id,
+        survivalDelta: updated.biometrics.survival - tribute.biometrics.survival,
+        sanityDelta: updated.biometrics.sanity - tribute.biometrics.sanity,
+        itemsGained: [sponsorItem.name],
+        itemsConsumed: isConsumed ? [sponsorItem.name] : undefined,
+        narrativeNotes: `Afterwards a silver Capitol parachute brought ${sponsorItem.name} to ${tribute.name}${isConsumed ? ", who used it at once" : ""}.`,
       },
     };
   }
+}
+
+/** Adds a gift to the event of the tribute who receives it. A quiet rest becomes the event of the gift itself. */
+function addSponsorGift(event: EngineEventOutcome, giftName: string, gift: TributeStateDelta): EngineEventOutcome {
+  const current = event.stateDeltas[gift.tributeId];
+  const isQuiet = event.tributeIds.length === 1 && event.outcomeType === "idle";
+  const merged: TributeStateDelta = {
+    ...current,
+    survivalDelta: current.survivalDelta + gift.survivalDelta,
+    sanityDelta: current.sanityDelta + gift.sanityDelta,
+    itemsGained: [...(current.itemsGained ?? []), ...(gift.itemsGained ?? [])],
+    itemsConsumed: [...(current.itemsConsumed ?? []), ...(gift.itemsConsumed ?? [])],
+    narrativeNotes: [current.narrativeNotes, gift.narrativeNotes].filter(Boolean).join(" "),
+  };
+
+  return {
+    ...event,
+    ...(isQuiet && { eventCategory: "sponsor", outcomeType: "loot" }),
+    stateDeltas: { ...event.stateDeltas, [gift.tributeId]: merged },
+    thematicContext: { ...event.thematicContext, sponsorGift: giftName },
+  };
 }

@@ -6,7 +6,7 @@ import { GamePacing } from "@/types/setup";
 import type { Narrator } from "@/config/narrators";
 import { useAuth } from "@/lib/auth/auth-context";
 import { fetchGame, type GameData } from "./fetch-game";
-import { getAdjacentPhases } from "./phase-navigation";
+import { buildArenaSteps, getAdjacentSteps } from "./phase-navigation";
 
 export type GameDbRow = Tables<"games">;
 export type TributeDbRow = Tables<"tributes">;
@@ -38,6 +38,9 @@ interface LiveArenaOptions {
   isReplay: boolean;
 }
 
+const getSortedEvents = (phase: GamePhaseDbRow | null | undefined) =>
+  [...(phase?.game_phase_events ?? [])].sort((a, b) => a.event_order - b.event_order);
+
 export function useLiveArena({ gameId, initialPhaseId, isReplay }: LiveArenaOptions) {
   const { showCreditsLeft } = useAuth();
   const [isLoading, setIsLoading] = useState(true);
@@ -47,7 +50,8 @@ export function useLiveArena({ gameId, initialPhaseId, isReplay }: LiveArenaOpti
   const [tributes, setTributes] = useState<TributeDbRow[]>([]);
   const [phases, setPhases] = useState<GamePhaseDbRow[]>([]);
 
-  const [selectedPhaseId, setSelectedPhaseId] = useState<string | null>(null);
+  /** The ID of an `ArenaStep`. For a phase it is the ID of the phase. */
+  const [selectedStepId, setSelectedStepId] = useState<string | null>(null);
   const [activeLivePhaseId, setActiveLivePhaseId] = useState<string | null>(null);
 
   // Progress through the latest phase. Earlier phases always show all their events.
@@ -68,23 +72,33 @@ export function useLiveArena({ gameId, initialPhaseId, isReplay }: LiveArenaOpti
     return map;
   }, [tributes]);
 
-  // Selected phase
-  const selectedPhase = useMemo(() => {
-    return phases.find((p) => p.id === selectedPhaseId) ?? null;
-  }, [phases, selectedPhaseId]);
-
-  // Events belonging to the selected phase
-  const selectedPhaseEvents = useMemo(() => {
-    if (!selectedPhase?.game_phase_events) return [];
-    return [...selectedPhase.game_phase_events].sort(
-      (a, b) => a.event_order - b.event_order
-    );
-  }, [selectedPhase]);
-
-  const isViewingPastPhase =
-    Boolean(selectedPhaseId && activeLivePhaseId && selectedPhaseId !== activeLivePhaseId);
-
   const isFinished = game?.status === "finished";
+
+  // Progress through the latest phase
+  const latestPhase = phases.find((phase) => phase.id === activeLivePhaseId);
+  const latestPhaseEvents = useMemo(() => getSortedEvents(latestPhase), [latestPhase]);
+  const currentEvent = latestPhaseEvents[currentEventIndex] ?? null;
+  const currentNarrativeState = currentEvent ? narrativesMap[currentEvent.id] : undefined;
+
+  const isCurrentEventComplete = Boolean(
+    currentEvent?.narrative_text.trim() ||
+      currentNarrativeState?.status === "complete" ||
+      currentNarrativeState?.status === "interrupted" ||
+      currentNarrativeState?.status === "error"
+  );
+
+  const isStreaming = currentNarrativeState?.status === "streaming" || currentNarrativeState?.status === "generating";
+  const isCurrentPhaseComplete = currentEventIndex === latestPhaseEvents.length - 1 && isCurrentEventComplete;
+
+  // What is on screen
+  const steps = useMemo(
+    () => buildArenaSteps(phases, isCurrentPhaseComplete && !isFinished),
+    [phases, isCurrentPhaseComplete, isFinished]
+  );
+  const selectedStep = steps.find(({ id }) => id === selectedStepId) ?? null;
+  const selectedPhase = selectedStep?.phase ?? null;
+  const selectedPhaseEvents = useMemo(() => getSortedEvents(selectedPhase), [selectedPhase]);
+  const isViewingPastPhase = selectedPhase !== null && selectedPhase !== latestPhase;
 
   // Extract pacing from game settings
   const pacing: GamePacing = useMemo(() => {
@@ -115,10 +129,10 @@ export function useLiveArena({ gameId, initialPhaseId, isReplay }: LiveArenaOpti
       setActiveLivePhaseId(latestPhase.id);
 
       const requestedPhase = phases.find((p) => p.id === initialPhaseId) ?? (isReplay ? phases[0] : latestPhase);
-      setSelectedPhaseId((openPhase === "latest" ? latestPhase : requestedPhase).id);
+      setSelectedStepId((openPhase === "latest" ? latestPhase : requestedPhase).id);
 
       // Continue the latest phase at its first event that has no story yet
-      const latestEvents = [...(latestPhase.game_phase_events || [])].sort((a, b) => a.event_order - b.event_order);
+      const latestEvents = getSortedEvents(latestPhase);
       const firstUnfinishedIdx = latestEvents.findIndex((ev) => !ev.narrative_text?.trim());
       setCurrentEventIndex(firstUnfinishedIdx >= 0 ? firstUnfinishedIdx : Math.max(0, latestEvents.length - 1));
     },
@@ -190,10 +204,7 @@ export function useLiveArena({ gameId, initialPhaseId, isReplay }: LiveArenaOpti
 
   // 3. Auto-kickoff narrative for active live event if missing
   useEffect(() => {
-    if (isViewingPastPhase || selectedPhaseEvents.length === 0) return;
-
-    const currentEvent = selectedPhaseEvents[currentEventIndex];
-    if (!currentEvent) return;
+    if (isViewingPastPhase || !currentEvent) return;
 
     const existingState = narrativesMap[currentEvent.id];
     if (
@@ -203,30 +214,11 @@ export function useLiveArena({ gameId, initialPhaseId, isReplay }: LiveArenaOpti
       streamEventNarrative(currentEvent);
     }
   }, [
-    currentEventIndex,
-    selectedPhaseEvents,
+    currentEvent,
     isViewingPastPhase,
     narrativesMap,
     streamEventNarrative,
   ]);
-
-  // Current active event state
-  const currentEvent = selectedPhaseEvents[currentEventIndex] || null;
-  const currentNarrativeState = currentEvent ? narrativesMap[currentEvent.id] : undefined;
-
-  const isCurrentEventComplete = Boolean(
-    (currentEvent?.narrative_text && currentEvent.narrative_text.trim().length > 0) ||
-      currentNarrativeState?.status === "complete" ||
-      currentNarrativeState?.status === "interrupted" ||
-      currentNarrativeState?.status === "error"
-  );
-
-  const isStreaming = currentNarrativeState?.status === "streaming" || currentNarrativeState?.status === "generating";
-
-  const isCurrentPhaseComplete =
-    selectedPhaseEvents.length > 0 &&
-    currentEventIndex >= selectedPhaseEvents.length - 1 &&
-    isCurrentEventComplete;
 
   const handleRetryNarrative = useCallback(() => {
     if (currentEvent) streamEventNarrative(currentEvent);
@@ -238,7 +230,6 @@ export function useLiveArena({ gameId, initialPhaseId, isReplay }: LiveArenaOpti
     if (currentNarrativeState?.status === "paused") handleRetryNarrative();
   };
 
-  const latestPhase = phases.find((phase) => phase.id === activeLivePhaseId);
   const hasTextsLeft =
     !isFinished ||
     Boolean(
@@ -250,10 +241,10 @@ export function useLiveArena({ gameId, initialPhaseId, isReplay }: LiveArenaOpti
   // 4. Step to Next Event
   const handleNextEvent = useCallback(() => {
     if (!isCurrentEventComplete || isStreaming) return;
-    if (currentEventIndex < selectedPhaseEvents.length - 1) {
+    if (currentEventIndex < latestPhaseEvents.length - 1) {
       setCurrentEventIndex((prev) => prev + 1);
     }
-  }, [isCurrentEventComplete, isStreaming, currentEventIndex, selectedPhaseEvents.length]);
+  }, [isCurrentEventComplete, isStreaming, currentEventIndex, latestPhaseEvents.length]);
 
   // 5. Advance Simulation to Next Phase
   const handleAdvanceSimulation = useCallback(async () => {
@@ -282,22 +273,18 @@ export function useLiveArena({ gameId, initialPhaseId, isReplay }: LiveArenaOpti
     }
   }, [isFinished, isViewingPastPhase, isCurrentPhaseComplete, isSimulating, gameId, showGame]);
 
-  // 6. Navigation between phases
-  const { previous, next } = getAdjacentPhases(phases, selectedPhaseId);
-  const previousPhaseId = previous?.id ?? null;
-  const nextPhaseId = next?.id ?? null;
+  // 6. Navigation between steps
+  const { previous, next } = getAdjacentSteps(steps, selectedStepId);
+  const previousStepId = previous?.id ?? null;
+  const nextStepId = next?.id ?? null;
 
-  const handlePrevPhase = useCallback(() => {
-    if (previousPhaseId) setSelectedPhaseId(previousPhaseId);
-  }, [previousPhaseId]);
+  const handlePrevStep = useCallback(() => {
+    if (previousStepId) setSelectedStepId(previousStepId);
+  }, [previousStepId]);
 
-  const handleNextPhase = useCallback(() => {
-    if (nextPhaseId) setSelectedPhaseId(nextPhaseId);
-  }, [nextPhaseId]);
-
-  const handleSelectPhase = useCallback((phaseId: string) => {
-    setSelectedPhaseId(phaseId);
-  }, []);
+  const handleNextStep = useCallback(() => {
+    if (nextStepId) setSelectedStepId(nextStepId);
+  }, [nextStepId]);
 
   return {
     isLoading,
@@ -305,9 +292,9 @@ export function useLiveArena({ gameId, initialPhaseId, isReplay }: LiveArenaOpti
     game,
     tributes,
     tributesMap,
-    phases,
+    steps,
+    selectedStep,
     selectedPhase,
-    selectedPhaseId,
     activeLivePhaseId,
     selectedPhaseEvents,
     currentEventIndex,
@@ -322,14 +309,15 @@ export function useLiveArena({ gameId, initialPhaseId, isReplay }: LiveArenaOpti
     isSimulating,
     hasAdvanceError,
     hasTextsLeft,
-    canGoPrevPhase: previousPhaseId !== null,
-    canGoNextPhase: nextPhaseId !== null,
+    canGoPrevStep: previousStepId !== null,
+    canGoNextStep: nextStepId !== null,
+    isFallenNext: next?.kind === "fallen",
     handleRetryNarrative,
     handleNarratorChanged,
     handleNextEvent,
     handleAdvanceSimulation,
-    handlePrevPhase,
-    handleNextPhase,
-    handleSelectPhase,
+    handlePrevStep,
+    handleNextStep,
+    handleSelectStep: setSelectedStepId,
   };
 }

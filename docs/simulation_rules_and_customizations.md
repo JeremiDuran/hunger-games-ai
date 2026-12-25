@@ -65,7 +65,7 @@ Step 3 fine-tunes turn execution, combat probability distributions, hazard timin
 
 | Option Key | Available Values | Default | Mechanical & Gameplay Impact |
 | :--- | :--- | :--- | :--- |
-| `combatLethality` | • `balanced`<br>• `high_bloodbath`<br>• `gritty_survival` | `balanced` | • **`balanced`**: Standard survival distribution resulting in 6–8 arena days.<br>• **`high_bloodbath`**: Elevated critical hit and lethal clash probabilities resulting in fast 3–4 day matches.<br>• **`gritty_survival`**: Tributes prioritize foraging, concealment, and shelter over combat, resulting in longer 8–10 day games. |
+| `combatLethality` | • `balanced`<br>• `high_bloodbath`<br>• `gritty_survival` | `balanced` | • **`balanced`**: Standard survival distribution resulting in 6–8 arena days.<br>• **`high_bloodbath`**: Elevated critical hit and lethal clash probabilities resulting in fast 3–4 day matches.<br>• **`gritty_survival`**: Tributes prioritize foraging, concealment, and shelter over combat, resulting in longer 8–10 day games.<br>In every mode, fights get deadlier and standoffs rarer when 8, 4 and 2 tributes are left. |
 | `allianceDynamic` | • `dynamic_pacts`<br>• `lone_wolves`<br>• `career_pack` | `dynamic_pacts` | • **`dynamic_pacts`**: Alliances form organically and fracture over resource scarcity or sleep ambushes.<br>• **`lone_wolves`**: Zero alliance formation; pure 100% individual free-for-all.<br>• **`career_pack`**: Tributes from Districts 1, 2, and 4 form cohesive hunting packs early on. |
 | `enableMidGameFeast` | Boolean (`true`/`false`) | `true` | When enabled, Gamemakers summon remaining tributes to the Cornucopia with vital medicine and weapons when the tribute count drops low, triggering high-stakes confrontations. Escalates with days and casualties. |
 | `enableSpecialEvents` | Boolean (`true`/`false`) | `true` | **Special Arena Events (Cataclysms & Mutt Surges)**: When enabled, spontaneous high-stakes special events (Arena Cataclysms and Apex Mutt Overloads) can procedurally replace standard Day or Night phases starting from Day 3. Unlike the Mid-Game Feast, special events do not scale with tribute casualties or elapsed days—they occur as relatively rare (~10% flat base rate), unannounced Gamemaker interventions. When disabled, the game adheres strictly to standard Day and Night cycles (plus the Mid-Game Feast if enabled). |
@@ -79,7 +79,7 @@ These modifiers are reactively bound to master toggles in Step 1. If the parent 
 | Option Key | Bound To (Step 1) | Available Values | Default | Impact When Active |
 | :--- | :--- | :--- | :--- | :--- |
 | `sponsorGenerosity` | `enableSponsorDrops` | • `standard`<br>• `abundance`<br>• `famine` | `standard` | • **`standard`**: Occasional critical drops earned by charismatic or high-kill tributes.<br>• **`abundance`**: Frequent parachutes with food, medical kits, and high-tier gear.<br>• **`famine`**: Zero sponsor drops; survival depends 100% on wild foraging and hunting. |
-| `muttationTiming` | `enableMuttations` | • `climax_only`<br>• `night_stalkers` | `climax_only` | • **`climax_only`**: Bio-engineered mutts spawn only in the endgame ($\le 3$ tributes) to force a final showdown.<br>• **`night_stalkers`**: Predatory muttations roam the arena grounds dynamically every night phase. |
+| `muttationTiming` | `enableMuttations` | • `climax_only`<br>• `night_stalkers` | `climax_only` | • **`climax_only`**: Bio-engineered mutts are rare until the endgame ($\le 3$ tributes), when an alpha hunts the last tributes.<br>• **`night_stalkers`**: Predatory muttations roam the arena grounds dynamically every night phase. |
 | `disasterFrequency` | `enableDisasters` | • `moderate`<br>• `frequent`<br>• `reactive_only` | `moderate` | • **`moderate`**: Periodic weather/terrain hazards.<br>• **`frequent`**: Unrelenting environmental cataclysms forcing constant movement.<br>• **`reactive_only`**: Traps triggered only when combat enters a multi-day stalemate. |
 
 ---
@@ -96,7 +96,7 @@ These modifiers are reactively bound to master toggles in Step 1. If the parent 
 
 | Option Key | Available Values | Default | Victory Evaluation Rule |
 | :--- | :--- | :--- | :--- |
-| `victoryCondition` | • `sole_victor`<br>• `district_duo_twist` | `sole_victor` | • **`sole_victor`**: Traditional Hunger Games rule: Exactly one tribute must be the last one standing.<br>• **`district_duo_twist`**: 74th Games Twist: If the final two surviving tributes belong to the same District, both are declared joint Victors. |
+| `victoryCondition` | • `sole_victor`<br>• `district_duo_twist`<br>• `no_victors` | `sole_victor` | • **`sole_victor`**: Traditional Hunger Games rule: Exactly one tribute must be the last one standing.<br>• **`district_duo_twist`**: 74th Games Twist: If the final two surviving tributes belong to the same District, both are declared joint Victors.<br>• **`no_victors`**: The last tribute faces one cataclysm after another until nobody is left. |
 
 ---
 

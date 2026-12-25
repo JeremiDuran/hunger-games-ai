@@ -52,8 +52,8 @@ describe("AI Storyteller Payload Serializer", () => {
       stateDeltas: {},
     };
 
-    expect(computeParticipantRole("t2", lethalEvent, 0, 2)).toBe("killer");
-    expect(computeParticipantRole("t3", lethalEvent, 1, 2)).toBe("victim");
+    expect(computeParticipantRole("t2", lethalEvent)).toBe("killer");
+    expect(computeParticipantRole("t3", lethalEvent)).toBe("victim");
 
     const forageEvent: EngineEventOutcome = {
       eventId: "e-2",
@@ -66,7 +66,7 @@ describe("AI Storyteller Payload Serializer", () => {
       stateDeltas: {},
     };
 
-    expect(computeParticipantRole("t1", forageEvent, 0, 1)).toBe("scavenger");
+    expect(computeParticipantRole("t1", forageEvent)).toBe("scavenger");
 
     const nonLethalCombat: EngineEventOutcome = {
       eventId: "e-3",
@@ -79,8 +79,30 @@ describe("AI Storyteller Payload Serializer", () => {
       stateDeltas: {},
     };
 
-    expect(computeParticipantRole("t1", nonLethalCombat, 0, 2)).toBe("attacker");
-    expect(computeParticipantRole("t2", nonLethalCombat, 1, 2)).toBe("defender");
+    expect(computeParticipantRole("t1", nonLethalCombat)).toBe("fighter");
+    expect(computeParticipantRole("t2", nonLethalCombat)).toBe("fighter");
+
+    // Three of four fight, and the killer of the first dies as well.
+    const delta = { survivalDelta: 0, sanityDelta: 0 };
+    const groupFight: EngineEventOutcome = {
+      ...nonLethalCombat,
+      outcomeType: "death",
+      tributeIds: ["t1", "t2", "t3", "t4"],
+      killerIds: ["t2", "t3"],
+      victimIds: ["t1", "t2"],
+      stateDeltas: {
+        t1: { ...delta, tributeId: "t1", fightResult: "lost", killerId: "t2" },
+        t2: { ...delta, tributeId: "t2", fightResult: "lost", killerId: "t3" },
+        t3: { ...delta, tributeId: "t3", fightResult: "won" },
+        t4: { ...delta, tributeId: "t4", behavior: "watches.hidden" },
+      },
+    };
+    expect(["t1", "t2", "t3", "t4"].map((id) => computeParticipantRole(id, groupFight))).toEqual([
+      "victim",
+      "victim",
+      "killer",
+      "witness",
+    ]);
   });
 
   it("serializes a 1v1 lethal combat event into a valid NarrativeRequest", () => {
@@ -128,6 +150,39 @@ describe("AI Storyteller Payload Serializer", () => {
 
     // Must satisfy Zod schema without throwing
     expect(() => narrativeRequestSchema.parse(payload)).not.toThrow();
+  });
+
+  it("describes tributes as they were when the event began, with their traits and the result", () => {
+    const payload = serializeEventToNarrativePayload(
+      {
+        eventId: "e-before",
+        eventOrder: 1,
+        eventCategory: "combat",
+        outcomeType: "wound",
+        tributeIds: ["t1", "t2"],
+        killerIds: null,
+        victimIds: null,
+        stateDeltas: {
+          t1: {
+            tributeId: "t1",
+            survivalDelta: -5,
+            sanityDelta: 5,
+            before: { survival: 90, sanity: 20, physicalTag: "unscathed", mentalTag: "paranoid", inventory: ["net"] },
+          },
+        },
+        thematicContext: { outcomeSummary: "Katniss wounded Cato." },
+      },
+      context
+    );
+
+    expect(payload.participants[0]).toMatchObject({
+      personality: "Determined survivor",
+      physicalAspect: "Agile, sharp-eyed",
+      survival: 90,
+      mentalTag: "paranoid",
+      inventory: ["net"],
+    });
+    expect(payload.stateDelta.narrativeNotes).toBe("Katniss wounded Cato.");
   });
 
   it("serializes a sponsor drop event with itemsGained", () => {

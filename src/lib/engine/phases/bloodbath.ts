@@ -10,7 +10,7 @@ import {
   TributeStateDelta,
   ItemCategory,
 } from "../types";
-import { CAREER_DISTRICTS, syncDegradedAlliances } from "../alliances";
+import { areTributesAllied, CAREER_DISTRICTS, syncDegradedAlliances, takeOpponent } from "../alliances";
 import {
   BLOODBATH_CAREER_RUSH_PROBABILITY,
   BLOODBATH_STANDARD_RUSH_PROBABILITY,
@@ -24,6 +24,7 @@ import {
 } from "../combat/phase-calculus";
 import { applyBiometricDelta } from "../biometrics";
 import { claimItem } from "../items/lifecycle";
+import { withStateBefore } from "../event-context";
 import { synthesizeCornucopiaDescription } from "@/lib/ai";
 
 export type BloodbathTactic = "rush_horn" | "scavenge_periphery" | "flee_wilderness";
@@ -99,14 +100,76 @@ export class BloodbathResolver implements BasePhaseResolver {
       .filter((a) => a.tactic === "flee_wilderness")
       .map((a) => a.tribute);
 
-    // 2. Resolve Horn Rush Clashes (Contested High-Tier Items & Fatal Weapon Strikes)
-    const shuffledRushers = prng.shuffle([...rushers]);
-    const armedHornVictors: EngineTribute[] = [];
+    // 2. Career Sweep: some careers grab a weapon and hunt at the edge instead of fighting at the horn.
+    // They hunt before the clashes, so nobody is in two events.
+    const remainingVulnerableIds = new Set([...scavengers, ...fleers].map((t) => t.id));
+    const hornRushers: EngineTribute[] = [];
 
-    while (shuffledRushers.length > 0) {
-      if (shuffledRushers.length === 1) {
-        // Lone uncontested rusher loots a common weapon/crate from the horn
-        const luckyTribute = updatedTributes.get(shuffledRushers.pop()!.id)!;
+    for (const rusher of rushers) {
+      const targetIds = [...remainingVulnerableIds].filter((id) => !areTributesAllied(alliances, rusher.id, id));
+      const isHunting =
+        (CAREER_DISTRICTS as readonly number[]).includes(rusher.district) &&
+        targetIds.length > 0 &&
+        prng.nextBoolean(BLOODBATH_CAREER_SWEEP_CHANCE);
+      if (!isHunting) {
+        hornRushers.push(rusher);
+        continue;
+      }
+
+      const targetId = prng.pickOne(targetIds);
+      remainingVulnerableIds.delete(targetId);
+      const target = updatedTributes.get(targetId)!; // every ID in the set is a living tribute of this phase
+
+      const weapon = synthesizeItem({
+        arenaDescription,
+        arenaName,
+        category: "weapon",
+        tier: "common",
+        prng,
+      });
+      const sweepResult = resolveBloodbathCareerSweep(claimItem(weapon, rusher), target, {
+        prng,
+        lethality: settings.combatLethality,
+      });
+
+      updatedTributes.set(sweepResult.updatedVictor.id, sweepResult.updatedVictor);
+      updatedTributes.set(sweepResult.updatedLoser.id, sweepResult.updatedLoser);
+
+      if (sweepResult.isFatal) {
+        fallenTributeIds.push(sweepResult.updatedLoser.id);
+      }
+
+      const hunterDelta = sweepResult.stateDeltas[rusher.id];
+      const stateDeltas: Record<string, TributeStateDelta> = {
+        ...sweepResult.stateDeltas,
+        [rusher.id]: { ...hunterDelta, itemsGained: [weapon.name, ...(hunterDelta.itemsGained ?? [])] },
+      };
+
+      events.push({
+        eventId: `event-${gameId.slice(0, 6)}-bb-${eventCounter}`,
+        eventOrder: eventCounter++,
+        eventCategory: "combat",
+        outcomeType: sweepResult.isFatal ? "death" : "wound",
+        tributeIds: [rusher.id, target.id],
+        killerIds: sweepResult.isFatal ? [sweepResult.updatedVictor.id] : null,
+        victimIds: sweepResult.isFatal ? [sweepResult.updatedLoser.id] : null,
+        stateDeltas: withStateBefore(stateDeltas, [rusher, target]),
+        thematicContext: {
+          cornucopiaDescription,
+          locationDescription: "Along the bloodied Cornucopia perimeter as tributes attempt to flee.",
+          outcomeSummary: `${rusher.name} grabbed the ${weapon.name} on the way. ${sweepResult.narrativeNotes}`,
+        },
+      });
+    }
+
+    // 3. Resolve Horn Rush Clashes (Contested High-Tier Items & Fatal Weapon Strikes)
+    const shuffledRushers = prng.shuffle(hornRushers);
+
+    for (let rusher = shuffledRushers.pop(); rusher; rusher = shuffledRushers.pop()) {
+      const opponent = takeOpponent(shuffledRushers, rusher, alliances);
+      if (!opponent) {
+        // Nobody but allies is left at the horn, so this rusher takes a common weapon without a fight.
+        const luckyTribute = updatedTributes.get(rusher.id)!;
         const weapon = synthesizeItem({
           arenaDescription,
           arenaName,
@@ -117,13 +180,12 @@ export class BloodbathResolver implements BasePhaseResolver {
 
         const updated = claimItem(weapon, luckyTribute);
         updatedTributes.set(updated.id, updated);
-        armedHornVictors.push(updated);
 
         const stateDelta: Record<string, TributeStateDelta> = {
           [updated.id]: {
             tributeId: updated.id,
             survivalDelta: 0,
-            sanityDelta: 5,
+            sanityDelta: 0,
             itemsGained: [weapon.name],
             narrativeNotes: `${updated.name} secured a ${weapon.name} from the Cornucopia horn and retreated.`,
           },
@@ -137,7 +199,7 @@ export class BloodbathResolver implements BasePhaseResolver {
           tributeIds: [updated.id],
           killerIds: null,
           victimIds: null,
-          stateDeltas: stateDelta,
+          stateDeltas: withStateBefore(stateDelta, [luckyTribute]),
           thematicContext: {
             cornucopiaDescription,
             itemContested: weapon.name,
@@ -145,9 +207,9 @@ export class BloodbathResolver implements BasePhaseResolver {
           },
         });
       } else {
-        // 2 or more rushers clash over a common weapon at the horn
-        const t1 = updatedTributes.get(shuffledRushers.pop()!.id)!;
-        const t2 = updatedTributes.get(shuffledRushers.pop()!.id)!;
+        // Two rushers who are not allies clash over a common weapon at the horn
+        const t1 = updatedTributes.get(rusher.id)!;
+        const t2 = updatedTributes.get(opponent.id)!;
 
         // Spawn a contested common weapon at the horn
         const contestedItem = synthesizeItem({
@@ -171,8 +233,6 @@ export class BloodbathResolver implements BasePhaseResolver {
           fallenTributeIds.push(clashResult.updatedLoser.id);
         }
 
-        armedHornVictors.push(clashResult.updatedVictor);
-
         events.push({
           eventId: `event-${gameId.slice(0, 6)}-bb-${eventCounter}`,
           eventOrder: eventCounter++,
@@ -181,66 +241,15 @@ export class BloodbathResolver implements BasePhaseResolver {
           tributeIds: [t1.id, t2.id],
           killerIds: clashResult.isFatal ? [clashResult.updatedVictor.id] : null,
           victimIds: clashResult.isFatal ? [clashResult.updatedLoser.id] : null,
-          stateDeltas: clashResult.stateDeltas,
+          stateDeltas: withStateBefore(clashResult.stateDeltas, [t1, t2]),
           thematicContext: {
             cornucopiaDescription,
             itemContested: contestedItem.name,
             locationDescription: "Contesting weapons at the Cornucopia horn.",
+            outcomeSummary: clashResult.narrativeNotes,
           },
         });
       }
-    }
-
-    // 3. Career Sweep Wave: Armed Career victors hunt vulnerable scavengers or fleers
-    const careerHunters = armedHornVictors.filter(
-      (v) => (CAREER_DISTRICTS as readonly number[]).includes(v.district) && v.status === "alive"
-    );
-
-    const remainingVulnerableIds = new Set([
-      ...scavengers.map((s) => s.id),
-      ...fleers.map((f) => f.id),
-    ]);
-
-    for (const hunter of careerHunters) {
-      if (remainingVulnerableIds.size === 0) break;
-      if (!prng.nextBoolean(BLOODBATH_CAREER_SWEEP_CHANCE)) continue;
-
-      const currentHunter = updatedTributes.get(hunter.id);
-      if (!currentHunter || currentHunter.status !== "alive") continue;
-
-      const targetId = prng.pickOne(Array.from(remainingVulnerableIds));
-      remainingVulnerableIds.delete(targetId);
-
-      const target = updatedTributes.get(targetId);
-      if (!target || target.status !== "alive") continue;
-
-      // Execute Career perimeter sweep ambush
-      const sweepResult = resolveBloodbathCareerSweep(currentHunter, target, {
-        prng,
-        lethality: settings.combatLethality,
-      });
-
-      updatedTributes.set(sweepResult.updatedVictor.id, sweepResult.updatedVictor);
-      updatedTributes.set(sweepResult.updatedLoser.id, sweepResult.updatedLoser);
-
-      if (sweepResult.isFatal) {
-        fallenTributeIds.push(sweepResult.updatedLoser.id);
-      }
-
-      events.push({
-        eventId: `event-${gameId.slice(0, 6)}-bb-${eventCounter}`,
-        eventOrder: eventCounter++,
-        eventCategory: "combat",
-        outcomeType: sweepResult.isFatal ? "death" : "wound",
-        tributeIds: [currentHunter.id, target.id],
-        killerIds: sweepResult.isFatal ? [sweepResult.updatedVictor.id] : null,
-        victimIds: sweepResult.isFatal ? [sweepResult.updatedLoser.id] : null,
-        stateDeltas: sweepResult.stateDeltas,
-        thematicContext: {
-          cornucopiaDescription,
-          locationDescription: "Along the bloodied Cornucopia perimeter as tributes attempt to flee.",
-        },
-      });
     }
 
     // 4. Resolve Peripheral Scavenging (for remaining alive scavengers)
@@ -286,7 +295,7 @@ export class BloodbathResolver implements BasePhaseResolver {
         tributeIds: [updated.id],
         killerIds: null,
         victimIds: null,
-        stateDeltas: stateDelta,
+        stateDeltas: withStateBefore(stateDelta, [current]),
         thematicContext: {
           cornucopiaDescription,
           itemContested: lootedItem.name,
@@ -312,7 +321,7 @@ export class BloodbathResolver implements BasePhaseResolver {
           tributeId: updated.id,
           survivalDelta: 0,
           sanityDelta: -5,
-          narrativeNotes: `${updated.name} stepped off the pedestal and sprinted immediately away into the wilderness.`,
+          narrativeNotes: `${updated.name} stepped off the pedestal and sprinted immediately away from the Cornucopia.`,
         },
       };
 
@@ -324,10 +333,10 @@ export class BloodbathResolver implements BasePhaseResolver {
         tributeIds: [updated.id],
         killerIds: null,
         victimIds: null,
-        stateDeltas: stateDelta,
+        stateDeltas: withStateBefore(stateDelta, [current]),
         thematicContext: {
           cornucopiaDescription,
-          locationDescription: "Fleeing into the dense tree line away from the Cornucopia.",
+          locationDescription: "Running for cover away from the Cornucopia.",
         },
       });
     }

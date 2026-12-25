@@ -101,7 +101,12 @@ export interface Clash1v1Result {
 export interface Clash1v1Context {
   prng: PRNG;
   lethality?: CombatLethality;
+  /** How many tributes are alive in the whole game. */
+  livingCount?: number;
   isAmbush?: boolean;
+  /** Extra power from others who help in the fight. */
+  helpForA?: number;
+  helpForB?: number;
 }
 
 export const COMBAT_POWER_EXPONENT = 1.5;
@@ -126,10 +131,10 @@ export function resolve1v1Clash(
   tributeB: EngineTribute,
   context: Clash1v1Context
 ): Clash1v1Result {
-  const { prng, lethality = "balanced", isAmbush = false } = context;
+  const { prng, lethality = "balanced", livingCount, isAmbush = false, helpForA, helpForB } = context;
 
-  const powerA = calculateTotalCombatPower(tributeA, { isAmbush });
-  const powerB = calculateTotalCombatPower(tributeB);
+  const powerA = calculateTotalCombatPower(tributeA, { isAmbush, numericalMultiplier: helpForA });
+  const powerB = calculateTotalCombatPower(tributeB, { numericalMultiplier: helpForB });
 
   // 1. Calculate win probability
   const probA = calculateWinProbability(powerA, powerB);
@@ -146,7 +151,7 @@ export function resolve1v1Clash(
 
   // 2. Check for peaceful standoff (only if power gap is tiny and both have sanity > 40)
   const powerRatio = victorPower / loserPower;
-  const standoffProb = getStandoffProbability(lethality);
+  const standoffProb = getStandoffProbability(lethality, livingCount);
   if (
     powerRatio < 1.15 &&
     victor.biometrics.sanity >= 40 &&
@@ -160,7 +165,9 @@ export function resolve1v1Clash(
       isStandoff: true,
       updatedVictor: victor,
       updatedLoser: loser,
-      stateDeltas: {},
+      stateDeltas: Object.fromEntries(
+        [victor, loser].map(({ id }) => [id, { tributeId: id, survivalDelta: 0, sanityDelta: 0, fightResult: "draw" }])
+      ),
       narrativeNotes: `${tributeA.name} and ${tributeB.name} reached a tense standoff and backed away.`,
     };
   }
@@ -181,7 +188,7 @@ export function resolve1v1Clash(
 
   // 4. Fatality evaluation
   // Procedural Philosophy: Survival influences fatality probability rather than directly setting death
-  const baseFatalProb = getCriticalFatalProbability(lethality);
+  const baseFatalProb = getCriticalFatalProbability(lethality, livingCount);
   const powerFactor = Math.min(2.0, Math.max(0.5, victorPower / loserPower));
   const survivalVulnerability = (100 - loser.biometrics.survival) / 100;
   const weaponLethalityBonus = victorWeapon
@@ -222,6 +229,7 @@ export function resolve1v1Clash(
       tributeId: victor.id,
       survivalDelta: -finalDamageToVictor,
       sanityDelta: isFatal ? 10 : 5,
+      fightResult: "won",
       itemsGained: [],
       itemsLost: [],
     },
@@ -231,6 +239,7 @@ export function resolve1v1Clash(
       sanityDelta: -25,
       isFatal,
       killerId: isFatal ? victor.id : undefined,
+      fightResult: "lost",
       itemsGained: [],
       itemsLost: [],
     },
@@ -285,6 +294,25 @@ export function resolve1v1Clash(
 // ==========================================
 // 3. PvE (Mutt / Hazard) Resolution
 // ==========================================
+
+/** One sentence that says how tributes came out of a fight with a mutt or a hazard. */
+export function describeThreatOutcome(
+  threatName: string,
+  tributes: EngineTribute[],
+  fallenTributeIds: string[],
+  tributesWin: boolean
+): string {
+  const everyone = tributes.map((t) => t.name).join(" and ");
+  const fallen = tributes
+    .filter((t) => fallenTributeIds.includes(t.id))
+    .map((t) => t.name)
+    .join(" and ");
+
+  if (tributesWin) {
+    return `${everyone} overcame ${threatName}${fallen ? `, but ${fallen} died of the injuries` : ""}.`;
+  }
+  return `${threatName} overwhelmed ${everyone}${fallen ? ` and killed ${fallen}` : ", but nobody died"}.`;
+}
 
 export interface PvEClashResult {
   isBeastSlain: boolean;
@@ -359,8 +387,6 @@ export function resolvePvEClash(
     fallenTributeIds,
     updatedTributes,
     stateDeltas,
-    narrativeNotes: tributesWin
-      ? `${tributes.map((t) => t.name).join(" and ")} defeated ${beastThreat.name}.`
-      : `${beastThreat.name} overwhelmed ${tributes.map((t) => t.name).join(" and ")}.`,
+    narrativeNotes: describeThreatOutcome(beastThreat.name, tributes, fallenTributeIds, tributesWin),
   };
 }

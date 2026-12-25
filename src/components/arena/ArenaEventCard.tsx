@@ -175,7 +175,7 @@ export function ArenaEventCard({
     <article
       ref={cardRef}
       role="region"
-      aria-label={`Event #${event.event_order + 1}: ${event.event_category}`}
+      aria-label={`Event #${event.event_order}: ${event.event_category}`}
       className={`w-full relative p-5 sm:p-6 clip-chamfer-md bg-card/90 backdrop-blur-md border transition-all duration-300 shadow-lg ${
         isFatal
           ? "border-red-600/80 shadow-[0_0_30px_rgba(220,38,38,0.25)]"
@@ -195,7 +195,7 @@ export function ArenaEventCard({
             {event.event_category}
           </span>
           <span className="text-xs font-mono text-muted-foreground">
-            #{event.event_order + 1}
+            #{event.event_order}
           </span>
           {event.outcome_type && (
             <span className="text-[10px] font-mono text-muted-foreground uppercase px-1.5 py-0.5 bg-muted/50 clip-chamfer-xs border border-border">
@@ -281,13 +281,13 @@ export function ArenaEventCard({
                 />
                 {event.killer_ids?.includes(participants[0].id) && (
                   <div className="absolute top-1 right-1 bg-yellow-500 text-black text-[9px] font-mono font-bold px-1 rounded">
-                    KILLER
+                    {t("badges.killer")}
                   </div>
                 )}
                 {event.victim_ids?.includes(participants[0].id) && (
                   <div className="absolute top-1 right-1 bg-red-600 text-white text-[9px] font-mono font-bold px-1 rounded flex items-center gap-0.5">
                     <Skull className="h-2.5 w-2.5" />
-                    FALLEN
+                    {t("badges.fallen")}
                   </div>
                 )}
               </div>
@@ -346,13 +346,13 @@ export function ArenaEventCard({
                 />
                 {event.killer_ids?.includes(participants[1].id) && (
                   <div className="absolute top-1 right-1 bg-yellow-500 text-black text-[9px] font-mono font-bold px-1 rounded">
-                    KILLER
+                    {t("badges.killer")}
                   </div>
                 )}
                 {event.victim_ids?.includes(participants[1].id) && (
                   <div className="absolute top-1 right-1 bg-red-600 text-white text-[9px] font-mono font-bold px-1 rounded flex items-center gap-0.5">
                     <Skull className="h-2.5 w-2.5" />
-                    FALLEN
+                    {t("badges.fallen")}
                   </div>
                 )}
               </div>
@@ -370,7 +370,15 @@ export function ArenaEventCard({
           <div className="flex flex-wrap items-center justify-center gap-3 max-w-xl">
             {participants.map((tribute) => (
               <div key={tribute.id} className="flex flex-col items-center text-center space-y-1">
-                <div className="relative w-14 h-18 sm:w-16 sm:h-20 clip-chamfer-xs bg-background/80 border border-border/80 overflow-hidden shadow-xs flex items-center justify-center">
+                <div
+                  className={`relative w-14 h-18 sm:w-16 sm:h-20 clip-chamfer-xs bg-background/80 border overflow-hidden shadow-xs flex items-center justify-center ${
+                    event.victim_ids?.includes(tribute.id)
+                      ? "border-red-500"
+                      : event.killer_ids?.includes(tribute.id)
+                      ? "border-yellow-500"
+                      : "border-border/80"
+                  }`}
+                >
                   <TributePortrait
                     src={tribute.avatar_url}
                     alt={tribute.name}
@@ -378,6 +386,17 @@ export function ArenaEventCard({
                     className="object-cover object-top"
                     fallback={<User className="h-7 w-7 text-muted-foreground/60" />}
                   />
+                  {event.killer_ids?.includes(tribute.id) && (
+                    <div className="absolute top-0.5 right-0.5 bg-yellow-500 text-black text-[8px] font-mono font-bold px-1 rounded">
+                      {t("badges.killer")}
+                    </div>
+                  )}
+                  {event.victim_ids?.includes(tribute.id) && (
+                    <div className="absolute bottom-0.5 inset-x-0.5 bg-red-600 text-white text-[8px] font-mono font-bold rounded flex items-center justify-center gap-0.5">
+                      <Skull className="h-2 w-2" />
+                      {t("badges.fallen")}
+                    </div>
+                  )}
                 </div>
                 <span className="text-[8px] font-mono uppercase text-muted-foreground font-bold">
                   D{tribute.district}
@@ -401,7 +420,7 @@ export function ArenaEventCard({
                 {t("cannonAlert.title")}
               </strong>
               <p className="text-[11px] font-sans text-red-200/90">
-                {t("cannonAlert.victim", { name: victimNames || "Tribute" })}
+                {t("cannonAlert.victim", { name: victimNames || "Tribute", count: event.victim_ids?.length ?? 1 })}
               </p>
             </div>
           </div>
