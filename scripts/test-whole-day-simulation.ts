@@ -6,13 +6,21 @@
  * The game is kept for inspection in the app unless PURGE_TEST_GAME=true.
  *
  * Usage: npx tsx scripts/test-whole-day-simulation.ts
+ * Set OPENROUTER_DEFAULT_MODEL to try another model.
  */
 
 import assert from "node:assert/strict";
 import { createAndSaveGame } from "../src/lib/persistence/game-writes";
 import { DEFAULT_RULES_STATE } from "../src/lib/schemas/setup";
 import type { ArenaSetupState, TributeData } from "../src/types/setup";
-import { createDevAdmin, findGamemakerId, loadGame, loadPhaseEvents, narratePhase } from "./lib/dev-games";
+import {
+  createDevAdmin,
+  describeNarrativeCost,
+  findGamemakerId,
+  loadGame,
+  loadPhaseEvents,
+  narratePhase,
+} from "./lib/dev-games";
 
 const CUSTOM_ROSTER: Omit<TributeData, "id" | "avatarUrl">[] = [
   // District 1
@@ -216,7 +224,8 @@ async function main() {
         }
       }
     }
-    console.log(`\nPASS: ${generated} narratives saved, ${results.length - generated} fallbacks left for a later retry`);
+    console.log(`\n${describeNarrativeCost(results)}`);
+    console.log(`PASS: ${generated} narratives saved, ${results.length - generated} fallbacks left for a later retry`);
   } finally {
     if (process.env.PURGE_TEST_GAME === "true") {
       await admin.from("games").delete().eq("id", gameId).throwOnError();

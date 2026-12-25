@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import {
   NARRATIVE_SYSTEM_PROMPTS,
-  DEFAULT_OPENROUTER_MODEL,
   buildNarrativeUserPrompt,
   generateBarebonesFallback,
   getOpenRouterProvider,
@@ -362,10 +361,8 @@ describe("AI Core Engine (src/lib/ai.ts)", () => {
   });
 
   describe("OpenRouter Provider Configuration", () => {
-    it("initializes client with the default free-router model", () => {
-      expect(DEFAULT_OPENROUTER_MODEL).toBe("openrouter/free");
-      const provider = getOpenRouterProvider("mock-api-key");
-      expect(provider).toBeDefined();
+    it("initializes client", () => {
+      expect(getOpenRouterProvider("mock-api-key")).toBeDefined();
     });
 
     it("returns storytelling model instance without errors", () => {

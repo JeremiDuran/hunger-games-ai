@@ -8,12 +8,12 @@
  * Usage:
  *   npx tsx scripts/test-openrouter-narrative.ts
  *   npx tsx scripts/test-openrouter-narrative.ts --voice=capitol_broadcast
- *   npx tsx scripts/test-openrouter-narrative.ts --model=google/gemma-4-31b-it:free
+ *   npx tsx scripts/test-openrouter-narrative.ts --model=google/gemma-4-31b-it
  */
 
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { generateNarrativeWithMetadata, buildNarrativeUserPrompt } from "../src/lib/ai";
+import { DEFAULT_OPENROUTER_MODEL, generateNarrativeWithMetadata, buildNarrativeUserPrompt } from "../src/lib/ai";
 import { serializeEventToNarrativePayload } from "../src/lib/engine/narrative-serializer";
 import { EngineEventOutcome, EngineTribute } from "../src/lib/engine/types";
 import { NarrativeVoice } from "../src/types/setup";
@@ -47,7 +47,7 @@ function loadEnv() {
 loadEnv();
 
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
-const DEFAULT_MODEL = process.env.OPENROUTER_DEFAULT_MODEL || "openrouter/free";
+const DEFAULT_MODEL = process.env.OPENROUTER_DEFAULT_MODEL || DEFAULT_OPENROUTER_MODEL;
 
 // Parse CLI flags
 const args = process.argv.slice(2);
