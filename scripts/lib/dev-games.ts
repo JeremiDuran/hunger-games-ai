@@ -120,8 +120,7 @@ export async function loadGame(client: DbClient, gameId: string) {
         gameRow: game.data,
         tributeRows: roster.data,
         allianceRows: alliances.data,
-        latestPhaseRow: phases.data[0] ?? null,
-        hasFeastOccurred: phases.data.some((phase) => phase.phase_type === "feast"),
+        phaseRows: phases.data,
       }),
   };
 }

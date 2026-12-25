@@ -5,7 +5,7 @@
  */
 
 import { CombatLethality } from "@/types/setup";
-import { LETHALITY_FACTORS } from "../constants";
+import { ENDGAME_PRESSURE, LETHALITY_FACTORS } from "../constants";
 
 export interface LethalityProfile {
   damageMultiplier: number;
@@ -33,20 +33,27 @@ export function scaleDamageByLethality(
   return Math.max(1, Math.round(baseDamage * profile.damageMultiplier));
 }
 
+/** Without a count, the fight is far from the end of the game. */
+function findPressure(livingCount = Infinity) {
+  return ENDGAME_PRESSURE.find(({ maxLiving }) => livingCount <= maxLiving);
+}
+
 /**
  * Returns the fatality probability when a combatant enters critical injury.
  */
 export function getCriticalFatalProbability(
-  lethality: CombatLethality = "balanced"
+  lethality: CombatLethality = "balanced",
+  livingCount?: number
 ): number {
-  return getLethalityProfile(lethality).criticalFatalProbability;
+  return getLethalityProfile(lethality).criticalFatalProbability * (findPressure(livingCount)?.fatality ?? 1);
 }
 
 /**
  * Returns the probability that evenly matched combatants choose a tense standoff.
  */
 export function getStandoffProbability(
-  lethality: CombatLethality = "balanced"
+  lethality: CombatLethality = "balanced",
+  livingCount?: number
 ): number {
-  return getLethalityProfile(lethality).standoffProbability;
+  return getLethalityProfile(lethality).standoffProbability * (findPressure(livingCount)?.standoff ?? 1);
 }

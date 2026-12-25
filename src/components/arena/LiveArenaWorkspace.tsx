@@ -4,11 +4,13 @@ import React, { useEffect } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { Shield, ExternalLink, Loader2, AlertCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useLiveArena } from "@/lib/arena/use-live-arena";
+import { useLiveArena, type GamePhaseDbRow } from "@/lib/arena/use-live-arena";
+import { getFallen } from "@/lib/arena/phase-navigation";
 import { LiveArenaHeader } from "./LiveArenaHeader";
 import { LivePhaseNavigator } from "./LivePhaseNavigator";
 import { LiveArenaBottomBar } from "./LiveArenaBottomBar";
 import { ArenaEventCard } from "./ArenaEventCard";
+import { FallenCard } from "./FallenCard";
 import { ArenaNarratorCard } from "./ArenaNarratorCard";
 import { CreditsPauseNotice } from "./CreditsPauseNotice";
 import { BackgroundArenaHolo } from "@/components/setup/backgrounds/BackgroundArenaHolo";
@@ -33,13 +35,12 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId, isReplay }: LiveAre
     game,
     tributes,
     tributesMap,
-    phases,
+    steps,
+    selectedStep,
     selectedPhase,
-    selectedPhaseId,
     activeLivePhaseId,
     selectedPhaseEvents,
     currentEventIndex,
-    currentEvent,
     narrativesMap,
     pacing,
     isFinished,
@@ -50,15 +51,16 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId, isReplay }: LiveAre
     isSimulating,
     hasAdvanceError,
     hasTextsLeft,
-    canGoPrevPhase,
-    canGoNextPhase,
+    canGoPrevStep,
+    canGoNextStep,
+    isFallenNext,
     handleRetryNarrative,
     handleNarratorChanged,
     handleNextEvent,
     handleAdvanceSimulation,
-    handlePrevPhase,
-    handleNextPhase,
-    handleSelectPhase,
+    handlePrevStep,
+    handleNextStep,
+    handleSelectStep,
   } = useLiveArena({ gameId, initialPhaseId, isReplay });
 
   const resultsHref = `/game/${gameId}/hub`;
@@ -72,8 +74,8 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId, isReplay }: LiveAre
       if (e.key === " " || e.key === "Enter") {
         if (target?.closest(PRESSABLE_SELECTOR)) return;
         e.preventDefault();
-        if (isViewingPastPhase) {
-          handleNextPhase();
+        if (isViewingPastPhase || (isCurrentPhaseComplete && isFallenNext)) {
+          handleNextStep();
         } else if (isCurrentPhaseComplete && isFinished) {
           router.push(resultsHref);
         } else if (isCurrentPhaseComplete) {
@@ -81,12 +83,12 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId, isReplay }: LiveAre
         } else if (isCurrentEventComplete && !isStreaming) {
           handleNextEvent();
         }
-      } else if (e.key === "ArrowLeft" && canGoPrevPhase) {
+      } else if (e.key === "ArrowLeft" && canGoPrevStep) {
         e.preventDefault();
-        handlePrevPhase();
-      } else if (e.key === "ArrowRight" && canGoNextPhase) {
+        handlePrevStep();
+      } else if (e.key === "ArrowRight" && canGoNextStep) {
         e.preventDefault();
-        handleNextPhase();
+        handleNextStep();
       }
     };
 
@@ -100,12 +102,13 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId, isReplay }: LiveAre
     isCurrentPhaseComplete,
     isCurrentEventComplete,
     isStreaming,
-    canGoPrevPhase,
-    canGoNextPhase,
+    canGoPrevStep,
+    canGoNextStep,
+    isFallenNext,
     handleNextEvent,
     handleAdvanceSimulation,
-    handlePrevPhase,
-    handleNextPhase,
+    handlePrevStep,
+    handleNextStep,
   ]);
 
   if (isLoading) {
@@ -145,11 +148,11 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId, isReplay }: LiveAre
     );
   }
 
-  const phaseType = selectedPhase?.phase_type;
-  const phaseName =
-    phaseType === "day" || phaseType === "night" || phaseType === "feast"
-      ? t(`header.phases.${phaseType}`)
-      : t("feed.specialPhase");
+  const getPhaseTitle = ({ phase_type: type, day_number: day }: Pick<GamePhaseDbRow, "phase_type" | "day_number">) => {
+    if (type === "bloodbath") return t("feed.openingBloodbath");
+    const phase = type === "day" || type === "night" || type === "feast" ? t(`header.phases.${type}`) : t("feed.specialPhase");
+    return t("feed.phaseHeading", { day, phase });
+  };
 
   // Visible events in current phase:
   // - In past phases: show all events.
@@ -179,13 +182,25 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId, isReplay }: LiveAre
       >
         {/* Left Scrollable Phase Navigator Rail */}
         <LivePhaseNavigator
-          phases={phases}
-          selectedPhaseId={selectedPhaseId}
+          steps={steps}
+          selectedStepId={selectedStep?.id ?? null}
           activeLivePhaseId={isFinished ? null : activeLivePhaseId}
-          onSelectPhase={handleSelectPhase}
+          onSelectStep={handleSelectStep}
         />
 
         {/* Central Arena Event Stack (Phase Events Feed) */}
+        {selectedStep?.kind === "fallen" ? (
+          <div className="flex-1 w-full max-w-3xl mx-auto">
+            <FallenCard
+              key={selectedStep.id}
+              dayNumber={selectedStep.phase.day_number}
+              fallen={getFallen(selectedStep.since)}
+              tributesMap={tributesMap}
+              getPhaseTitle={getPhaseTitle}
+              isAnimated={pacing === "cinematic"}
+            />
+          </div>
+        ) : (
         <div className="flex-1 w-full max-w-3xl mx-auto space-y-6">
           {/* Phase Banner / State Header */}
           <div className="flex items-center justify-between px-1">
@@ -194,12 +209,7 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId, isReplay }: LiveAre
                 {isViewingPastPhase || isFinished ? t("feed.pastPhaseArchive") : t("feed.activePhaseBroadcast")}
               </span>
               <h2 className="text-lg sm:text-xl font-serif font-black uppercase text-foreground">
-                {selectedPhase?.phase_type === "bloodbath"
-                  ? t("feed.openingBloodbath")
-                  : t("feed.phaseHeading", {
-                      day: selectedPhase?.day_number ?? game.current_day,
-                      phase: phaseName,
-                    })}
+                {getPhaseTitle(selectedPhase ?? { phase_type: game.current_phase_type, day_number: game.current_day })}
               </h2>
             </div>
 
@@ -248,6 +258,7 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId, isReplay }: LiveAre
             )}
           </div>
         </div>
+        )}
 
         {/* Right Action Zone: "Go to Gamehub" + Telemetry Counter */}
         <aside className="w-full md:w-64 shrink-0 space-y-4 md:sticky md:top-24">
@@ -291,9 +302,10 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId, isReplay }: LiveAre
 
       {/* Bottom Phase Navigation Bar */}
       <LiveArenaBottomBar
-        canGoPrevPhase={canGoPrevPhase}
-        canGoNextPhase={canGoNextPhase}
+        canGoPrevStep={canGoPrevStep}
+        canGoNextStep={canGoNextStep}
         isViewingPastPhase={isViewingPastPhase}
+        isFallenNext={isFallenNext}
         resultsHref={isFinished ? resultsHref : null}
         isCurrentPhaseComplete={isCurrentPhaseComplete}
         isEventActionReady={isCurrentEventComplete}
@@ -301,8 +313,8 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId, isReplay }: LiveAre
         isStreaming={isStreaming}
         currentEventNumber={currentEventIndex}
         totalEventsCount={selectedPhaseEvents.length}
-        onPrevPhase={handlePrevPhase}
-        onNextPhase={handleNextPhase}
+        onPrevStep={handlePrevStep}
+        onNextStep={handleNextStep}
         onNextEvent={handleNextEvent}
         onAdvanceSimulation={handleAdvanceSimulation}
       />

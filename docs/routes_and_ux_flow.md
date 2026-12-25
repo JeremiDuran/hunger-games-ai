@@ -24,7 +24,7 @@ flowchart TD
     
     subgraph GameLoop ["Arena Simulation Phases"]
         E1["The Bloodbath (Cornucopia)"] --> E2["Day Phase (Exploration & Clashes)"]
-        E2 --> E3["Night Phase & Anthem for the Fallen"]
+        E2 --> E3["Night Phase, then the Fallen"]
         E3 --> E4{"Winner Standing?"}
         E4 -- "No" --> E2
         E4 -- "Yes" --> F["4. Gamehub with the results (/game/[id]/hub)"]

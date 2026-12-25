@@ -76,6 +76,10 @@ export function isEngineItem(item: unknown): item is EngineItem {
 /**
  * Normalizes an array of items (which may contain legacy string names) into structured EngineItems.
  */
+export function getItemName(item: EngineItem | string): string {
+  return typeof item === "string" ? item : item.name;
+}
+
 export function normalizeItems(items: readonly (EngineItem | string)[]): EngineItem[] {
   return items.map((item, index) => {
     if (isEngineItem(item)) {

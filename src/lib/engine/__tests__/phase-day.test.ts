@@ -108,8 +108,8 @@ describe("Day Phase Resolver (Scouting, Foraging, Skirmishes, Sponsor Drops)", (
         arenaDescription: "Forest arena.",
       });
 
-      abundanceDrops += abundanceResult.events.filter((e) => e.eventCategory === "sponsor").length;
-      famineDrops += famineResult.events.filter((e) => e.eventCategory === "sponsor").length;
+      abundanceDrops += abundanceResult.events.filter((e) => e.thematicContext?.sponsorGift).length;
+      famineDrops += famineResult.events.filter((e) => e.thematicContext?.sponsorGift).length;
     }
 
     expect(abundanceDrops).toBeGreaterThan(famineDrops);
@@ -140,7 +140,7 @@ describe("Day Phase Resolver (Scouting, Foraging, Skirmishes, Sponsor Drops)", (
         arenaDescription: "Forest arena.",
       });
 
-      const standardSponsorEvents = resultStandard.events.filter((e) => e.eventCategory === "sponsor");
+      const standardSponsorEvents = resultStandard.events.filter((e) => e.thematicContext?.sponsorGift);
       expect(standardSponsorEvents.length).toBeLessThanOrEqual(1);
 
       const resultAbundance = resolver.resolvePhase({
@@ -161,7 +161,7 @@ describe("Day Phase Resolver (Scouting, Foraging, Skirmishes, Sponsor Drops)", (
         arenaDescription: "Forest arena.",
       });
 
-      const abundanceSponsorEvents = resultAbundance.events.filter((e) => e.eventCategory === "sponsor");
+      const abundanceSponsorEvents = resultAbundance.events.filter((e) => e.thematicContext?.sponsorGift);
       expect(abundanceSponsorEvents.length).toBeLessThanOrEqual(2);
     }
   });

@@ -9,76 +9,49 @@ import {
   EnginePhaseResult,
   PhaseType,
   EngineTribute,
+  EngineEventOutcome,
 } from "./types";
+import { assignBehaviors } from "./behaviors";
+import { addStakes } from "./event-context";
 import { createPRNG, PRNG } from "./prng";
 import { getPhaseResolver } from "./phases";
 import {
   STALEMATE_PHASE_ORDER,
+  SPECIAL_EVENT_MIN_LIVING,
+  MAX_PHASE_REROLLS,
   FEAST_MIN_LIVING_TRIBUTES,
   FEAST_EARLIEST_DAY,
   FEAST_HARD_CAP_DAY,
   FEAST_HALFWAY_RATIO,
 } from "./constants";
 
-export interface PhaseCoverageValidationResult {
-  isValid: boolean;
-  missingTributeIds: string[];
-  missingTributeNames: string[];
-  participatingTributeIds: string[];
-  totalLivingCount: number;
-  errorMessage?: string;
-}
-
 /**
- * Validates that all living combatants participated in at least one event in the specified phase.
- * Backend integrity rule: you cannot start the next phase if the current phase doesn't have all its events.
+ * Throws unless every living tribute is in exactly one event of the phase.
+ * Lists IDs, not names, because the message is logged and players write the names.
  */
-export function validatePhaseEventCoverage(params: {
-  livingTributes: EngineTribute[] | Map<string, EngineTribute>;
-  phaseEvents: Array<{ tribute_ids?: string[] | null; tributeIds?: string[] }>;
-}): PhaseCoverageValidationResult {
-  const tributesList =
-    params.livingTributes instanceof Map
-      ? Array.from(params.livingTributes.values()).filter((t) => t.status === "alive")
-      : params.livingTributes.filter((t) => t.status === "alive");
+export function assertOneEventPerTribute(livingTributes: EngineTribute[], events: EngineEventOutcome[]): void {
+  const eventCounts = new Map(livingTributes.map((tribute) => [tribute.id, 0]));
+  const strangerIds: string[] = [];
 
-  const participatingSet = new Set<string>();
-  for (const ev of params.phaseEvents) {
-    const ids = ev.tributeIds ?? ev.tribute_ids ?? [];
-    for (const id of ids) {
-      if (id) participatingSet.add(id);
+  for (const event of events) {
+    for (const id of event.tributeIds) {
+      const count = eventCounts.get(id);
+      if (count === undefined) strangerIds.push(id);
+      else eventCounts.set(id, count + 1);
     }
   }
 
-  const missingTributes = tributesList.filter((t) => !participatingSet.has(t.id));
-  const missingTributeIds = missingTributes.map((t) => t.id);
-  const missingTributeNames = missingTributes.map((t) => t.name);
+  const idsWhere = (isWrong: (count: number) => boolean) =>
+    Array.from(eventCounts).filter(([, count]) => isWrong(count)).map(([id]) => id);
+  const problems = [
+    ["without an event", idsWhere((count) => count === 0)],
+    ["in several events", idsWhere((count) => count > 1)],
+    ["not alive when the phase began", strangerIds],
+  ] as const;
 
-  const isValid = missingTributes.length === 0;
-  const errorMessage = isValid
-    ? undefined
-    : `Phase event coverage incomplete: Missing events for ${missingTributes.length} living tribute(s): ${missingTributeNames.join(", ")}. All living combatants must participate in events before advancing to the next phase.`;
-
-  return {
-    isValid,
-    missingTributeIds,
-    missingTributeNames,
-    participatingTributeIds: Array.from(participatingSet),
-    totalLivingCount: tributesList.length,
-    errorMessage,
-  };
-}
-
-/**
- * Asserts phase completeness and throws an error if any living tribute is missing from phase events.
- */
-export function assertPhaseCompleteness(params: {
-  livingTributes: EngineTribute[] | Map<string, EngineTribute>;
-  phaseEvents: Array<{ tribute_ids?: string[] | null; tributeIds?: string[] }>;
-}): void {
-  const result = validatePhaseEventCoverage(params);
-  if (!result.isValid) {
-    throw new Error(result.errorMessage);
+  const messages = problems.filter(([, ids]) => ids.length > 0).map(([label, ids]) => `${label}: ${ids.join(", ")}`);
+  if (messages.length > 0) {
+    throw new Error(`Every living tribute must be in exactly one event of a phase. Tributes ${messages.join("; ")}`);
   }
 }
 
@@ -86,7 +59,6 @@ export interface AdvancePhaseInput {
   gameState: EngineGameState;
   customPhaseType?: PhaseType;
   phaseIdOverride?: string;
-  previousPhaseEvents?: Array<{ tribute_ids?: string[] | null; tributeIds?: string[] }>;
 }
 
 export interface AdvancePhaseOutput {
@@ -115,21 +87,17 @@ export function generateDeterministicUuid(prng: PRNG): string {
   return uuid;
 }
 
+function hasSurvivor(tributes: Map<string, EngineTribute>): boolean {
+  return Array.from(tributes.values()).some((t) => t.status === "alive" && t.biometrics.survival > 0);
+}
+
 /**
  * Pure, deterministic function that advances a game to its next procedural phase.
  */
 export function advanceGamePhase(input: AdvancePhaseInput): AdvancePhaseOutput {
-  const { gameState, customPhaseType, phaseIdOverride, previousPhaseEvents } = input;
+  const { gameState, customPhaseType, phaseIdOverride } = input;
 
-  // 1. If previous phase events are passed for an ongoing game, enforce completeness check
-  if (gameState.phaseOrder > 0 && previousPhaseEvents) {
-    assertPhaseCompleteness({
-      livingTributes: gameState.tributes,
-      phaseEvents: previousPhaseEvents,
-    });
-  }
-
-  // 2. If game is already finished, return immediate no-op result
+  // 1. If game is already finished, return immediate no-op result
   if (gameState.status === "finished") {
     const endPrng = createPRNG(`${gameState.gameId}-phase-end-${gameState.seed}`);
     const emptyResult: EnginePhaseResult = {
@@ -147,21 +115,21 @@ export function advanceGamePhase(input: AdvancePhaseInput): AdvancePhaseOutput {
     return { phaseResult: emptyResult, nextGameState: gameState };
   }
 
-  // 3. Determine next phase type and day number
+  // 2. Determine next phase type and day number
   const nextPhaseOrder = gameState.phaseOrder + 1;
   const { nextPhaseType, nextDayNumber } = computeNextPhaseStep({
     gameState,
     customPhaseType,
   });
 
-  // 4. Instantiate deterministic PRNG for this specific phase round
+  // 3. Instantiate deterministic PRNG for this specific phase round
   const prng = createPRNG(
     `${gameState.gameId}-phase-${nextPhaseOrder}-${nextPhaseType}-${gameState.seed}`
   );
 
   const phaseId = phaseIdOverride ?? generateDeterministicUuid(prng);
 
-  // 5. Resolve the phase via registered PhaseResolver strategy
+  // 4. Resolve the phase via registered PhaseResolver strategy
   const resolver = getPhaseResolver(nextPhaseType);
   const livingTributesBeforePhase = Array.from(gameState.tributes.values()).filter(
     (t) => t.status === "alive"
@@ -169,22 +137,38 @@ export function advanceGamePhase(input: AdvancePhaseInput): AdvancePhaseOutput {
 
   const initialAliveCount = livingTributesBeforePhase.length;
 
-  const resolution = resolver.resolvePhase({
-    gameId: gameState.gameId,
-    dayNumber: nextDayNumber,
-    phaseType: nextPhaseType,
-    phaseOrder: nextPhaseOrder,
-    aliveTributes: livingTributesBeforePhase,
-    allTributes: gameState.tributes,
-    alliances: gameState.alliances,
-    settings: gameState.settings,
-    prng,
-    arenaName: gameState.arenaName,
-    arenaDescription: gameState.arenaDescription,
-    cornucopiaDescription: gameState.cornucopiaDescription,
-  });
+  // Resolvers add the mutts they create to the settings, so each attempt gets its own copy.
+  const resolveWith = (attemptPrng: PRNG) => {
+    const settings = { ...gameState.settings, customNpcs: [...(gameState.settings.customNpcs ?? [])] };
+    const output = resolver.resolvePhase({
+      gameId: gameState.gameId,
+      dayNumber: nextDayNumber,
+      phaseType: nextPhaseType,
+      phaseOrder: nextPhaseOrder,
+      aliveTributes: livingTributesBeforePhase,
+      allTributes: gameState.tributes,
+      alliances: gameState.alliances,
+      settings,
+      prng: attemptPrng,
+      arenaName: gameState.arenaName,
+      arenaDescription: gameState.arenaDescription,
+      cornucopiaDescription: gameState.cornucopiaDescription,
+    });
+    return { ...output, settings };
+  };
 
-  // 6. Update placement and deathPhaseId for any tributes who fell in this phase
+  // A game needs a victor, unless its rule says otherwise: a phase that nobody survives is rolled again.
+  let resolution = resolveWith(prng);
+  if (gameState.settings.victoryCondition !== "no_victors") {
+    for (let attempt = 1; !hasSurvivor(resolution.updatedTributes); attempt++) {
+      if (attempt > MAX_PHASE_REROLLS) throw new Error(`Nobody survives phase ${nextPhaseOrder} of game ${gameState.gameId}`);
+      resolution = resolveWith(createPRNG(`${gameState.gameId}-phase-${nextPhaseOrder}-reroll-${attempt}-${gameState.seed}`));
+    }
+  }
+
+  assertOneEventPerTribute(livingTributesBeforePhase, resolution.events);
+
+  // 5. Update placement and deathPhaseId for any tributes who fell in this phase
   const updatedTributes = new Map<string, EngineTribute>(resolution.updatedTributes);
 
   // Invariant Defense: Gather all fallen IDs, ensuring any tribute that transitioned
@@ -214,7 +198,7 @@ export function advanceGamePhase(input: AdvancePhaseInput): AdvancePhaseOutput {
     }
   }
 
-  // 7. Evaluate Victory Conditions
+  // 6. Evaluate Victory Conditions
   const finalAliveTributes = Array.from(updatedTributes.values()).filter(
     (t) => t.status === "alive"
   );
@@ -222,8 +206,8 @@ export function advanceGamePhase(input: AdvancePhaseInput): AdvancePhaseOutput {
   let isVictory = false;
   let winnerIds: string[] | null = null;
 
-  // Case A: Sole Victor (1 tribute alive)
-  if (finalAliveTributes.length === 1) {
+  // Case A: Sole Victor (1 tribute alive). Under "no_victors" the game goes on until they are dead too.
+  if (finalAliveTributes.length === 1 && gameState.settings.victoryCondition !== "no_victors") {
     isVictory = true;
     const victor = finalAliveTributes[0];
     winnerIds = [victor.id];
@@ -232,7 +216,7 @@ export function advanceGamePhase(input: AdvancePhaseInput): AdvancePhaseOutput {
       placement: 1,
     });
   }
-  // Case B: Mutual Destruction / No Victors (0 tributes alive)
+  // Case B: No Victors (0 tributes alive)
   else if (finalAliveTributes.length === 0) {
     isVictory = true;
     winnerIds = [];
@@ -263,13 +247,21 @@ export function advanceGamePhase(input: AdvancePhaseInput): AdvancePhaseOutput {
     }
   }
 
+  const winnerNames = (winnerIds ?? []).flatMap((id) => updatedTributes.get(id)?.name ?? []);
+  const events = assignBehaviors(addStakes(resolution.events, initialAliveCount, winnerNames), {
+    tributesBefore: gameState.tributes,
+    alliances: gameState.alliances,
+    phaseType: nextPhaseType,
+    prng,
+  });
+
   const phaseResult: EnginePhaseResult = {
     phaseId,
     gameId: gameState.gameId,
     dayNumber: nextDayNumber,
     phaseType: nextPhaseType,
     phaseOrder: nextPhaseOrder,
-    events: resolution.events,
+    events,
     fallenTributeIds: allFallenIds,
     updatedTributes,
     isVictoryTriggered: isVictory,
@@ -299,6 +291,7 @@ export function advanceGamePhase(input: AdvancePhaseInput): AdvancePhaseOutput {
 
   const nextGameState: EngineGameState = {
     ...gameState,
+    settings: resolution.settings,
     currentDay: nextDayNumber,
     currentPhaseType: nextPhaseType,
     phaseOrder: nextPhaseOrder,
@@ -366,7 +359,8 @@ export function computeNextPhaseStep(params: ComputePhaseStepParams): {
       : gameState.phaseOrder % 2 === 1;
 
   // The Gamemakers end a stalemate with one cataclysm after another, whatever the hazard settings say.
-  if (gameState.phaseOrder >= STALEMATE_PHASE_ORDER) {
+  // The same goes for the last tribute of a game that must not have a victor.
+  if (gameState.phaseOrder >= STALEMATE_PHASE_ORDER || aliveCount === 1) {
     return { nextPhaseType: "cataclysm", nextDayNumber: gameState.currentDay + (wasDaytime ? 0 : 1) };
   }
 
@@ -382,7 +376,7 @@ export function computeNextPhaseStep(params: ComputePhaseStepParams): {
     // and do NOT scale with days passing or tribute casualties.
     const specialEventsEnabled = gameState.settings.enableSpecialEvents !== false;
 
-    if (specialEventsEnabled && nextDayNumber >= 3 && aliveCount >= 2) {
+    if (specialEventsEnabled && nextDayNumber >= 3 && aliveCount >= SPECIAL_EVENT_MIN_LIVING) {
       // 1. Rare Themed NPC Overload (if muttations enabled)
       if (gameState.settings.enableMuttations) {
         const muttPrng = createPRNG(`${gameState.gameId}-night-mutt-eval-${nextDayNumber}-${gameState.seed}`);
@@ -443,7 +437,7 @@ export function computeNextPhaseStep(params: ComputePhaseStepParams): {
   // and do NOT scale with days passing or tribute casualties.
   const specialEventsEnabled = gameState.settings.enableSpecialEvents !== false;
 
-  if (specialEventsEnabled && nextDayNumber >= 3 && aliveCount >= 2) {
+  if (specialEventsEnabled && nextDayNumber >= 3 && aliveCount >= SPECIAL_EVENT_MIN_LIVING) {
     // Rare Themed NPC Overload (if muttations enabled)
     if (gameState.settings.enableMuttations) {
       const muttPrng = createPRNG(`${gameState.gameId}-day-mutt-eval-${nextDayNumber}-${gameState.seed}`);

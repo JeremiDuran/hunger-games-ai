@@ -24,21 +24,26 @@ Need to inspect, modify, or debug a simulation feature? Find the exact file and 
 
 | Feature / Subsystem | File (`src/lib/engine/`) | Key Functions |
 | :--- | :--- | :--- |
-| **Phase Orchestration** | [`orchestrator.ts`](../../../src/lib/engine/orchestrator.ts) | `advanceGamePhase()`, `computeNextPhaseStep()`, `validatePhaseEventCoverage()`, `assertPhaseCompleteness()`, `generateDeterministicUuid()` |
+| **Phase Orchestration** | [`orchestrator.ts`](../../../src/lib/engine/orchestrator.ts) | `advanceGamePhase()`, `computeNextPhaseStep()`, `assertOneEventPerTribute()`, `generateDeterministicUuid()` |
 | **Phase Resolvers** | [`phases/`](../../../src/lib/engine/phases/) | `getPhaseResolver()` → `bloodbath`, `day`, `night`, `feast`, `special` |
-| **Slot Matchmaker** | [`matchmaker.ts`](../../../src/lib/engine/matchmaker.ts) | `partitionTributesIntoEncounters()`, `generatePartitionSizes()` |
+| **Night Events** | [`phases/night-encounters.ts`](../../../src/lib/engine/phases/night-encounters.ts) | `createNight()` → `resolveLone()`, `resolvePair()`, `resolveCamp()`; weights in `NIGHT_ENCOUNTER_WEIGHTS`, dangers and hiding places from `getArenaNight()` |
+| **Slot Matchmaker** | [`matchmaker.ts`](../../../src/lib/engine/matchmaker.ts) | `partitionTributesIntoEncounters()`, `groupTributes()` |
 | **Biometrics (HP & Sanity)** | [`biometrics.ts`](../../../src/lib/engine/biometrics.ts) | `clampBiometric()`, `evaluatePhysicalTag()`, `evaluateMentalTag()`, `applyBiometricDelta()` |
 | **Combat Calculus (1v1)** | [`combat/calculus.ts`](../../../src/lib/engine/combat/calculus.ts) | `calculateTotalCombatPower()`, `calculateWinProbability()`, `resolve1v1Clash()` |
-| **Lethality Scaling** | [`combat/lethality.ts`](../../../src/lib/engine/combat/lethality.ts) | `scaleDamageByLethality()`, `getCriticalFatalProbability()`, `getStandoffProbability()` |
+| **Lethality Scaling** | [`combat/lethality.ts`](../../../src/lib/engine/combat/lethality.ts) | `scaleDamageByLethality()`, `getCriticalFatalProbability()`, `getStandoffProbability()`; both also depend on how many tributes are left (`ENDGAME_PRESSURE`) |
 | **Specialized Encounters** | [`combat/phase-calculus.ts`](../../../src/lib/engine/combat/phase-calculus.ts) | `resolveBloodbathHornClash()`, `resolveBloodbathCareerSweep()`, `resolveDaySkirmish()`, `resolveNightAmbush()`, `resolveNightExposure()`, `resolveFeastDuel()`, `resolveArenaHazardAoE()`, `resolveMuttationSwarm()` |
 | **Item Buffs & Tiers** | [`items/buffs.ts`](../../../src/lib/engine/items/buffs.ts) | `calculateWeaponBonus()`, `calculateArmorMitigation()`, `normalizeItems()` |
 | **Item Lifecycle & Loot** | [`items/lifecycle.ts`](../../../src/lib/engine/items/lifecycle.ts) | `claimItem()`, `stealItem()`, `destroyItem()`, `dropInventoryOnDeath()` |
 | **Procedural Item Gen** | [`items/synthesizer.ts`](../../../src/lib/engine/items/synthesizer.ts) | `synthesizeItem()` — thematic items from arena keywords, no static catalog |
-| **Arena Thematics & NPCs** | [`thematics/`](../../../src/lib/engine/thematics/) | `synthesizeArenaCataclysm()`, `synthesizeThemedArenaNpcs()`, `pickArenaNpc()` (one encounter; remembers at most `MAX_KNOWN_NPCS`), `synthesizeSingleNpcFromDescription()`, `synthesizeNpcBatchFromDescription()`. Cut player text only with `getArenaSnippet()`: `slice` can halve an emoji, which Postgres refuses |
+| **Arena Thematics & NPCs** | [`thematics/`](../../../src/lib/engine/thematics/) | `synthesizeArenaCataclysm()`, `pickArenaHazard()` (danger of one encounter), `synthesizeThemedArenaNpcs()`, `pickArenaNpc()` (one encounter; remembers at most `MAX_KNOWN_NPCS`), `synthesizeSingleNpcFromDescription()`, `synthesizeNpcBatchFromDescription()`. Cut player text only with `getArenaSnippet()`: `slice` can halve an emoji, which Postgres refuses |
 | **Alliances & Betrayals** | [`alliances.ts`](../../../src/lib/engine/alliances.ts) | `bootstrapInitialAlliances()`, `calculateTributeAffinity()`, `calculateAllianceCohesion()`, `evaluateAllianceStrain()`, `betrayAlliance()`, `recruitTributeToAlliance()`, `syncDegradedAlliances()` |
 | **Seeded PRNG** | [`prng.ts`](../../../src/lib/engine/prng.ts) | `createPRNG()`, `hashStringToSeed()` |
 | **Database Adapters** | [`adapters.ts`](../../../src/lib/engine/adapters.ts) | `dbGameStateToEngine()`, `initializeEngineRoster()`, `dbTributeToEngine()`, `engineTributeToDbUpdate()`, `enginePhaseResultToDbPayloads()` |
+| **Behavior Tags** | [`behaviors.ts`](../../../src/lib/engine/behaviors.ts) | `assignBehaviors()` (one random tag for everyone in every event), `pickBehavior()` (tags that a resolver picks), `getMoment()` with `notIn` (leaves out tags that would spoil a finale or an arena event), catalog of texts for the storyteller |
+| **Free-for-Alls** | [`phases/free-for-all.ts`](../../../src/lib/engine/phases/free-for-all.ts) | `resolveFreeForAll()`: 3–4 tributes without allies all fight, 0–4 deaths, mutual kills |
+| **Fights with Bystanders** | [`phases/group-fight.ts`](../../../src/lib/engine/phases/group-fight.ts) | `resolveGroupFight()`: the others help, desert (which ends their alliance), freeze or watch |
 | **Narrative Payload** | [`narrative-serializer.ts`](../../../src/lib/engine/narrative-serializer.ts) | `serializeEventToNarrativePayload()`, `computeParticipantRole()` |
+| **Event Details for the Storyteller** | [`event-context.ts`](../../../src/lib/engine/event-context.ts) | `withStateBefore()` (every event needs it, with the tributes as they were **before** it), `describeThreat()`, `addStakes()` (the last two, and the death that ends the game) |
 | **Constants & Thresholds** | [`constants.ts`](../../../src/lib/engine/constants.ts) | Central numerical constants (zero magic numbers) |
 
 ---
@@ -48,10 +53,11 @@ Need to inspect, modify, or debug a simulation feature? Find the exact file and 
 When writing or changing code in `src/lib/engine`:
 
 1. **Dead Tributes Cannot Act**: Only tributes with `status === "alive"` can participate in phase events.
-2. **100% Phase Coverage Required**: Every living tribute must be assigned to an encounter in each phase. `assertPhaseCompleteness` enforces this before phase advancement.
+2. **Exactly One Event per Tribute**: Every living tribute is in one event of each phase, never none and never two. `advanceGamePhase` refuses any other result with `assertOneEventPerTribute`. Extras such as sponsor gifts join the event the tribute already has.
 3. **Pure Functions & Immutability**: Resolvers return fresh clones of `EngineTribute` and `EngineGameState`. Never mutate in-place.
 4. **Deterministic PRNG**: Never use `Math.random()`. Pass the `prng` instance (`Mulberry32`) down to all roll functions.
-5. **No AI in Combat Rolls**: Never call OpenRouter or LLMs to determine whether an attack hits, who survives, or what items drop. AI is used solely for narrative prose generation on the completed state transition.
+5. **A Game Has a Victor**: `advanceGamePhase` rolls a phase again when nobody survives it, unless the rule is `no_victors`. Resolvers do not have to care.
+6. **No AI in Combat Rolls**: Never call OpenRouter or LLMs to determine whether an attack hits, who survives, or what items drop. AI is used solely for narrative prose generation on the completed state transition.
 
 ---
 
@@ -93,7 +99,6 @@ import { advanceGamePhase } from "@/lib/engine";
 
 const { phaseResult, nextGameState } = advanceGamePhase({
   gameState: currentEngineGameState,
-  previousPhaseEvents: currentPhaseEvents, // Validates 100% coverage
 });
 ```
 

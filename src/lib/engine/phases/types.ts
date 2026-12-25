@@ -25,7 +25,6 @@ export interface PhaseContext {
   arenaName: string;
   arenaDescription: string;
   cornucopiaDescription?: string;
-  priorFallenTributeIds?: string[];
 }
 
 export interface PhaseResolutionOutput {

@@ -10,6 +10,8 @@ import {
   EventCategory,
   OutcomeType,
 } from "./types";
+import { getBehaviorPart, getBehaviorText } from "./behaviors";
+import { getItemName } from "./items/buffs";
 import {
   NarrativeRequest,
   NarrativeParticipant,
@@ -41,24 +43,23 @@ function getTribute(
 }
 
 /**
- * Computes the narrative participant role based on event category, killer/victim arrays, and slot position.
+ * Computes the narrative participant role from the outcome of the event.
+ * Undefined when the event data does not say what the tribute did.
  */
 export function computeParticipantRole(
   tributeId: string,
-  event: EngineEventOutcome,
-  participantIndex: number,
-  totalParticipants: number
-): ParticipantRole {
-  // 1. Explicit Killer or Victim roles
-  if (event.killerIds && event.killerIds.includes(tributeId)) {
-    return "killer";
-  }
+  event: EngineEventOutcome
+): ParticipantRole | undefined {
+  // 1. Explicit Victim or Killer roles. A killer who dies in the same event is a victim: `killedBy` says whom they killed.
   if (event.victimIds && event.victimIds.includes(tributeId)) {
     return "victim";
   }
+  if (event.killerIds && event.killerIds.includes(tributeId)) {
+    return "killer";
+  }
 
   // 2. Solo encounter
-  if (totalParticipants === 1) {
+  if (event.tributeIds.length === 1) {
     return event.eventCategory === "forage" ? "scavenger" : "solo";
   }
 
@@ -72,15 +73,15 @@ export function computeParticipantRole(
     return "scavenger";
   }
 
-  // 5. Combat encounter roles by order
+  // 5. Combat. Who won is in `outcomeSummary`. A theft or a near miss has no fight result, and only two participants.
   if (event.eventCategory === "combat") {
-    if (participantIndex === 0) return "attacker";
-    if (participantIndex === 1) return "defender";
-    return "witness";
+    const { behavior, fightResult } = event.stateDeltas[tributeId] ?? {};
+    if (fightResult) return "fighter";
+    if (behavior && getBehaviorPart(behavior) === "helps") return "ally";
+    return Object.values(event.stateDeltas).some((delta) => delta.fightResult) ? "witness" : "fighter";
   }
 
-  // 6. Default fallback
-  return participantIndex === 0 ? "attacker" : "defender";
+  return undefined;
 }
 
 /**
@@ -100,53 +101,43 @@ export function serializeEventToNarrativePayload(
     const tribute = getTribute(tributes, id);
 
     if (tribute) {
-      const role = computeParticipantRole(id, event, i, event.tributeIds.length);
-      const inventoryStrings = tribute.inventory.map((item) =>
-        typeof item === "string" ? item : item.name
-      );
+      const role = computeParticipantRole(id, event);
+      const behavior = event.stateDeltas[id]?.behavior;
+      const state = event.stateDeltas[id]?.before ?? {
+        ...tribute.biometrics,
+        inventory: tribute.inventory.map(getItemName),
+      };
 
       participants.push({
         id: tribute.id,
         name: tribute.name,
         district: tribute.district,
-        survival: tribute.biometrics.survival,
-        physicalTag: tribute.biometrics.physicalTag,
-        sanity: tribute.biometrics.sanity,
-        mentalTag: tribute.biometrics.mentalTag,
-        inventory: inventoryStrings,
+        personality: tribute.personality,
+        physicalAspect: tribute.physicalAspect,
+        ...state,
         role,
+        behavior: behavior && getBehaviorText(behavior),
       });
     }
   }
 
-  // If no matching participants found (e.g. mock or special event), provide graceful dummy
-  if (participants.length === 0) {
-    participants.push({
-      id: "unknown-tribute",
-      name: "Tribute",
-      district: 1,
-      survival: 50,
-      physicalTag: "unscathed",
-      sanity: 50,
-      mentalTag: "composed",
-      inventory: [],
-      role: "solo",
-    });
-  }
-
   // 2. Extract State Deltas
   const fatalities: string[] = [];
+  const killedBy: Record<string, string> = {};
   const healthChanges: Record<string, number> = {};
   const sanityChanges: Record<string, number> = {};
   const itemsGained: Record<string, string[]> = {};
   const itemsLost: Record<string, string[]> = {};
-  const lootTransferred: Record<string, string[]> = {};
-  const itemsDestroyed: string[] = [];
-  const notesList: string[] = [];
+  const itemsConsumed: Record<string, string[]> = {};
+  const itemsDestroyed: Record<string, string[]> = {};
+  const notesList: string[] = event.thematicContext?.outcomeSummary ? [event.thematicContext.outcomeSummary] : [];
 
   for (const [tributeId, delta] of Object.entries(event.stateDeltas)) {
     if (delta.isFatal) {
       fatalities.push(tributeId);
+    }
+    if (delta.killerId) {
+      killedBy[tributeId] = delta.killerId;
     }
     if (delta.survivalDelta !== 0) {
       healthChanges[tributeId] = delta.survivalDelta;
@@ -155,19 +146,16 @@ export function serializeEventToNarrativePayload(
       sanityChanges[tributeId] = delta.sanityDelta;
     }
     if (delta.itemsGained && delta.itemsGained.length > 0) {
-      itemsGained[tributeId] = delta.itemsGained.map((it) =>
-        typeof it === "string" ? it : it.name
-      );
+      itemsGained[tributeId] = delta.itemsGained.map(getItemName);
     }
     if (delta.itemsLost && delta.itemsLost.length > 0) {
-      itemsLost[tributeId] = delta.itemsLost.map((it) =>
-        typeof it === "string" ? it : it.name
-      );
+      itemsLost[tributeId] = delta.itemsLost.map(getItemName);
+    }
+    if (delta.itemsConsumed && delta.itemsConsumed.length > 0) {
+      itemsConsumed[tributeId] = delta.itemsConsumed.map(getItemName);
     }
     if (delta.itemsDestroyed && delta.itemsDestroyed.length > 0) {
-      itemsDestroyed.push(
-        ...delta.itemsDestroyed.map((it) => (typeof it === "string" ? it : it.name))
-      );
+      itemsDestroyed[tributeId] = delta.itemsDestroyed.map(getItemName);
     }
     if (delta.narrativeNotes) {
       notesList.push(delta.narrativeNotes);
@@ -185,12 +173,13 @@ export function serializeEventToNarrativePayload(
 
   const stateDelta: NarrativeStateDelta = {
     fatalities,
+    ...(Object.keys(killedBy).length > 0 ? { killedBy } : {}),
     healthChanges,
     sanityChanges,
     ...(Object.keys(itemsGained).length > 0 ? { itemsGained } : {}),
     ...(Object.keys(itemsLost).length > 0 ? { itemsLost } : {}),
-    ...(Object.keys(lootTransferred).length > 0 ? { lootTransferred } : {}),
-    ...(itemsDestroyed.length > 0 ? { itemsDestroyed } : {}),
+    ...(Object.keys(itemsConsumed).length > 0 ? { itemsConsumed } : {}),
+    ...(Object.keys(itemsDestroyed).length > 0 ? { itemsDestroyed } : {}),
     ...(notesList.length > 0 ? { narrativeNotes: notesList.join(" ") } : {}),
   };
 
@@ -216,9 +205,8 @@ export function serializeEventToNarrativePayload(
       ...(event.thematicContext.locationDescription
         ? { locationDescription: event.thematicContext.locationDescription }
         : {}),
-      ...(event.thematicContext.specialRulesTriggered
-        ? { specialRulesTriggered: event.thematicContext.specialRulesTriggered }
-        : {}),
+      ...(event.thematicContext.sponsorGift ? { sponsorGift: event.thematicContext.sponsorGift } : {}),
+      ...(event.thematicContext.stakes ? { stakes: event.thematicContext.stakes } : {}),
     };
   }
 

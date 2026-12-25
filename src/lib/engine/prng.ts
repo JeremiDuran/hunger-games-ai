@@ -130,3 +130,12 @@ export function createPRNG(seedInput: number | string): PRNG {
   const seed = typeof seedInput === "string" ? hashStringToSeed(seedInput) : seedInput >>> 0;
   return new Mulberry32PRNG(seed);
 }
+
+/** Draws the entries in random order, and repeats one only when all have been used. */
+export function createDeck(prng: PRNG, entries: readonly string[]): () => string {
+  let cards: string[] = [];
+  return () => {
+    if (cards.length === 0) cards = prng.shuffle(entries);
+    return cards.pop()!; // `entries` is never empty
+  };
+}

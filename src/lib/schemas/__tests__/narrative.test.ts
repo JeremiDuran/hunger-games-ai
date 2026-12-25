@@ -30,6 +30,8 @@ describe("Narrative Schemas", () => {
         id: "tribute-2",
         name: "Cato",
         district: 2,
+        personality: "",
+        physicalAspect: "",
         survival: 85,
         physicalTag: "bruised",
         sanity: 40,
@@ -75,14 +77,14 @@ describe("Narrative Schemas", () => {
         fatalities: ["tribute-1"],
         healthChanges: { "tribute-1": -50, "tribute-2": -10 },
         sanityChanges: { "tribute-2": -15 },
-        lootTransferred: { "tribute-2": ["bow", "arrows"] },
-        itemsDestroyed: ["wooden shield"],
+        itemsGained: { "tribute-2": ["bow", "arrows"] },
+        itemsDestroyed: { "tribute-1": ["wooden shield"] },
         narrativeNotes: "Ambushed from the tree canopy",
       });
 
       expect(parsed.fatalities).toEqual(["tribute-1"]);
       expect(parsed.healthChanges["tribute-1"]).toBe(-50);
-      expect(parsed.lootTransferred?.["tribute-2"]).toEqual(["bow", "arrows"]);
+      expect(parsed.itemsGained?.["tribute-2"]).toEqual(["bow", "arrows"]);
     });
   });
 
@@ -121,17 +123,21 @@ describe("Narrative Schemas", () => {
             id: "t-1",
             name: "Finnick",
             district: 4,
+            personality: "",
+            physicalAspect: "",
             survival: 70,
             physicalTag: "scratched",
             sanity: 60,
             mentalTag: "alert",
             inventory: ["trident"],
-            role: "defender",
+            role: "fighter",
           },
           {
             id: "t-2",
             name: "Johanna",
             district: 7,
+            personality: "",
+            physicalAspect: "",
             survival: 65,
             physicalTag: "unscathed",
             sanity: 55,
@@ -148,7 +154,6 @@ describe("Narrative Schemas", () => {
         thematicContext: {
           hazardName: "Acid Fog Wave",
           locationDescription: "Sector 2 Jungle Canopy",
-          specialRulesTriggered: ["Tick-Tock Cycle #2"],
         },
       };
 

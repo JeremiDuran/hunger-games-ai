@@ -85,10 +85,7 @@ export async function checkGameLimits(
   if (error) throw toGameWriteError(error);
 }
 
-/**
- * Runs the next phase and prepares it for saving.
- * The engine appends new mutts to `settings.customNpcs` in place, so they are counted before it runs.
- */
+/** Runs the next phase and prepares it for saving. */
 export function runPhase(gameState: EngineGameState) {
   const knownNpcCount = gameState.settings.customNpcs?.length ?? 0;
   const output = advanceGamePhase({ gameState });
@@ -187,7 +184,7 @@ export async function createAndSaveGame(admin: AdminClient, input: NewGameInput)
       winner_id: null,
     },
     tributeRows: [],
-    hasFeastOccurred: false,
+    phaseRows: [],
   });
 
   const { phaseResult, nextGameState, dbArgs } = runPhase({

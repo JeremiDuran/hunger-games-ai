@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { partitionTributesIntoEncounters, generatePartitionSizes } from "../matchmaker";
+import { groupTributes, partitionTributesIntoEncounters } from "../matchmaker";
 import { bootstrapInitialAlliances } from "../alliances";
 import { createPRNG } from "../prng";
 import { createInitialBiometrics } from "../biometrics";
-import { EngineTribute, EngineGameSettings, EngineAlliance } from "../types";
+import { EncounterSlotFormation, EngineTribute, EngineGameSettings, EngineAlliance } from "../types";
 
 function createMockRoster(count: number, gameId = "game-test"): EngineTribute[] {
   const tributes: EngineTribute[] = [];
@@ -45,6 +45,15 @@ const defaultSettings: EngineGameSettings = {
   narrativeVoice: "novel_cinematic",
   victoryCondition: "sole_victor",
 };
+
+/** The first partition whose first encounter fits. */
+function partitionUntil(isMatch: (encounter: EncounterSlotFormation) => boolean, context: Omit<Parameters<typeof partitionTributesIntoEncounters>[0], "prng">) {
+  for (let seed = 0; seed < 1000; seed++) {
+    const result = partitionTributesIntoEncounters({ ...context, prng: createPRNG(seed) });
+    if (isMatch(result.encounters[0])) return result;
+  }
+  throw new Error("No partition has such an encounter");
+}
 
 describe("Dynamic Slot-Based Partitioner & Matchmaker", () => {
   // ==========================================
@@ -117,20 +126,15 @@ describe("Dynamic Slot-Based Partitioner & Matchmaker", () => {
     });
 
     it("generates 3-tribute encounters (1v1v1 FFA, 1v2 Pack Ambush, Spontaneous Truce)", () => {
-      const roster = createMockRoster(3);
-      const prng = createPRNG(99);
-
-      const result = partitionTributesIntoEncounters({
+      const result = partitionUntil(({ tributeIds }) => tributeIds.length === 3, {
         gameId: "game-trio",
         dayNumber: 2,
         phaseType: "day",
-        aliveTributes: roster,
+        aliveTributes: createMockRoster(3),
         alliances: new Map(),
         settings: defaultSettings,
-        prng,
       });
 
-      expect(result.encounters).toHaveLength(1);
       const enc = result.encounters[0];
       expect(enc.tributeIds).toHaveLength(3);
       expect(["ffa_3way", "spontaneous_truce_1v2", "ambush_1v2", "coop_pve_3"]).toContain(enc.formationType);
@@ -231,19 +235,28 @@ describe("Dynamic Slot-Based Partitioner & Matchmaker", () => {
       }
     );
 
-    it("verifies partition sizes generator composition integrity across large randomized trials", () => {
-      const prng = createPRNG(999);
-      for (let n = 2; n <= 48; n++) {
-        for (let trial = 0; trial < 10; trial++) {
-          const sizes = generatePartitionSizes(n, [], "day", prng);
-          const sum = sizes.reduce((a, b) => a + b, 0);
-          expect(sum).toBe(n);
-          for (const s of sizes) {
-            expect(s).toBeGreaterThanOrEqual(1);
-            expect(s).toBeLessThanOrEqual(4);
-          }
+    it.each(["lone_wolves", "career_pack", "dynamic_pacts"] as const)(
+      "has mostly pairs, then lone tributes, then larger groups with %s",
+      (allianceDynamic) => {
+        const prng = createPRNG(999);
+        const roster = createMockRoster(24);
+        const counts = [0, 0, 0, 0];
+        for (let trial = 0; trial < 500; trial++) {
+          const alliances = bootstrapInitialAlliances(roster, allianceDynamic, "game-1", prng);
+          const groups = groupTributes(roster, alliances, prng);
+          expect(groups.flat().map(({ id }) => id).sort()).toEqual(roster.map(({ id }) => id).sort());
+          for (const group of groups) counts[group.length - 1]++;
         }
+        const [one, two, three, four] = counts;
+        expect(two).toBeGreaterThan(one);
+        expect(one).toBeGreaterThan(three + four);
+        expect(three).toBeGreaterThan(four);
+        expect(four).toBeGreaterThan(0);
       }
+    );
+
+    it("lets the last two tributes meet", () => {
+      for (let seed = 0; seed < 50; seed++) expect(groupTributes(createMockRoster(2), new Map(), createPRNG(seed))).toHaveLength(1);
     });
   });
 
@@ -342,47 +355,36 @@ describe("Dynamic Slot-Based Partitioner & Matchmaker", () => {
         placement: null,
       };
 
-      const prng = createPRNG(42);
-      const result = partitionTributesIntoEncounters({
+      const result = partitionUntil(({ formationType }) => formationType === "spontaneous_truce_1v2", {
         gameId: "game-truce",
         dayNumber: 2,
         phaseType: "day",
         aliveTributes: [katniss, peeta, cato],
         alliances: new Map(), // No formal alliance
         settings: defaultSettings,
-        prng,
       });
 
-      expect(result.encounters).toHaveLength(1);
       const enc = result.encounters[0];
-      expect(enc.formationType).toBe("spontaneous_truce_1v2");
+      expect(enc.tributeIds).toHaveLength(3);
       const truceFaction = enc.factions.find((f) => f.isSpontaneousTruce);
       expect(truceFaction).toBeDefined();
       expect(new Set(truceFaction?.tributeIds)).toEqual(new Set(["t-katniss", "t-peeta"]));
     });
 
     it("spawns Alpha Mutts in climax endgame when remaining tributes <= 3", () => {
-      const roster = createMockRoster(3);
-      const prng = createPRNG(500);
+      const names = Array.from({ length: 50 }, (_, seed) =>
+        partitionTributesIntoEncounters({
+          gameId: "game-climax",
+          dayNumber: 8,
+          phaseType: "day",
+          aliveTributes: createMockRoster(3),
+          alliances: new Map(),
+          settings: { ...defaultSettings, enableMuttations: true, muttationTiming: "climax_only" },
+          prng: createPRNG(seed),
+        }).encounters.flatMap((enc) => enc.npcs.map((npc) => npc.name))
+      ).flat();
 
-      const result = partitionTributesIntoEncounters({
-        gameId: "game-climax",
-        dayNumber: 8,
-        phaseType: "day",
-        aliveTributes: roster,
-        alliances: new Map(),
-        settings: {
-          ...defaultSettings,
-          enableMuttations: true,
-          muttationTiming: "climax_only",
-        },
-        prng,
-      });
-
-      expect(result.encounters).toHaveLength(1);
-      const enc = result.encounters[0];
-      expect(enc.npcs.length).toBeGreaterThan(0);
-      expect(enc.npcs[0].name).toContain("Alpha");
+      expect(names.some((name) => name.startsWith("Alpha"))).toBe(true);
     });
   });
 });

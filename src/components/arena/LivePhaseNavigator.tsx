@@ -4,21 +4,22 @@ import React from "react";
 import { Tables } from "@/types/database";
 import { Skull } from "lucide-react";
 import { useTranslations } from "next-intl";
+import type { ArenaStep } from "@/lib/arena/phase-navigation";
 
 export type GamePhaseDbRow = Tables<"game_phases">;
 
 interface LivePhaseNavigatorProps {
-  phases: GamePhaseDbRow[];
-  selectedPhaseId: string | null;
+  steps: ArenaStep<GamePhaseDbRow>[];
+  selectedStepId: string | null;
   activeLivePhaseId: string | null;
-  onSelectPhase: (phaseId: string) => void;
+  onSelectStep: (stepId: string) => void;
 }
 
 export function LivePhaseNavigator({
-  phases,
-  selectedPhaseId,
+  steps,
+  selectedStepId,
   activeLivePhaseId,
-  onSelectPhase,
+  onSelectStep,
 }: LivePhaseNavigatorProps) {
   const t = useTranslations("arena.navigator");
 
@@ -47,8 +48,29 @@ export function LivePhaseNavigator({
       </div>
 
       <div className="flex md:flex-col items-center gap-2 w-full">
-        {phases.map((phase) => {
-          const isSelected = phase.id === selectedPhaseId;
+        {steps.map((step) => {
+          const isSelected = step.id === selectedStepId;
+          if (step.kind === "fallen") {
+            return (
+              <button
+                key={step.id}
+                type="button"
+                onClick={() => onSelectStep(step.id)}
+                aria-current={isSelected ? "page" : undefined}
+                aria-label={t("fallenAfterNight", { day: step.phase.day_number })}
+                className={`shrink-0 w-14 h-11 md:w-full clip-chamfer-xs border border-dashed font-mono font-bold text-[10px] uppercase flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
+                  isSelected
+                    ? "bg-foreground text-background border-foreground"
+                    : "bg-transparent text-muted-foreground border-border hover:text-foreground hover:border-foreground/50"
+                }`}
+              >
+                <Skull className="h-3.5 w-3.5" aria-hidden="true" />
+                {t("fallen")}
+              </button>
+            );
+          }
+
+          const { phase } = step;
           const isLive = phase.id === activeLivePhaseId;
           const hasCasualties =
             phase.fallen_tribute_ids && phase.fallen_tribute_ids.length > 0;
@@ -58,7 +80,7 @@ export function LivePhaseNavigator({
             <button
               key={phase.id}
               type="button"
-              onClick={() => onSelectPhase(phase.id)}
+              onClick={() => onSelectStep(phase.id)}
               aria-current={isSelected ? "page" : undefined}
               className={`relative group w-14 h-12 md:w-full md:h-14 clip-chamfer-xs border font-mono font-bold text-xs sm:text-sm tracking-wider flex flex-col items-center justify-center transition-all cursor-pointer ${
                 isSelected

@@ -15,6 +15,7 @@ import {
   MatchmakerContext,
   MatchmakerPartitionResult,
 } from "./types";
+import { pickArenaHazard } from "./thematics/arena-synthesizer";
 import { pickArenaNpc } from "./thematics/npc-generator";
 import {
   getTributeAlliance,
@@ -22,32 +23,19 @@ import {
   SPONTANEOUS_TRUCE_AFFINITY_THRESHOLD,
 } from "./alliances";
 import {
-  MAX_TRIBUTE_SLOTS_PER_EVENT,
+  ALLIES_TOGETHER_CHANCE,
+  DAY_GROUP_SIZES,
+  DAY_GROUP_SIZE_WEIGHTS,
   MAX_NPC_SLOTS_PER_EVENT,
   CLIMAX_MUTTATION_TRIGGER_COUNT,
+  CLIMAX_MUTTATION_CHANCE,
+  FINALE_NPC_CHANCE,
+  FINALE_TRIBUTE_COUNT,
+  FINALE_TRUCE_FACTOR,
+  DAY_MUTTATION_CHANCE,
   SAME_DISTRICT_TRUCE_PROBABILITY,
   CROSS_DISTRICT_TRUCE_PROBABILITY,
 } from "./constants";
-
-// ==========================================
-// NPC & Hazard Catalog
-// ==========================================
-
-const SAMPLE_MUTTS: readonly Omit<NPCCombatant, "id">[] = [
-  { name: "Tracker Jacker Swarm", type: "mutt", threatLevel: "moderate" },
-  { name: "Carnivorous Wolf Mutt", type: "mutt", threatLevel: "lethal" },
-  { name: "Sewer Stalker Reptilian Mutt", type: "mutt", threatLevel: "lethal" },
-  { name: "Golden Mandrill Pack", type: "mutt", threatLevel: "moderate" },
-  { name: "Venomous Tree Viper", type: "beast", threatLevel: "minor" },
-];
-
-const SAMPLE_HAZARDS: readonly Omit<NPCCombatant, "id">[] = [
-  { name: "Corrosive Acid Fog", type: "hazard", threatLevel: "lethal" },
-  { name: "Capitol Wildfire Wall", type: "hazard", threatLevel: "moderate" },
-  { name: "Flash Tsunami Surge", type: "hazard", threatLevel: "lethal" },
-  { name: "Crevasse Ice Collapse", type: "hazard", threatLevel: "minor" },
-  { name: "Toxic Smog Eruption", type: "hazard", threatLevel: "moderate" },
-];
 
 // ==========================================
 // Core Matchmaker Implementation
@@ -105,29 +93,9 @@ export function partitionTributesIntoEncounters(
     };
   }
 
-  // 1. Group alive tributes by active alliance clusters vs lone individuals
-  const { allianceClusters, loneTributes } = extractTributeClusters(
-    activeTributes,
-    alliances
-  );
+  const tributeGroups = groupTributes(activeTributes, alliances, prng);
 
-  // 2. Generate target slot partition sizes (composed of 1, 2, 3, 4) summing to activeTributes.length
-  const partitionSizes = generatePartitionSizes(
-    activeTributes.length,
-    allianceClusters,
-    phaseType,
-    prng
-  );
-
-  // 3. Allocate tribute groups to match partition sizes
-  const tributeGroups = allocateTributesToPartitions(
-    partitionSizes,
-    allianceClusters,
-    loneTributes,
-    prng
-  );
-
-  // 4. Construct encounter formations with factions, encounter types, and NPCs
+  // Construct encounter formations with factions, encounter types, and NPCs
   let encounterIndex = 1;
   const encounters: EncounterSlotFormation[] = [];
 
@@ -159,223 +127,36 @@ export function partitionTributesIntoEncounters(
 }
 
 // ==========================================
-// Helper: Cluster Extraction
-// ==========================================
-
-interface TributeClusters {
-  allianceClusters: EngineTribute[][];
-  loneTributes: EngineTribute[];
-}
-
-function extractTributeClusters(
-  aliveTributes: EngineTribute[],
-  alliances: Map<string, EngineAlliance>
-): TributeClusters {
-  const allianceMap = new Map<string, EngineTribute[]>();
-  const loneTributes: EngineTribute[] = [];
-  const assigned = new Set<string>();
-
-  for (const tribute of aliveTributes) {
-    const alliance = getTributeAlliance(alliances, tribute.id);
-    if (alliance && alliance.status === "active") {
-      const list = allianceMap.get(alliance.id) ?? [];
-      list.push(tribute);
-      allianceMap.set(alliance.id, list);
-      assigned.add(tribute.id);
-    }
-  }
-
-  // Separate alliances with >= 2 alive members from degraded ones (1 member left)
-  const allianceClusters: EngineTribute[][] = [];
-  for (const [, members] of allianceMap.entries()) {
-    if (members.length >= 2) {
-      // Split giant clusters (>4) into sub-teams of max 4
-      if (members.length > MAX_TRIBUTE_SLOTS_PER_EVENT) {
-        allianceClusters.push(members.slice(0, MAX_TRIBUTE_SLOTS_PER_EVENT));
-        allianceClusters.push(members.slice(MAX_TRIBUTE_SLOTS_PER_EVENT));
-      } else {
-        allianceClusters.push(members);
-      }
-    } else if (members.length === 1) {
-      loneTributes.push(members[0]);
-    }
-  }
-
-  for (const tribute of aliveTributes) {
-    if (!assigned.has(tribute.id)) {
-      loneTributes.push(tribute);
-    }
-  }
-
-  return { allianceClusters, loneTributes };
-}
-
-// ==========================================
-// Helper: Partition Size Generation
+// Helper: Who Meets Whom
 // ==========================================
 
 /**
- * Computes an array of partition sizes summing to `totalCount` where each size in [1..4].
- * Takes alliance cluster sizes into account for optimal cohesion.
+ * Splits the tributes into the groups that share an event. The size of a group is drawn first, so that the
+ * mix of events is the same for every alliance dynamic. Allies are often together, but not always.
  */
-export function generatePartitionSizes(
-  totalCount: number,
-  allianceClusters: EngineTribute[][],
-  phaseType: string,
-  prng: PRNG
-): number[] {
-  if (totalCount <= 0) return [];
-  if (totalCount === 1) return [1];
-  if (totalCount === 2) return [2];
-  if (totalCount === 3) return [3];
-  if (totalCount === 4) {
-    // 4 can be a single 4-tribute clash or two 2-tribute duels
-    return prng.nextBoolean(0.65) ? [4] : [2, 2];
-  }
-
-  const sizes: number[] = [];
-  let remaining = totalCount;
-
-  // Prioritize cluster sizes from active alliances first
-  for (const cluster of allianceClusters) {
-    const size = Math.min(cluster.length, MAX_TRIBUTE_SLOTS_PER_EVENT);
-    if (remaining >= size && size >= 2) {
-      sizes.push(size);
-      remaining -= size;
-    }
-  }
-
-  // Partition the remaining tributes dynamically
-  while (remaining > 0) {
-    if (remaining === 1) {
-      // Avoid isolated size 1 by merging into an existing size 2 or 3 if possible
-      const indexToExpand = sizes.findIndex((s) => s < MAX_TRIBUTE_SLOTS_PER_EVENT);
-      if (indexToExpand !== -1) {
-        sizes[indexToExpand] += 1;
-        remaining -= 1;
-      } else {
-        sizes.push(1);
-        remaining -= 1;
-      }
-      break;
-    }
-
-    if (remaining === 2) {
-      sizes.push(2);
-      remaining -= 2;
-      break;
-    }
-
-    if (remaining === 3) {
-      sizes.push(3);
-      remaining -= 3;
-      break;
-    }
-
-    if (remaining === 4) {
-      const choice = prng.nextBoolean(0.5) ? [4] : [2, 2];
-      sizes.push(...choice);
-      remaining -= 4;
-      break;
-    }
-
-    if (remaining === 5) {
-      sizes.push(3, 2);
-      remaining -= 5;
-      break;
-    }
-
-    // For remaining >= 6, choose between 4, 3, or 2 based on phase
-    const candidateSizes = phaseType === "bloodbath" || phaseType === "feast"
-      ? [4, 4, 3, 2] // More multi-clashes in cornucopia/feast
-      : [4, 3, 2, 2];
-
-    const pick = prng.pickOne(candidateSizes);
-    const chosenSize = Math.min(pick, remaining - 2); // ensure at least 2 remaining
-    const finalSize = Math.max(2, Math.min(MAX_TRIBUTE_SLOTS_PER_EVENT, chosenSize));
-
-    sizes.push(finalSize);
-    remaining -= finalSize;
-  }
-
-  return sizes;
-}
-
-// ==========================================
-// Helper: Allocate Tributes to Partitions
-// ==========================================
-
-function allocateTributesToPartitions(
-  partitionSizes: number[],
-  allianceClusters: EngineTribute[][],
-  loneTributes: EngineTribute[],
+export function groupTributes(
+  tributes: EngineTribute[],
+  alliances: Map<string, EngineAlliance>,
   prng: PRNG
 ): EngineTribute[][] {
+  // The last two always meet.
+  if (tributes.length === 2) return [[...tributes]];
+
   const groups: EngineTribute[][] = [];
-  const clusterPool = [...allianceClusters];
-  const lonePool = prng.shuffle([...loneTributes]);
+  let remaining = prng.shuffle(tributes);
 
-  for (const targetSize of partitionSizes) {
-    const currentGroup: EngineTribute[] = [];
+  while (remaining.length > 0) {
+    const [first, ...others] = remaining;
+    const group = [first];
+    const size = prng.pickWeighted(DAY_GROUP_SIZES, DAY_GROUP_SIZE_WEIGHTS);
+    const allyIds = getTributeAlliance(alliances, first.id)?.tributeIds ?? [];
 
-    // Check if we can fit an intact alliance cluster
-    const clusterIndex = clusterPool.findIndex(
-      (c) => c.length > 0 && c.length <= targetSize
-    );
-
-    if (clusterIndex !== -1) {
-      const cluster = clusterPool[clusterIndex];
-      currentGroup.push(...cluster);
-      clusterPool.splice(clusterIndex, 1);
+    while (group.length < size && others.length > 0) {
+      const allyIndex = prng.nextBoolean(ALLIES_TOGETHER_CHANCE) ? others.findIndex(({ id }) => allyIds.includes(id)) : -1;
+      group.push(...others.splice(Math.max(allyIndex, 0), 1));
     }
-
-    // Fill remaining slots with lone tributes or remaining partial clusters
-    while (currentGroup.length < targetSize) {
-      if (lonePool.length > 0) {
-        currentGroup.push(lonePool.pop()!);
-      } else if (clusterPool.length > 0) {
-        const nextCluster = clusterPool[0];
-        if (nextCluster.length > 0) {
-          currentGroup.push(nextCluster.pop()!);
-          if (nextCluster.length === 0) {
-            clusterPool.shift();
-          }
-        }
-      } else {
-        break;
-      }
-    }
-
-    if (currentGroup.length > 0) {
-      groups.push(currentGroup);
-    }
-  }
-
-  // Drain any leftovers into existing groups that have room
-  while (lonePool.length > 0) {
-    const leftover = lonePool.pop()!;
-    const expandableGroup = groups.find(
-      (g) => g.length < MAX_TRIBUTE_SLOTS_PER_EVENT
-    );
-    if (expandableGroup) {
-      expandableGroup.push(leftover);
-    } else {
-      groups.push([leftover]);
-    }
-  }
-
-  for (const remainingCluster of clusterPool) {
-    while (remainingCluster.length > 0) {
-      const leftover = remainingCluster.pop()!;
-      const expandableGroup = groups.find(
-        (g) => g.length < MAX_TRIBUTE_SLOTS_PER_EVENT
-      );
-      if (expandableGroup) {
-        expandableGroup.push(leftover);
-      } else {
-        groups.push([leftover]);
-      }
-    }
+    groups.push(group);
+    remaining = others;
   }
 
   return groups;
@@ -430,7 +211,9 @@ function buildEncounterFormation(params: BuildFormationParams): EncounterSlotFor
     }
   }
 
-  const activePactList = Array.from(allianceGroups.values());
+  // Someone whose allies are all elsewhere is on their own here.
+  const activePactList = Array.from(allianceGroups.values()).filter((members) => members.length > 1);
+  unallied.push(...Array.from(allianceGroups.values()).filter((members) => members.length === 1).flat());
 
   // -------------------------------------------------------------
   // 1. SOLO FORMATIONS (1 Tribute)
@@ -540,9 +323,10 @@ function buildEncounterFormation(params: BuildFormationParams): EncounterSlotFor
     const isSameDistrict = t1.district === t2.district;
 
     // Check for peaceful encounter / truce
+    const truceChance = isSameDistrict ? SAME_DISTRICT_TRUCE_PROBABILITY : CROSS_DISTRICT_TRUCE_PROBABILITY;
     if (
       affinity >= SPONTANEOUS_TRUCE_AFFINITY_THRESHOLD &&
-      prng.nextBoolean(isSameDistrict ? SAME_DISTRICT_TRUCE_PROBABILITY : CROSS_DISTRICT_TRUCE_PROBABILITY)
+      prng.nextBoolean(totalAliveCount <= FINALE_TRIBUTE_COUNT ? truceChance * FINALE_TRUCE_FACTOR : truceChance)
     ) {
       return {
         id: `enc-${gameId.slice(0, 6)}-d${dayNumber}-${encounterOrder}`,
@@ -709,6 +493,19 @@ function buildEncounterFormation(params: BuildFormationParams): EncounterSlotFor
   const [t1, t2, t3, t4] = group;
   const hasNpc = npcs.length > 0;
 
+  // Case 4: Formal 4-person allied pack
+  if (activePactList.length === 1 && activePactList[0].length === 4) {
+    return {
+      id: `enc-${gameId.slice(0, 6)}-d${dayNumber}-${encounterOrder}`,
+      encounterOrder,
+      formationType: hasNpc ? "squad_pve_4way" : "allied_camp_4",
+      category: hasNpc ? (npcs[0].type === "mutt" ? "mutt" : "hazard") : "social",
+      tributeIds,
+      npcs,
+      factions: [{ id: `faction-pack-${t1.id.slice(0, 6)}`, name: "Allied Pack", tributeIds }],
+    };
+  }
+
   // Case 4A: 2 Allied Duos -> 2v2 Squad War
   if (activePactList.length === 2 && activePactList[0].length === 2 && activePactList[1].length === 2) {
     const duoA = activePactList[0];
@@ -849,11 +646,14 @@ function buildEncounterFormation(params: BuildFormationParams): EncounterSlotFor
 // ==========================================
 
 function evaluateNPCGeneration(params: BuildFormationParams): NPCCombatant[] {
-  const { phaseType, totalAliveCount, settings, prng, arenaName, arenaDescription } = params;
+  const { totalAliveCount, settings, prng, arenaName, arenaDescription } = params;
 
   if (!settings.enableMuttations && !settings.enableDisasters) {
     return [];
   }
+
+  // The last two should settle it between themselves.
+  if (totalAliveCount <= FINALE_TRIBUTE_COUNT && !prng.nextBoolean(FINALE_NPC_CHANCE)) return [];
 
   const npcs: NPCCombatant[] = [];
 
@@ -861,7 +661,8 @@ function evaluateNPCGeneration(params: BuildFormationParams): NPCCombatant[] {
   if (
     settings.enableMuttations &&
     settings.muttationTiming === "climax_only" &&
-    totalAliveCount <= CLIMAX_MUTTATION_TRIGGER_COUNT
+    totalAliveCount <= CLIMAX_MUTTATION_TRIGGER_COUNT &&
+    prng.nextBoolean(CLIMAX_MUTTATION_CHANCE)
   ) {
     const mutt = pickArenaNpc({ settings, arenaName, arenaDescription, prng });
     npcs.push({
@@ -874,13 +675,9 @@ function evaluateNPCGeneration(params: BuildFormationParams): NPCCombatant[] {
     return npcs;
   }
 
-  // 2. Night Stalkers Muttation (boosted chance at night)
-  if (
-    settings.enableMuttations &&
-    (settings.muttationTiming === "night_stalkers" || phaseType === "night")
-  ) {
-    const muttProb = phaseType === "night" ? 0.45 : 0.15;
-    if (prng.nextBoolean(muttProb)) {
+  // 2. Any other mutt
+  if (settings.enableMuttations) {
+    if (prng.nextBoolean(DAY_MUTTATION_CHANCE[settings.muttationTiming])) {
       const mutt = pickArenaNpc({ settings, arenaName, arenaDescription, prng });
       npcs.push({
         id: `npc-mutt-${prng.nextInt(100, 999)}`,
@@ -915,12 +712,11 @@ function evaluateNPCGeneration(params: BuildFormationParams): NPCCombatant[] {
     const disasterChance = Math.min(0.85, baseDisasterChance * vulnerabilityMultiplier);
 
     if (prng.nextBoolean(disasterChance)) {
-      const sample = prng.pickOne(SAMPLE_HAZARDS);
+      const hazard = pickArenaHazard({ arenaName, arenaDescription, prng });
       npcs.push({
         id: `npc-hazard-${prng.nextInt(100, 999)}`,
-        name: sample.name,
         type: "hazard",
-        threatLevel: sample.threatLevel,
+        ...hazard,
       });
     }
   }

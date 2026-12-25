@@ -9,6 +9,7 @@ import {
   EngineEventOutcome,
   TributeStateDelta,
 } from "../types";
+import { withStateBefore } from "../event-context";
 import {
   FEAST_DESPERATE_SURVIVAL_THRESHOLD,
   FEAST_DESPERATE_ATTENDANCE_PROBABILITY,
@@ -17,7 +18,7 @@ import {
 import { synthesizeItem } from "../items/synthesizer";
 import { resolveFeastDuel } from "../combat/phase-calculus";
 import { claimItem, consumeItem } from "../items/lifecycle";
-import { syncDegradedAlliances } from "../alliances";
+import { syncDegradedAlliances, takeOpponent } from "../alliances";
 
 export class FeastPhaseResolver implements BasePhaseResolver {
   readonly phaseType = "feast" as const;
@@ -75,19 +76,19 @@ export class FeastPhaseResolver implements BasePhaseResolver {
           tributeId: abstainer.id,
           survivalDelta: 0,
           sanityDelta: 5,
-          narrativeNotes: `${abstainer.name} decided the Feast was too dangerous and stayed hidden in the woods.`,
+          narrativeNotes: `${abstainer.name} decided the Feast was too dangerous and stayed hidden.`,
         },
       };
 
       events.push({
-        eventId: `event-${gameId.slice(0, 6)}-feast-${eventCounter++}`,
-        eventOrder: eventCounter,
+        eventId: `event-${gameId.slice(0, 6)}-feast-${eventCounter}`,
+        eventOrder: eventCounter++,
         eventCategory: "social",
         outcomeType: "idle",
         tributeIds: [abstainer.id],
         killerIds: null,
         victimIds: null,
-        stateDeltas: stateDelta,
+        stateDeltas: withStateBefore(stateDelta, [abstainer]),
         thematicContext: {
           locationDescription: "Concealed safely away from the Feast invitation.",
         },
@@ -97,10 +98,11 @@ export class FeastPhaseResolver implements BasePhaseResolver {
     // 3. Resolve Attendees at the Cornucopia Table
     const shuffledAttendees = prng.shuffle([...attendees]);
 
-    while (shuffledAttendees.length > 0) {
-      if (shuffledAttendees.length === 1) {
-        // Lone uncontested attendee secures their District Backpack!
-        const attendee = updatedTributes.get(shuffledAttendees.pop()!.id)!;
+    for (let guest = shuffledAttendees.pop(); guest; guest = shuffledAttendees.pop()) {
+      const opponent = takeOpponent(shuffledAttendees, guest, alliances);
+      if (!opponent) {
+        // Nobody but allies is left at the table, so this attendee secures their District Backpack!
+        const attendee = updatedTributes.get(guest.id)!;
         const backpackLoot = synthesizeItem({
           arenaDescription,
           arenaName,
@@ -110,42 +112,43 @@ export class FeastPhaseResolver implements BasePhaseResolver {
         });
 
         let updated = claimItem(backpackLoot, attendee);
-        if (backpackLoot.category === "medical" || backpackLoot.category === "sustenance") {
+        const isConsumed = backpackLoot.category === "medical" || backpackLoot.category === "sustenance";
+        if (isConsumed) {
           const consumed = consumeItem(backpackLoot.id, updated);
           updated = consumed.updatedTribute;
         }
 
         updatedTributes.set(updated.id, updated);
 
-        const delta = updated.biometrics.survival - attendee.biometrics.survival;
         const stateDelta: Record<string, TributeStateDelta> = {
           [updated.id]: {
             tributeId: updated.id,
-            survivalDelta: delta,
-            sanityDelta: 15,
+            survivalDelta: updated.biometrics.survival - attendee.biometrics.survival,
+            sanityDelta: updated.biometrics.sanity - attendee.biometrics.sanity,
             itemsGained: [backpackLoot.name],
+            itemsConsumed: isConsumed ? [backpackLoot.name] : undefined,
             narrativeNotes: `${updated.name} sprinted to the Cornucopia table, grabbed the District ${updated.district} backpack containing ${backpackLoot.name}, and escaped.`,
           },
         };
 
         events.push({
-          eventId: `event-${gameId.slice(0, 6)}-feast-${eventCounter++}`,
-          eventOrder: eventCounter,
+          eventId: `event-${gameId.slice(0, 6)}-feast-${eventCounter}`,
+          eventOrder: eventCounter++,
           eventCategory: "forage",
           outcomeType: "loot",
           tributeIds: [updated.id],
           killerIds: null,
           victimIds: null,
-          stateDeltas: stateDelta,
+          stateDeltas: withStateBefore(stateDelta, [attendee]),
           thematicContext: {
             itemContested: backpackLoot.name,
             locationDescription: "At the Cornucopia feast table.",
           },
         });
       } else {
-        // 2 or more attendees clash fiercely over the feast backpacks
-        const t1 = updatedTributes.get(shuffledAttendees.pop()!.id)!;
-        const t2 = updatedTributes.get(shuffledAttendees.pop()!.id)!;
+        // Two attendees who are not allies clash fiercely over the feast backpacks
+        const t1 = updatedTributes.get(guest.id)!;
+        const t2 = updatedTributes.get(opponent.id)!;
 
         const backpackItem = synthesizeItem({
           arenaDescription,
@@ -168,17 +171,18 @@ export class FeastPhaseResolver implements BasePhaseResolver {
         }
 
         events.push({
-          eventId: `event-${gameId.slice(0, 6)}-feast-${eventCounter++}`,
-          eventOrder: eventCounter,
+          eventId: `event-${gameId.slice(0, 6)}-feast-${eventCounter}`,
+          eventOrder: eventCounter++,
           eventCategory: "combat",
           outcomeType: duelResult.isFatal ? "death" : "wound",
           tributeIds: [t1.id, t2.id],
           killerIds: duelResult.isFatal ? [duelResult.updatedVictor.id] : null,
           victimIds: duelResult.isFatal ? [duelResult.updatedLoser.id] : null,
-          stateDeltas: duelResult.stateDeltas,
+          stateDeltas: withStateBefore(duelResult.stateDeltas, [t1, t2]),
           thematicContext: {
             itemContested: backpackItem.name,
-            locationDescription: `Fighting violently over the Feast backpacks on the Cornucopia table.`,
+            locationDescription: "Fighting violently over the Feast backpacks on the Cornucopia table.",
+            outcomeSummary: duelResult.narrativeNotes,
           },
         });
       }

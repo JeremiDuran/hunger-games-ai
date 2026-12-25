@@ -307,9 +307,8 @@ export interface DbGameStateInput {
   >;
   tributeRows: Tables<"tributes">[];
   allianceRows?: Tables<"game_alliances">[];
-  latestPhaseRow?: Tables<"game_phases"> | null;
-  hasFeastOccurred?: boolean;
-  phaseHistory?: Array<{ phase_type: string }>;
+  /** Every phase played so far, in any order. */
+  phaseRows: Pick<Tables<"game_phases">, "phase_order" | "phase_type" | "fallen_tribute_ids">[];
 }
 
 /**
@@ -320,9 +319,7 @@ export function dbGameStateToEngine(params: DbGameStateInput): EngineGameState {
     gameRow,
     tributeRows,
     allianceRows = [],
-    latestPhaseRow,
-    hasFeastOccurred: explicitHasFeast,
-    phaseHistory,
+    phaseRows,
   } = params;
 
   const tributes = new Map<string, EngineTribute>();
@@ -343,16 +340,12 @@ export function dbGameStateToEngine(params: DbGameStateInput): EngineGameState {
   };
 
   // Compute current day, phase order, and phase type
-  const phaseOrder = latestPhaseRow ? latestPhaseRow.phase_order : 0;
+  const playedPhases = [...phaseRows].sort((a, b) => a.phase_order - b.phase_order);
+  const phaseOrder = playedPhases.at(-1)?.phase_order ?? 0;
   const currentPhaseType = (gameRow.current_phase_type as PhaseType) || "bloodbath";
   const currentDay = gameRow.current_day ?? 0;
 
-  // Derive hasFeastOccurred from explicit flag, phaseHistory, or latest phase
-  const hasFeastOccurred =
-    explicitHasFeast ??
-    (phaseHistory
-      ? phaseHistory.some((p) => p.phase_type === "feast")
-      : latestPhaseRow?.phase_type === "feast" || currentPhaseType === "feast");
+  const hasFeastOccurred = playedPhases.some((phase) => phase.phase_type === "feast");
 
   // Derive current diurnal slot (day vs night)
   const isBloodbath = currentPhaseType === "bloodbath";

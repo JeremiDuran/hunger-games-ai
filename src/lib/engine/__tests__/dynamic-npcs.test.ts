@@ -146,6 +146,8 @@ describe("Dynamic Thematic NPCs (Option B)", () => {
       const tributes: EngineTribute[] = [
         createMockTribute("t-1", "Katniss", 12),
         createMockTribute("t-2", "Peeta", 12),
+        createMockTribute("t-3", "Rue", 11),
+        createMockTribute("t-4", "Thresh", 11),
       ];
 
       const existingNpc = {

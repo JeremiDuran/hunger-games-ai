@@ -9,7 +9,6 @@ import {
   synthesizeCornucopiaDescription,
 } from "../ai";
 import { NarrativeRequest } from "../schemas/narrative";
-import { FALLEN_ANTHEM_RULE } from "../engine/constants";
 
 describe("AI Core Engine (src/lib/ai.ts)", () => {
   const sampleRequest: NarrativeRequest = {
@@ -24,6 +23,8 @@ describe("AI Core Engine (src/lib/ai.ts)", () => {
         id: "t-1",
         name: "Rue",
         district: 11,
+        personality: "",
+        physicalAspect: "",
         survival: 20,
         physicalTag: "critically_injured",
         sanity: 30,
@@ -35,6 +36,8 @@ describe("AI Core Engine (src/lib/ai.ts)", () => {
         id: "t-2",
         name: "Marvel",
         district: 1,
+        personality: "",
+        physicalAspect: "",
         survival: 80,
         physicalTag: "unscathed",
         sanity: 70,
@@ -45,9 +48,11 @@ describe("AI Core Engine (src/lib/ai.ts)", () => {
     ],
     stateDelta: {
       fatalities: ["t-1"],
+      killedBy: { "t-1": "t-2" },
       healthChanges: { "t-1": -20 },
       sanityChanges: { "t-2": -5 },
-      lootTransferred: { "t-2": ["slingshot"] },
+      itemsGained: { "t-2": ["slingshot"] },
+      itemsLost: { "t-1": ["slingshot"] },
     },
     thematicContext: {
       locationDescription: "Southern Clearing near Tracker Jacker Nest",
@@ -126,17 +131,52 @@ describe("AI Core Engine (src/lib/ai.ts)", () => {
       expect(instructions).toContain("State clearly that everyone listed under Fatalities died.");
     });
 
-    it("presents tributes in the nightly anthem as dead", () => {
+    it("says who killed whom when a killer dies too", () => {
+      const stateDelta = { ...sampleRequest.stateDelta, fatalities: ["t-1", "t-2"], killedBy: { "t-1": "t-2", "t-2": "t-1" } };
+      expect(buildNarrativeUserPrompt({ ...sampleRequest, stateDelta })).toContain("Marvel killed Rue; Rue killed Marvel");
+    });
+
+    it("asks for a sponsor gift only when there is one", () => {
+      const withGift = { ...sampleRequest, thematicContext: { ...sampleRequest.thematicContext, sponsorGift: "Iron Salve" } };
+      const [data, instructions] = buildNarrativeUserPrompt(withGift).split("</player_data>");
+      expect(data).toContain("Sponsor Gift After The Event: Iron Salve");
+      expect(instructions).toContain("Also mention the sponsor gift");
+      expect(buildNarrativeUserPrompt(sampleRequest)).not.toContain("sponsor gift");
+    });
+
+    it("asks to show the behavior of everyone only when it is known", () => {
+      const [rue, marvel] = sampleRequest.participants;
+      const participants = [{ ...rue, behavior: "refused to beg" }, { ...marvel, behavior: "whispered an apology" }];
+      const [data, instructions] = buildNarrativeUserPrompt({ ...sampleRequest, participants }).split("</player_data>");
+      expect(data).toContain("| Behavior: refused to beg");
+      expect(instructions).toContain("Name all 2 participants");
+      expect(buildNarrativeUserPrompt(sampleRequest)).not.toContain("Behavior");
+    });
+
+    it("describes the traits of a tribute, and leaves out the ones that are empty", () => {
+      const [rue, marvel] = sampleRequest.participants;
       const prompt = buildNarrativeUserPrompt({
         ...sampleRequest,
-        eventCategory: "social",
-        outcomeType: "idle",
-        stateDelta: { fatalities: [], healthChanges: {}, sanityChanges: {} },
-        thematicContext: { specialRulesTriggered: [FALLEN_ANTHEM_RULE] },
+        participants: [{ ...rue, personality: "Gentle and quick", physicalAspect: "Small, bird-like" }, marvel],
       });
 
-      expect(prompt).toContain("- Rue (District 11) | DEAD");
-      expect(prompt).toContain("not an encounter");
+      expect(prompt).toContain("Inventory: slingshot | Personality: Gentle and quick | Appearance: Small, bird-like");
+      expect(prompt.match(/Personality:/g)).toHaveLength(1);
+    });
+
+    it("separates what tributes carried before the event from what changed hands", () => {
+      const [data, instructions] = buildNarrativeUserPrompt(sampleRequest).split("</player_data>");
+      expect(data).toContain("[PARTICIPANTS BEFORE THE EVENT]");
+      expect(data).toContain("Item Changes: Marvel gains slingshot; Rue loses slingshot");
+      expect(instructions).toContain("Item changes happen at the end of it");
+    });
+
+    it("gives the last death of a game its weight", () => {
+      const stakes = "With this the Games are over. Marvel won.";
+      const [data, instructions] = buildNarrativeUserPrompt({ ...sampleRequest, thematicContext: { stakes } }).split("</player_data>");
+      expect(data).toContain(`Stakes: ${stakes}`);
+      expect(instructions).toContain("This moment decides the Games");
+      expect(buildNarrativeUserPrompt(sampleRequest)).not.toContain("This moment decides the Games");
     });
 
     it("handles zero fatalities and peaceful encounters cleanly", () => {
@@ -152,6 +192,8 @@ describe("AI Core Engine (src/lib/ai.ts)", () => {
             id: "t-3",
             name: "Foxface",
             district: 5,
+            personality: "",
+            physicalAspect: "",
             survival: 50,
             physicalTag: "unscathed",
             sanity: 60,
@@ -334,6 +376,8 @@ describe("AI Core Engine (src/lib/ai.ts)", () => {
             id: "t-1",
             name: "Katniss",
             district: 12,
+            personality: "",
+            physicalAspect: "",
             survival: 50,
             physicalTag: "unscathed",
             sanity: 50,
