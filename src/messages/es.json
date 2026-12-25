@@ -10,7 +10,8 @@
     "close": "Cerrar",
     "or": "o",
     "save": "Guardar",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "credits": "{count, plural, one {# crédito} other {# créditos}}"
   },
   "a11y": {
     "skipToContent": "Saltar al contenido principal",
@@ -142,7 +143,6 @@
       "signIn": "Iniciar Sesión",
       "roleAdmin": "Jefe de Creadores",
       "roleCitizen": "Ciudadano del Capitolio",
-      "tokens": "{count} Fichas",
       "dossier": "Expediente de Creador",
       "archives": "Archivos del Capitolio",
       "logout": "Cerrar Sesión",
@@ -156,7 +156,6 @@
     "roleAdmin": "Autorización de Jefe de Creadores",
     "roleCitizen": "Autorización de Ciudadano del Capitolio",
     "verifiedBadge": "Autorización de Ciudadano Verificado",
-    "tokensAvailable": "{count} Fichas de Simulación",
     "actions": {
       "newGameTitle": "Inicializar Simulación",
       "newGameDesc": "Configura biomas de arena, nómina de tributos, peligros y directivas de combate para una nueva simulación.",
@@ -165,7 +164,7 @@
       "archivesDesc": "Accede a partidas guardadas, crónicas de fases, registros de vencedores y transcripciones narrativas.",
       "archivesCta": "VER ARCHIVOS →",
       "terminalTitle": "Ajustes de Terminal",
-      "terminalDesc": "Inspecciona parámetros de perfil, credenciales de seguridad y gestiona asignaciones de fichas del Capitolio.",
+      "terminalDesc": "Inspecciona parámetros de perfil, credenciales de seguridad y consulta tus créditos.",
       "terminalCta": "GESTIONAR TERMINAL →"
     },
     "continue": {
@@ -454,6 +453,12 @@
       "launchingProgress": "DESPLEGANDO PLATAFORMAS Y CALIBRANDO SIMULACIÓN...",
       "launchError": "No se pudo crear la partida. Inténtalo de nuevo.",
       "limitReached": "Has creado el máximo de partidas permitido en 24 horas. Inténtalo de nuevo más tarde.",
+      "noCredits": "No te quedan créditos para empezar una partida. En tu perfil puedes ver cuándo recibirás más.",
+      "credits": {
+        "estimate": "Una partida de este tamaño suele usar unos {usual} créditos y rara vez más de {high}.",
+        "available": "Tienes {count, plural, one {# crédito} other {# créditos}}.",
+        "mayPause": "Si se acaban, la partida queda en pausa hasta que recibas más el {date}."
+      },
       "storageFull": "Has alcanzado el máximo de partidas que puedes guardar. Elimina algunas de tu archivo, incluida la papelera, e inténtalo de nuevo.",
       "returnLobbyCta": "Volver al Centro de Creadores",
       "compactDossierTooltip": "Distrito {district} • {name}",
@@ -545,6 +550,11 @@
     },
     "aiNotice": "Texto generado automáticamente (IA)",
     "builtInNotice": "Texto incorporado. El narrador de IA no está disponible en este momento.",
+    "creditsPause": {
+      "title": "Partida en pausa: no te quedan créditos",
+      "body": "Cada texto de la historia que escribe la IA cuesta un crédito. Tu partida está guardada y seguirá aquí en cuanto tengas nuevos créditos.",
+      "renewal": "Recibirás {count} nuevos el {date}."
+    },
     "interruptedNotice": "La conexión se interrumpió y esta historia está incompleta. Vuelve a abrir la partida para obtener el texto completo."
   },
   "gamehub": {
@@ -925,6 +935,16 @@
       "username": "Nombre de usuario",
       "email": "Correo"
     },
+    "credits": {
+      "title": "Créditos",
+      "description": "Cada texto de la historia que escribe la IA cuesta un crédito. Los textos incorporados y volver a leer una historia son gratis.",
+      "monthly": "Disponibles este mes",
+      "monthlyValue": "{count} de {allowance}",
+      "renewal": "Nuevos créditos mensuales el",
+      "extra": "Créditos extra",
+      "extraValue": "{count}, que no caducan",
+      "loadError": "No se pudieron cargar tus créditos. No se ha perdido nada."
+    },
     "password": {
       "title": "Cambiar la frase de seguridad",
       "description": "Se cerrará la sesión en tus otros dispositivos.",
@@ -934,7 +954,7 @@
     },
     "export": {
       "title": "Descargar mis datos",
-      "description": "Un archivo JSON con tu cuenta, tus inicios de sesión, tus ajustes guardados y tus partidas, también las de la papelera. Hasta {limit} veces al día.",
+      "description": "Un archivo JSON con tu cuenta, tus créditos, tus inicios de sesión, tus ajustes guardados y tus partidas, también las de la papelera. Hasta {limit} veces al día.",
       "cta": "Descargar mis datos"
     },
     "delete": {
@@ -965,7 +985,7 @@
       },
       "data": {
         "title": "Qué guardamos",
-        "body": "<li>Tu cuenta: tu correo, tu nombre de usuario y una versión transformada de tu frase de seguridad, que no permite recuperarla.</li><li>En tus partidas: los nombres, descripciones, direcciones de imágenes y textos de arena que escribes, y lo que ocurre en la partida.</li><li>Por seguridad: tu dirección IP, tu tipo de navegador, cuándo inicias sesión y cuántas partidas, textos y descargas pides.</li>"
+        "body": "<li>Tu cuenta: tu correo, tu nombre de usuario y una versión transformada de tu frase de seguridad, que no permite recuperarla.</li><li>En tus partidas: los nombres, descripciones, direcciones de imágenes y textos de arena que escribes, y lo que ocurre en la partida.</li><li>Tus créditos: cuántos tienes y qué créditos extra has recibido.</li><li>Por seguridad: tu dirección IP, tu tipo de navegador, cuándo inicias sesión y cuántas partidas, textos y descargas pides.</li>"
       },
       "realPeople": {
         "title": "No introduzcas personas reales",
@@ -985,7 +1005,7 @@
       },
       "retention": {
         "title": "Cuánto tiempo los conservamos",
-        "body": "<li>Cuenta y partidas: hasta que las elimines.</li><li>Partidas en la papelera: {trashDays} días.</li><li>Registros de las partidas, textos y descargas que pides: {usageDays} días.</li><li>Registros de tus inicios de sesión, con dirección IP y tipo de navegador: hasta que cierres la sesión, o {sessionDays} días después de tu última visita.</li><li>Las copias de seguridad pueden conservar datos eliminados un poco más de tiempo.</li>"
+        "body": "<li>Cuenta, créditos y partidas: hasta que los elimines.</li><li>Partidas en la papelera: {trashDays} días.</li><li>Registros de las partidas, textos y descargas que pides: {usageDays} días.</li><li>Registros de tus inicios de sesión, con dirección IP y tipo de navegador: hasta que cierres la sesión, o {sessionDays} días después de tu última visita.</li><li>Las copias de seguridad pueden conservar datos eliminados un poco más de tiempo.</li>"
       },
       "cookies": {
         "title": "Cookies y almacenamiento del navegador",

@@ -1,11 +1,17 @@
 /**
- * Asks the database for permission before each AI request and records how it ended.
- * The database counts the requests, so limits also hold for requests that arrive at the same time.
+ * Asks the database for permission before each AI request, then saves its text and charges its credits.
+ * The database does the counting, so limits and balances also hold for requests that arrive at the same time.
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { APP_DAILY_AI_LIMIT, MAX_AI_ATTEMPTS_PER_EVENT, PLAYER_AI_LIMITS } from "@/config/limits";
+import { CREDITS_PER_TEXT } from "@/config/credits";
+import {
+  APP_DAILY_AI_BUDGET_USD,
+  MAX_AI_ATTEMPTS_PER_EVENT,
+  PLAYER_HOURLY_AI_LIMIT,
+  UNKNOWN_TEXT_COST_USD,
+} from "@/config/limits";
 import type { AiUsage } from "@/lib/ai";
 import { logError } from "@/lib/log-error";
 import type { Database } from "@/types/database";
@@ -13,16 +19,16 @@ import type { Database } from "@/types/database";
 type AdminClient = SupabaseClient<Database>;
 
 const claimSchema = z.discriminatedUnion("status", [
-  z.object({ status: z.literal("granted"), claim_id: z.number() }),
-  /** The event already has its text, another request is writing it, or an allowance is used up. */
-  z.object({ status: z.enum(["saved", "busy", "limited"]) }),
+  z.object({ status: z.literal("granted"), claim_id: z.number(), credits_left: z.number() }),
+  /** The event already has its text, another request is writing it, a limit is reached, or the player cannot pay. */
+  z.object({ status: z.enum(["saved", "busy", "limited", "no_credits"]) }),
 ]);
 
 export type AiClaim = z.infer<typeof claimSchema>;
 
 interface AiClaimRequest {
   userId: string;
-  /** Null for the Cornucopia of a game that does not exist yet. */
+  /** Null for the Cornucopia of a game that does not exist yet, which is free. */
   eventId: string | null;
 }
 
@@ -31,27 +37,36 @@ export async function claimAiRequest(admin: AdminClient, { userId, eventId }: Ai
     .rpc("claim_ai_request", {
       p_user_id: userId,
       p_event_id: eventId as string, // Generated types cannot express nullable function arguments.
-      p_user_hourly: PLAYER_AI_LIMITS.hourly,
-      p_user_daily: PLAYER_AI_LIMITS.daily,
-      p_app_daily: APP_DAILY_AI_LIMIT,
+      p_credits: eventId ? CREDITS_PER_TEXT : 0,
+      p_user_hourly: PLAYER_HOURLY_AI_LIMIT,
       p_event_attempts: MAX_AI_ATTEMPTS_PER_EVENT,
+      p_app_daily_usd: APP_DAILY_AI_BUDGET_USD,
     })
     .single()
     .throwOnError();
   return claimSchema.parse(data);
 }
 
-/** Pass null as `usage` when the request failed. Never throws: the player already has a text at this point. */
-export async function finishAiRequest(admin: AdminClient, claimId: number, usage: AiUsage | null): Promise<void> {
-  const { error } = await admin
-    .from("usage_ledger")
-    .update({
-      finished_at: new Date().toISOString(),
-      outcome: usage ? "saved" : "failed",
-      model: usage?.model,
-      input_tokens: usage?.inputTokens,
-      output_tokens: usage?.outputTokens,
-    })
-    .eq("id", claimId);
-  if (error) logError("[ai-requests] Could not record how a request ended", error, { claimId });
+interface AiResult {
+  usage: AiUsage;
+  /** The story to save in the event of the claim. Leave it out when there is no event. */
+  text?: string;
+}
+
+/**
+ * Pass null when the request failed. Never throws, because the player already has a text at this point: if this fails,
+ * the event stays empty, nothing is charged, and a later view generates the text again.
+ */
+export async function finishAiRequest(admin: AdminClient, claimId: number, result: AiResult | null): Promise<void> {
+  const { error } = await admin.rpc("finish_ai_request", {
+    p_claim_id: claimId,
+    p_usage: result && {
+      model: result.usage.model,
+      input_tokens: result.usage.inputTokens,
+      output_tokens: result.usage.outputTokens,
+      cost_usd: result.usage.costUsd ?? UNKNOWN_TEXT_COST_USD,
+    },
+    p_text: (result?.text ?? null) as string, // Generated types cannot express nullable function arguments.
+  });
+  if (error) logError("[ai-requests] Could not finish a request", error, { claimId });
 }

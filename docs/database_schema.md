@@ -11,12 +11,11 @@ This document outlines the database architecture for the Hunger Games AI Simulat
 ## 1. Core Foundational Tables (Game Setup & Ownership)
 
 ### `profiles` (Extends Supabase `auth.users`)
-Stores user citizenship, token quota for AI generation, and display metadata. A trigger on `auth.users` creates the row with
-each account and refuses anonymous users, because there are no guests.
+Stores user citizenship and display metadata. A trigger on `auth.users` creates the row and the credit account with
+each user and refuses anonymous users, because there are no guests.
 - `id` (`UUID`, PK, `REFERENCES auth.users(id) ON DELETE CASCADE`)
 - `username` (`TEXT`, 3 to 30 characters, default: `"Gamemaker-"` and the start of the user id)
 - `role` (`user_role` ENUM: `'user'`, `'admin'`, default: `'user'`)
-- `tokens_balance` (`INTEGER`, default: `50`, `CHECK >= 0`)
 - `created_at` (`TIMESTAMPTZ`, default: `now()`)
 - `updated_at` (`TIMESTAMPTZ`, default: `now()`)
 
@@ -117,19 +116,43 @@ To guarantee match integrity and prevent retro-active tampering during simulatio
 
 ---
 
-## 4. Usage Ledger and Scheduled Jobs
+## 4. Credits, Usage Ledger and Scheduled Jobs
+
+### Credits
+
+One credit pays for one text that the AI wrote and the database saved (`CREDITS_PER_TEXT` in `src/config/credits.ts`).
+Built-in texts, failed requests, replays and the description of the Cornucopia are free.
+
+| Table | Contents | Readable by |
+|---|---|---|
+| `credit_plans` | Monthly credits of each plan. `free` has 100 | Signed-in users |
+| `credit_accounts` | Plan, monthly and extra balance of each user | Its owner |
+| `credit_grants` | Extra credits a user received. The unique `reference` keeps one gift or payment from counting twice | Server |
+| `ai_daily_usage` | Texts, tokens and dollars per day and model, without personal data. It is kept for good | Server |
+
+- **Balances**: monthly credits are used first and start again on the first of the month (UTC). They do not add up. Extra
+  credits do not expire. No job is needed: a balance from an older month counts as full.
+- **Paying**: `claim_ai_request()` holds the credits in the open ledger row, and `finish_ai_request()` saves the text,
+  records the cost and charges the credits in one transaction. A failed request charges nothing, and a request that never
+  reports back lets go of its credits after two minutes, so there are no refunds.
+- **Running out**: the route answers 402 and the arena pauses. When the cause is on our side (AI not available, daily
+  budget spent, hourly limit) the player gets the free built-in text instead.
+- **Giving credits**: `select public.grant_credits('<user id>', 500, 'gift:<reason and date>');` with the secret key or in
+  the SQL editor. It returns `false` when the reference was used before.
+
+### Usage ledger
 
 `usage_ledger` counts the games, AI requests and account exports of each user for the limits in `src/config/limits.ts`.
-Only the server can read or write it. The database checks every limit under a lock, so requests that arrive together
-cannot pass one:
+Only the server can read or write it. The database checks every limit of a player under a lock, so requests that arrive
+together cannot pass one. The daily budget counts finished requests, so those running at that moment can pass it slightly:
 
 | Function | Called | What it decides |
 |---|---|---|
 | `check_game_limits()` | Before the AI request for a new game, and again inside `create_game()` | Games per day, stored games |
-| `claim_ai_request()` | Before every AI request | Per player, per event, whole app |
+| `claim_ai_request()` | Before every AI request | Requests per player and hour, tries per event and day, dollars per day for the whole app, credits |
 | `claim_account_export()` | Before every export | Exports per day |
 
-`get_account_records()` returns the sign-ins and usage records of one user for the export.
+`get_account_records()` returns the sign-ins, usage records and credits of one user for the export.
 
 Scheduled jobs:
 
@@ -150,7 +173,8 @@ All tables enforce Row-Level Security, and visitors have only the rights they ne
    They may also change the title, favourite, archive and trash fields of a game and delete it from the trash.
 3. **Writes**: the server checks the user, then calls database functions that only the secret key may run. Refusals use
    `PTxxx` error codes, which the app turns into HTTP status codes.
-4. **Usage ledger**: no policy, so visitors cannot see it.
+4. **Credits**: users read their own account through `get_my_credits()` and can change nothing. The usage ledger, the
+   received credits and the daily costs have no policy, so visitors cannot see them.
 5. **New tables**: an event trigger turns on Row-Level Security, and creating the table fails when that is not possible.
 6. **Performance**: policies use `(select auth.uid())`, foreign keys are indexed, and policies of child tables compare
    `game_id` with one list of the user's games, which can use the index.

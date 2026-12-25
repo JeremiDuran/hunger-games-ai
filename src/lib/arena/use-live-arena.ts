@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Tables } from "@/types/database";
 import { GamePacing } from "@/types/setup";
+import { useAuth } from "@/lib/auth/auth-context";
 import { fetchGame, type GameData } from "./fetch-game";
 import { getAdjacentPhases } from "./phase-navigation";
 
@@ -15,8 +16,11 @@ export type GameEventDbRow = Tables<"game_phase_events">;
 
 export interface EventNarrativeState {
   text: string;
-  /** "interrupted": the connection broke off, so the text on screen is not the whole story. */
-  status: "idle" | "generating" | "streaming" | "complete" | "interrupted" | "error";
+  /**
+   * "interrupted": the connection broke off, so the text on screen is not the whole story.
+   * "paused": the player has no credits left. The game waits here until there are new ones.
+   */
+  status: "idle" | "generating" | "streaming" | "complete" | "interrupted" | "paused" | "error";
   /** False for the built-in text that the server sends when the AI cannot write one. */
   isAi: boolean;
 }
@@ -34,6 +38,7 @@ interface LiveArenaOptions {
 }
 
 export function useLiveArena({ gameId, initialPhaseId, isReplay }: LiveArenaOptions) {
+  const { showCreditsLeft } = useAuth();
   const [isLoading, setIsLoading] = useState(true);
   const [hasLoadError, setHasLoadError] = useState(false);
 
@@ -150,6 +155,10 @@ export function useLiveArena({ gameId, initialPhaseId, isReplay }: LiveArenaOpti
           await new Promise((resolve) => setTimeout(resolve, BUSY_RETRY_MS));
           res = await request();
         }
+        if (res.status === 402) {
+          showNarrative("", "paused");
+          return;
+        }
         if (!res.ok || !res.body) {
           throw new Error(`Narrative API failed with status ${res.status}`);
         }
@@ -163,6 +172,9 @@ export function useLiveArena({ gameId, initialPhaseId, isReplay }: LiveArenaOpti
         }
 
         showNarrative(text.trim(), "complete");
+        // Only a text that the AI wrote just now has this header, and it is charged once it is complete.
+        const creditsLeft = res.headers.get("X-Credits-Left");
+        if (creditsLeft) showCreditsLeft(Number(creditsLeft));
       } catch (err) {
         console.error("[useLiveArena] Narrative generation failed:", err);
         // Keep text that already streamed on screen. It is not saved, so a later view can retry the AI.
@@ -172,7 +184,7 @@ export function useLiveArena({ gameId, initialPhaseId, isReplay }: LiveArenaOpti
         generatingEventIdRef.current = null;
       }
     },
-    [gameId, pacing]
+    [gameId, pacing, showCreditsLeft]
   );
 
   // 3. Auto-kickoff narrative for active live event if missing
@@ -214,6 +226,10 @@ export function useLiveArena({ gameId, initialPhaseId, isReplay }: LiveArenaOpti
     selectedPhaseEvents.length > 0 &&
     currentEventIndex >= selectedPhaseEvents.length - 1 &&
     isCurrentEventComplete;
+
+  const handleRetryNarrative = useCallback(() => {
+    if (currentEvent) streamEventNarrative(currentEvent);
+  }, [currentEvent, streamEventNarrative]);
 
   // 4. Step to Next Event
   const handleNextEvent = useCallback(() => {
@@ -291,6 +307,7 @@ export function useLiveArena({ gameId, initialPhaseId, isReplay }: LiveArenaOpti
     hasAdvanceError,
     canGoPrevPhase: previousPhaseId !== null,
     canGoNextPhase: nextPhaseId !== null,
+    handleRetryNarrative,
     handleNextEvent,
     handleAdvanceSimulation,
     handlePrevPhase,

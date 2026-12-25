@@ -3,6 +3,7 @@ import { ArrowLeft, Download } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { SiteLayout } from "@/components/layout/SiteLayout";
 import { ChangePasswordForm } from "@/components/profile/ChangePasswordForm";
+import { CreditsSection } from "@/components/profile/CreditsSection";
 import { DeleteAccountSection } from "@/components/profile/DeleteAccountSection";
 import { ProfileSection } from "@/components/profile/ProfileSection";
 import { buttonVariants } from "@/components/ui/button";
@@ -46,6 +47,8 @@ export default async function ProfilePage() {
             <dd className="break-all">{user.email}</dd>
           </dl>
         </ProfileSection>
+
+        <CreditsSection credits={viewer?.credits ?? null} />
 
         <ProfileSection title={t("password.title")} description={t("password.description")}>
           <ChangePasswordForm asksCurrentPassword={!isRecovering} />

@@ -2,8 +2,9 @@
 
 import React from "react";
 import { Link } from "@/i18n/navigation";
-import { Shield, Sun, Moon, UtensilsCrossed, Flame, Zap, ArrowLeft } from "lucide-react";
+import { Coins, Sun, Moon, UtensilsCrossed, Flame, ArrowLeft } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useAuth } from "@/lib/auth/auth-context";
 
 interface LiveArenaHeaderProps {
   simulationTitle: string;
@@ -21,6 +22,8 @@ export function LiveArenaHeader({
   status,
 }: LiveArenaHeaderProps) {
   const t = useTranslations("arena.header");
+  const tCommon = useTranslations("common");
+  const { viewer } = useAuth();
 
   const getPhaseBadge = (type: string) => {
     switch (type.toLowerCase()) {
@@ -84,8 +87,15 @@ export function LiveArenaHeader({
           </div>
         </div>
 
-        {/* Right Column: Day Number + Phase Badge */}
-        <div className="flex items-center gap-2.5 self-end sm:self-auto">
+        {/* Right Column: Credits + Day Number + Phase Badge */}
+        <div className="flex flex-wrap items-center justify-end gap-2.5 self-end sm:self-auto">
+          {viewer?.credits && (
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 clip-chamfer-xs bg-background/90 border border-border text-foreground font-mono font-bold text-xs sm:text-sm">
+              <Coins className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+              {tCommon("credits", { count: viewer.credits.available })}
+            </div>
+          )}
+
           {/* Day Number Pill */}
           <div className="px-3 py-1 clip-chamfer-xs bg-background/90 border border-border text-foreground font-mono font-bold text-xs sm:text-sm tracking-wider uppercase">
             {t("day", { day: dayNumber })}

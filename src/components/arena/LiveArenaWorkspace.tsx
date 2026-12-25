@@ -49,6 +49,7 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId, isReplay }: LiveAre
     hasAdvanceError,
     canGoPrevPhase,
     canGoNextPhase,
+    handleRetryNarrative,
     handleNextEvent,
     handleAdvanceSimulation,
     handlePrevPhase,
@@ -222,6 +223,7 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId, isReplay }: LiveAre
                   narrative={narrative}
                   pacing={pacing}
                   isCurrentEvent={isCurrent}
+                  onRetry={handleRetryNarrative}
                 />
               );
             })}

@@ -10,7 +10,8 @@
     "close": "Close",
     "or": "or",
     "save": "Save",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "credits": "{count, plural, one {# credit} other {# credits}}"
   },
   "a11y": {
     "skipToContent": "Skip to main content",
@@ -142,7 +143,6 @@
       "signIn": "Sign In",
       "roleAdmin": "Head Gamemaker",
       "roleCitizen": "Capitol Citizen",
-      "tokens": "{count} Tokens",
       "dossier": "Gamemaker Dossier",
       "archives": "Capitol Archives",
       "logout": "Log Out",
@@ -156,7 +156,6 @@
     "roleAdmin": "Head Gamemaker Clearance",
     "roleCitizen": "Capitol Citizen Clearance",
     "verifiedBadge": "Verified Citizen Clearance",
-    "tokensAvailable": "{count} Simulation Tokens",
     "actions": {
       "newGameTitle": "Initialize Simulation",
       "newGameDesc": "Configure arena biomes, tribute rosters, hazards, and combat directives for a new procedural simulation.",
@@ -165,7 +164,7 @@
       "archivesDesc": "Access stored matches, phase chronicles, victor records, and narrative transcripts.",
       "archivesCta": "VIEW ARCHIVES →",
       "terminalTitle": "Terminal Settings",
-      "terminalDesc": "Inspect profile parameters, security credentials, and manage Capitol token allocations.",
+      "terminalDesc": "Inspect profile parameters, security credentials, and see your credits.",
       "terminalCta": "MANAGE TERMINAL →"
     },
     "continue": {
@@ -454,6 +453,12 @@
       "launchingProgress": "DEPLOYING ARENA PODS & CALIBRATING SIMULATION...",
       "launchError": "The game could not be created. Please try again.",
       "limitReached": "You have created the most games allowed in 24 hours. Please try again later.",
+      "noCredits": "You have no credits left to start a game. You can see in your profile when you get new ones.",
+      "credits": {
+        "estimate": "A game of this size usually uses about {usual} credits, and rarely more than {high}.",
+        "available": "You have {count, plural, one {# credit} other {# credits}}.",
+        "mayPause": "If they run out, the game pauses until you get new ones on {date}."
+      },
       "storageFull": "You have reached the most games you can keep. Delete some from your archive, including the trash, and try again.",
       "returnLobbyCta": "Return to Gamemaker Hub",
       "compactDossierTooltip": "District {district} • {name}",
@@ -545,6 +550,11 @@
     },
     "aiNotice": "Automatically generated text (AI)",
     "builtInNotice": "Built-in text. The AI storyteller is not available right now.",
+    "creditsPause": {
+      "title": "Game paused: you have no credits left",
+      "body": "Each story text that the AI writes costs one credit. Your game is saved and continues here as soon as you have new credits.",
+      "renewal": "You get {count} new ones on {date}."
+    },
     "interruptedNotice": "The connection broke off, so this story is incomplete. Open the game again to get the full text."
   },
   "gamehub": {
@@ -925,6 +935,16 @@
       "username": "Username",
       "email": "Email"
     },
+    "credits": {
+      "title": "Credits",
+      "description": "Each story text that the AI writes costs one credit. Built-in texts and reading a story again are free.",
+      "monthly": "Left this month",
+      "monthlyValue": "{count} of {allowance}",
+      "renewal": "New monthly credits on",
+      "extra": "Extra credits",
+      "extraValue": "{count}, which do not expire",
+      "loadError": "Your credits could not be loaded. Nothing was lost."
+    },
     "password": {
       "title": "Change passphrase",
       "description": "Your other devices will be signed out.",
@@ -934,7 +954,7 @@
     },
     "export": {
       "title": "Download my data",
-      "description": "One JSON file with your account, sign-ins, presets and games, including the games in the trash. Up to {limit} times a day.",
+      "description": "One JSON file with your account, credits, sign-ins, presets and games, including the games in the trash. Up to {limit} times a day.",
       "cta": "Download my data"
     },
     "delete": {
@@ -965,7 +985,7 @@
       },
       "data": {
         "title": "What we store",
-        "body": "<li>Your account: your email address, your username and a scrambled form of your passphrase, which cannot be turned back into it.</li><li>In your games: the names, descriptions, image addresses and arena texts you type, and what happens in the game.</li><li>For security: your IP address, your browser type, the times you sign in, and how many games, texts and downloads you ask for.</li>"
+        "body": "<li>Your account: your email address, your username and a scrambled form of your passphrase, which cannot be turned back into it.</li><li>In your games: the names, descriptions, image addresses and arena texts you type, and what happens in the game.</li><li>Your credits: how many you have and which extra credits you received.</li><li>For security: your IP address, your browser type, the times you sign in, and how many games, texts and downloads you ask for.</li>"
       },
       "realPeople": {
         "title": "Do not enter real people",
@@ -985,7 +1005,7 @@
       },
       "retention": {
         "title": "How long we keep it",
-        "body": "<li>Account and games: until you delete them.</li><li>Games in the trash: {trashDays} days.</li><li>Records of the games, texts and downloads you ask for: {usageDays} days.</li><li>Records of your sign-ins, with IP address and browser type: until you sign out, or {sessionDays} days after your last visit.</li><li>Backups can keep deleted data for a short time longer.</li>"
+        "body": "<li>Account, credits and games: until you delete them.</li><li>Games in the trash: {trashDays} days.</li><li>Records of the games, texts and downloads you ask for: {usageDays} days.</li><li>Records of your sign-ins, with IP address and browser type: until you sign out, or {sessionDays} days after your last visit.</li><li>Backups can keep deleted data for a short time longer.</li>"
       },
       "cookies": {
         "title": "Cookies and browser storage",

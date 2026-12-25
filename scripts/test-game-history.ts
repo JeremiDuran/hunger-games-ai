@@ -10,7 +10,7 @@
 import assert from "node:assert/strict";
 import { GAME_LIMITS } from "../src/config/limits";
 import { advanceAndSavePhase, createAndSaveGame, GameWriteError, runPhase } from "../src/lib/persistence/game-writes";
-import { loadEventNarrative, saveNarrative } from "../src/lib/persistence/narratives";
+import { loadEventNarrative } from "../src/lib/persistence/narratives";
 import { DEFAULT_RULES_STATE } from "../src/lib/schemas/setup";
 import { savedGameToSetupDraft } from "../src/lib/setup/from-saved-game";
 import type { ArenaSetupState } from "../src/types/setup";
@@ -169,12 +169,6 @@ async function checkLockdown(userId: string, gameId: string) {
     await deleteTestUser(admin, strangerId);
   }
 
-  const ref = { gameId, eventId: event.id };
-  await saveNarrative(admin, ref, { text: "First text.", model: "test" });
-  await saveNarrative(admin, ref, { text: "Second text.", model: "test" });
-  const [saved] = await loadPhaseEvents(player, phases[0].id);
-  assert.equal(saved.narrative_text, "First text.");
-  pass("the server saves a narrative once and never overwrites it");
 }
 
 /** A trashed game cannot be played or narrated until it is restored. */

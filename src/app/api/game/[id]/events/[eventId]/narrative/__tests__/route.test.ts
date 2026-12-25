@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FALLBACK_OPENROUTER_MODEL } from "@/lib/ai";
 import { claimAiRequest, finishAiRequest } from "@/lib/persistence/ai-requests";
-import { loadEventNarrative, saveNarrative } from "@/lib/persistence/narratives";
+import { loadEventNarrative } from "@/lib/persistence/narratives";
 import { narrativeRequestSchema } from "@/lib/schemas/narrative";
 import { verifySession, type CurrentUser } from "@/lib/dal/session";
 import { TEST_USER } from "@/test/users";
@@ -17,7 +17,7 @@ vi.mock("next/server", async (importOriginal) => ({
   after: (task: () => Promise<void>) => void task(),
 }));
 vi.mock("@/lib/persistence/ai-requests", () => ({ claimAiRequest: vi.fn(), finishAiRequest: vi.fn() }));
-vi.mock("@/lib/persistence/narratives", () => ({ loadEventNarrative: vi.fn(), saveNarrative: vi.fn() }));
+vi.mock("@/lib/persistence/narratives", () => ({ loadEventNarrative: vi.fn() }));
 
 const GAME_ID = "a1b2c3d4-e5f6-4a1b-8c2d-3e4f5a6b7c8d";
 const EVENT_ID = "b1b2c3d4-e5f6-4a1b-8c2d-3e4f5a6b7c8d";
@@ -45,7 +45,7 @@ describe("POST /api/game/[id]/events/[eventId]/narrative", () => {
     delete process.env.OPENROUTER_API_KEY;
     signIn(TEST_USER);
     vi.mocked(loadEventNarrative).mockResolvedValue({ savedText: "", request });
-    vi.mocked(claimAiRequest).mockResolvedValue({ status: "granted", claim_id: 7 });
+    vi.mocked(claimAiRequest).mockResolvedValue({ status: "granted", claim_id: 7, credits_left: 41 });
   });
 
   afterEach(() => {
@@ -86,7 +86,6 @@ describe("POST /api/game/[id]/events/[eventId]/narrative", () => {
     const res = await post();
     expect(res.headers.get("X-Narrative-Source")).toBe("fallback-no-key");
     expect(await res.text()).toContain("Rue");
-    expect(saveNarrative).not.toHaveBeenCalled();
     expect(claimAiRequest).not.toHaveBeenCalled();
   });
 
@@ -116,30 +115,28 @@ describe("POST /api/game/[id]/events/[eventId]/narrative", () => {
       vi.unstubAllGlobals();
     });
 
-    it("streams the complete model text and saves it once", async () => {
+    it("streams the complete model text, saves it once and says how many credits are left", async () => {
       fetchMock.mockResolvedValue(sseResponse([textChunk("Rue climbs "), textChunk("higher.", "stop")]));
 
       const res = await post();
 
       expect(res.headers.get("X-Narrative-Source")).toBe("openrouter");
+      expect(res.headers.get("X-Credits-Left")).toBe("41");
       expect(await res.text()).toBe("Rue climbs higher.");
-      expect(saveNarrative).toHaveBeenCalledExactlyOnceWith(
-        "admin-client",
-        { gameId: GAME_ID, eventId: EVENT_ID },
-        { text: "Rue climbs higher.", model: "test/free-model" }
-      );
-      expect(finishAiRequest).toHaveBeenCalledExactlyOnceWith(
-        "admin-client",
-        7,
-        expect.objectContaining({ model: "test/free-model" })
-      );
+      expect(finishAiRequest).toHaveBeenCalledExactlyOnceWith("admin-client", 7, {
+        text: "Rue climbs higher.",
+        usage: expect.objectContaining({ model: "test/free-model" }),
+      });
     });
 
-    it("still delivers the text when saving it fails", async () => {
-      fetchMock.mockResolvedValue(sseResponse([textChunk("Rue climbs.", "stop")]));
-      vi.mocked(saveNarrative).mockRejectedValueOnce(new Error("database down"));
+    it("pauses the game instead of serving the built-in text when the player has no credits", async () => {
+      vi.mocked(claimAiRequest).mockResolvedValue({ status: "no_credits" });
 
-      expect(await (await post()).text()).toBe("Rue climbs.");
+      const res = await post();
+
+      expect(res.status).toBe(402);
+      expect(await res.json()).toEqual({ error: "insufficient_credits" });
+      expect(fetchMock).not.toHaveBeenCalled();
     });
 
     it("returns saved text without calling the model again", async () => {
@@ -183,9 +180,12 @@ describe("POST /api/game/[id]/events/[eventId]/narrative", () => {
       await push(textChunk("Nobody looks up.", "stop"));
       await provider.close();
 
-      await vi.waitFor(() => expect(finishAiRequest).toHaveBeenCalled());
-      expect(vi.mocked(saveNarrative).mock.calls[0][2].text).toBe(
-        "Rue climbs higher into the branches and waits for the light. Nobody looks up."
+      await vi.waitFor(() =>
+        expect(finishAiRequest).toHaveBeenCalledExactlyOnceWith(
+          "admin-client",
+          7,
+          expect.objectContaining({ text: "Rue climbs higher into the branches and waits for the light. Nobody looks up." })
+        )
       );
     });
 
@@ -209,7 +209,6 @@ describe("POST /api/game/[id]/events/[eventId]/narrative", () => {
 
       expect(res.headers.get("X-Narrative-Source")).toBe("fallback-error");
       expect(await res.text()).not.toBe(content);
-      expect(saveNarrative).not.toHaveBeenCalled();
       expect(finishAiRequest).toHaveBeenCalledExactlyOnceWith("admin-client", 7, null);
     });
 
@@ -224,7 +223,7 @@ describe("POST /api/game/[id]/events/[eventId]/narrative", () => {
     it("does not save a text whose connection ended without a reason", async () => {
       fetchMock.mockResolvedValue(sseResponse([textChunk("Rue climbs higher into the branches and waits for the light. Then she")]));
       await expect((await post()).text()).rejects.toThrow();
-      expect(saveNarrative).not.toHaveBeenCalled();
+      expect(finishAiRequest).toHaveBeenCalledExactlyOnceWith("admin-client", 7, null);
     });
 
     it("asks only once when the provider says there were too many requests", async () => {
@@ -237,7 +236,7 @@ describe("POST /api/game/[id]/events/[eventId]/narrative", () => {
       fetchMock.mockResolvedValue(sseResponse(Array.from({ length: 40 }, () => textChunk("Rue climbs higher and higher into the tree. "))));
 
       await expect((await post()).text()).rejects.toThrow();
-      expect(saveNarrative).not.toHaveBeenCalled();
+      expect(finishAiRequest).toHaveBeenCalledExactlyOnceWith("admin-client", 7, null);
     });
 
     it("never logs the prompt when the provider refuses it", async () => {
@@ -270,10 +269,8 @@ describe("POST /api/game/[id]/events/[eventId]/narrative", () => {
       await (await post()).text();
 
       expect(finishAiRequest).toHaveBeenCalledExactlyOnceWith("admin-client", 7, {
-        model: "test/free-model",
-        inputTokens: 600,
-        outputTokens: 80,
-        costUsd: 0.00006,
+        text: "Rue climbs.",
+        usage: { model: "test/free-model", inputTokens: 600, outputTokens: 80, costUsd: 0.00006 },
       });
     });
 
@@ -295,7 +292,7 @@ describe("POST /api/game/[id]/events/[eventId]/narrative", () => {
 
       expect(res.headers.get("X-Narrative-Source")).toBe("fallback-error");
       expect(await res.text()).toContain("Rue");
-      expect(saveNarrative).not.toHaveBeenCalled();
+      expect(finishAiRequest).toHaveBeenCalledExactlyOnceWith("admin-client", 7, null);
     });
 
     it("retries once when the provider times out before sending text", async () => {
@@ -329,7 +326,7 @@ describe("POST /api/game/[id]/events/[eventId]/narrative", () => {
 
       expect(res.headers.get("X-Narrative-Source")).toBe("fallback-error");
       expect(await res.text()).toContain("Rue");
-      expect(saveNarrative).not.toHaveBeenCalled();
+      expect(finishAiRequest).toHaveBeenCalledExactlyOnceWith("admin-client", 7, null);
     });
 
     it("serves the fallback when the model never sends any output", async () => {
@@ -360,7 +357,7 @@ describe("POST /api/game/[id]/events/[eventId]/narrative", () => {
       const res = await post();
 
       await expect(res.text()).rejects.toThrow();
-      expect(saveNarrative).not.toHaveBeenCalled();
+      expect(finishAiRequest).toHaveBeenCalledExactlyOnceWith("admin-client", 7, null);
     });
   });
 });
