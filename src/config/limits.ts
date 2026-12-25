@@ -11,7 +11,7 @@ export const GAME_LIMITS: GameLimits = { maxDaily: 20, maxStored: 100 };
 /** How many AI requests one player may make. The database enforces these numbers in `claim_ai_request`. */
 export const PLAYER_AI_LIMITS = { hourly: 150, daily: 400 };
 
-/** All players together. OpenRouter itself allows 1000 requests a day to free models, or 50 without purchased credits. */
+/** All players together: the brake on the daily OpenRouter bill. */
 export const APP_DAILY_AI_LIMIT = 1000;
 /** After this many failed tries an event keeps its built-in text. */
 export const MAX_AI_ATTEMPTS_PER_EVENT = 3;

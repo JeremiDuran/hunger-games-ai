@@ -16,8 +16,7 @@ process.loadEnvFile(".env.local");
 export type DbClient = SupabaseClient<Database>;
 
 const DEV_PROJECT_REF = "nrnwjtwnqfxlzrgjpzaf";
-// Narrate a few events at once, but stay under OpenRouter's 20 requests/minute limit for free models.
-const NARRATIVE_CONCURRENCY = 4;
+const NARRATIVE_CONCURRENCY = 8;
 const CLIENT_OPTIONS = { auth: { persistSession: false, autoRefreshToken: false } };
 
 function requireEnv(name: string): string {
@@ -148,6 +147,19 @@ export async function narrateEvent(admin: DbClient, event: Tables<"game_phase_ev
   const source = result.isFallback ? `${result.modelId}, not saved` : result.modelId;
   console.log(`   [#${event.event_order} ${event.event_category} | ${source}] ${result.text}`);
   return result;
+}
+
+/** One line with what the texts cost. Tokens and dollars come from OpenRouter. */
+export function describeNarrativeCost(results: Awaited<ReturnType<typeof narrateEvent>>[]): string {
+  const usages = results.flatMap(({ usage }) => usage ?? []);
+  const total = (key: "inputTokens" | "outputTokens" | "costUsd") =>
+    usages.reduce((sum, usage) => sum + (usage[key] ?? 0), 0);
+  const models = [...new Set(usages.map(({ model }) => model))].join(", ") || "no model";
+  const cost = total("costUsd");
+  return (
+    `AI cost: $${cost.toFixed(6)} for ${usages.length} texts ($${(cost / Math.max(usages.length, 1)).toFixed(6)} each), ` +
+    `${total("inputTokens")} tokens in, ${total("outputTokens")} out, ${models}`
+  );
 }
 
 /** Narrates every event of a phase, a few at a time. */

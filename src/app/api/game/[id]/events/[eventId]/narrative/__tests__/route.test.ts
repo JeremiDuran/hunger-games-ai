@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FALLBACK_OPENROUTER_MODEL } from "@/lib/ai";
 import { claimAiRequest, finishAiRequest } from "@/lib/persistence/ai-requests";
 import { loadEventNarrative, saveNarrative } from "@/lib/persistence/narratives";
 import { narrativeRequestSchema } from "@/lib/schemas/narrative";
@@ -250,19 +251,29 @@ describe("POST /api/game/[id]/events/[eventId]/narrative", () => {
       expect(logged).not.toContain("Rue");
     });
 
-    it.each([
-      ["production", "deny"],
-      ["development", "allow"],
-    ])("in %s tells OpenRouter to %s data collection", async (environment, dataCollection) => {
-      vi.stubEnv("NODE_ENV", environment);
+    it("only allows providers that keep nothing, and limits what a text may cost", async () => {
       fetchMock.mockResolvedValue(sseResponse([textChunk("Rue climbs.", "stop")]));
 
       await (await post()).text();
-      vi.unstubAllEnvs();
 
       expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toMatchObject({
         max_tokens: 500,
-        provider: { data_collection: dataCollection },
+        models: [FALLBACK_OPENROUTER_MODEL],
+        provider: { data_collection: "deny", zdr: true, max_price: { prompt: 0.3, completion: 1 } },
+      });
+    });
+
+    it("passes on what OpenRouter charged", async () => {
+      const usage = { prompt_tokens: 600, completion_tokens: 80, total_tokens: 680, cost: 0.00006 };
+      fetchMock.mockResolvedValue(sseResponse([{ ...textChunk("Rue climbs.", "stop"), usage }]));
+
+      await (await post()).text();
+
+      expect(finishAiRequest).toHaveBeenCalledExactlyOnceWith("admin-client", 7, {
+        model: "test/free-model",
+        inputTokens: 600,
+        outputTokens: 80,
+        costUsd: 0.00006,
       });
     });
 

@@ -17,13 +17,18 @@ import { FALLEN_ANTHEM_RULE } from "./engine/constants";
 // 1. Constants & Model Configuration
 // ==========================================
 
-// Temporary choice: OpenRouter's router picks one of the currently available free models per request.
-export const DEFAULT_OPENROUTER_MODEL = "openrouter/free";
+// Creative, follows the event faithfully, does not need reasoning and has dozens of providers that keep nothing.
+export const DEFAULT_OPENROUTER_MODEL = "deepseek/deepseek-v4.1-flash-1214";
+// Another company's model, which OpenRouter asks when every provider of the default model fails.
+export const FALLBACK_OPENROUTER_MODEL = "google/gemma-4-31b-it";
 
-// Total budget for a non-streaming narrative, retry included. Generous because free models are often slow.
+// Dollars per million tokens. Providers ask very different prices for the same model, so this caps what a text costs.
+const MAX_TOKEN_PRICE = { prompt: 0.3, completion: 1 } as const;
+
+// Total budget for a non-streaming narrative, retry included.
 const NARRATIVE_TIMEOUT_MS = 45_000;
 
-// Streaming limits: free models sometimes accept a request and then never send anything.
+// Streaming limits: a provider sometimes accepts a request and then never sends anything.
 const NARRATIVE_STREAM_TIMEOUT = {
   totalMs: NARRATIVE_TIMEOUT_MS,
   firstChunkMs: 20_000,
@@ -39,7 +44,7 @@ const MAX_HTTP_RETRIES = 0;
 const NARRATIVE_LIMITS = { tokens: 500, characters: 1200 } as const;
 const CORNUCOPIA_LIMITS = { tokens: 300, characters: 500 } as const;
 
-// Enough text to recognise the answer of a safety classifier, which the free router sometimes picks.
+// Enough text to recognise a refusal or the answer of a safety classifier before the player sees it.
 const HELD_BACK_CHARACTERS = 40;
 
 export const NARRATIVE_SYSTEM_PROMPTS = {
@@ -136,14 +141,18 @@ export function getStorytellingModel(
     ? process.env.OPENROUTER_MODELS.split(",").map((s) => s.trim())
     : undefined;
 
-  const candidateModels = options?.models || envModels;
+  // A model that was chosen on purpose gets no fallback, so a test never measures another model.
+  const candidateModels =
+    options?.models || envModels || (selectedSlug === DEFAULT_OPENROUTER_MODEL ? [FALLBACK_OPENROUTER_MODEL] : undefined);
 
   const settings: OpenRouterChatSettings = {
     // Narration is short prose for a pre-computed event. Hidden reasoning only adds latency and tokens.
     reasoning: { effort: "none" },
     provider: {
-      // Most free models keep what they receive. That is fine for development, but not for what real players write.
-      data_collection: process.env.NODE_ENV === "production" ? "deny" : "allow",
+      // Players write parts of the prompt, so only providers that keep nothing may receive it.
+      data_collection: "deny",
+      zdr: true,
+      max_price: MAX_TOKEN_PRICE,
       ...(ignoreProviders.length > 0 && { ignore: ignoreProviders }),
     },
   };
@@ -389,6 +398,14 @@ export interface AiUsage {
   model: string;
   inputTokens?: number;
   outputTokens?: number;
+  /** What OpenRouter charged, in dollars. */
+  costUsd?: number;
+}
+
+const openRouterMetadataSchema = z.object({ openrouter: z.object({ usage: z.object({ cost: z.number() }) }) });
+
+function readCostUsd(providerMetadata: unknown): number | undefined {
+  return openRouterMetadataSchema.safeParse(providerMetadata).data?.openrouter.usage.cost;
 }
 
 export interface NarrativeGenerationResult {
@@ -396,6 +413,8 @@ export interface NarrativeGenerationResult {
   /** True when `text` is the built-in template. Do not persist it, so the event can be narrated later. */
   isFallback: boolean;
   modelId: string;
+  /** Undefined for the built-in template, also when a failed request was charged. */
+  usage?: AiUsage;
 }
 
 /** Its message never contains text from the provider or from a player, so it is safe to log. */
@@ -522,6 +541,7 @@ async function* streamNarrativeAttempt(
         model: part.response.modelId,
         inputTokens: part.usage.inputTokens,
         outputTokens: part.usage.outputTokens,
+        costUsd: readCostUsd(part.providerMetadata),
       };
     }
     if (part.type !== "text-delta") continue;
@@ -552,7 +572,7 @@ export async function generateNarrativeWithMetadata(
     const deltas = streamNarrative(request, options);
     let text = "";
     for (let next = await deltas.next(); ; next = await deltas.next()) {
-      if (next.done) return { text: text.trim(), isFallback: false, modelId: next.value.model };
+      if (next.done) return { text: text.trim(), isFallback: false, modelId: next.value.model, usage: next.value };
       text += next.value;
     }
   } catch (error) {
@@ -646,6 +666,7 @@ Describe the Cornucopia structure and opening launch ring for this arena.`,
       model: result.finalStep.response.modelId,
       inputTokens: result.usage.inputTokens,
       outputTokens: result.usage.outputTokens,
+      costUsd: readCostUsd(result.finalStep.providerMetadata),
     },
   };
 }
