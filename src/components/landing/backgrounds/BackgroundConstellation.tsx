@@ -9,44 +9,59 @@ if (typeof window !== "undefined") {
   gsap.registerPlugin(useGSAP);
 }
 
-// 12 Panem District Nodes distributed across full widescreen 1600x900 viewport
-const DISTRICT_NODES = [
-  { id: "D1", x: 440, y: 180, label: "01 Luxury" },
-  { id: "D2", x: 760, y: 120, label: "02 Masonry" },
-  { id: "D3", x: 1120, y: 190, label: "03 Technology" },
-  { id: "D4", x: 1420, y: 360, label: "04 Fishing" },
-  { id: "D5", x: 1280, y: 640, label: "05 Power" },
-  { id: "D6", x: 1040, y: 780, label: "06 Transport" },
-  { id: "D7", x: 680, y: 820, label: "07 Lumber" },
-  { id: "D8", x: 340, y: 720, label: "08 Textiles" },
-  { id: "D9", x: 180, y: 480, label: "09 Grain" },
-  { id: "D10", x: 480, y: 420, label: "10 Livestock" },
-  { id: "D11", x: 920, y: 460, label: "11 Agriculture" },
-  { id: "D12", x: 720, y: 600, label: "12 Mining" },
-  { id: "CAP", x: 800, y: 340, label: "THE CAPITOL" },
-];
+// Panem map positions, stretched horizontally to fill the 1600x900 viewBox.
+// Each point lies inside its district's territory, offset from the centre where
+// a border line would otherwise run through a neighbouring point.
+const PANEM_NODES = {
+  CAP: { x: 456, y: 444 },
+  D1: { x: 402, y: 325 },
+  D2: { x: 597, y: 545 },
+  D3: { x: 1031, y: 203 },
+  D4: { x: 180, y: 370 },
+  D5: { x: 994, y: 441 },
+  D6: { x: 380, y: 629 },
+  D7: { x: 386, y: 110 },
+  D8: { x: 1184, y: 569 },
+  D9: { x: 744, y: 389 },
+  D10: { x: 625, y: 800 },
+  D11: { x: 859, y: 706 },
+  D12: { x: 1417, y: 588 },
+  D13: { x: 1423, y: 143 },
+};
 
-// Constellation connecting line definitions between nodes
-const CONSTELLATION_EDGES = [
+type PanemNodeId = keyof typeof PANEM_NODES;
+
+// One edge per shared land border on the map
+const PANEM_BORDERS: [PanemNodeId, PanemNodeId][] = [
   ["CAP", "D1"],
   ["CAP", "D2"],
-  ["CAP", "D3"],
-  ["CAP", "D11"],
-  ["CAP", "D10"],
-  ["D1", "D2"],
-  ["D2", "D3"],
-  ["D3", "D4"],
-  ["D4", "D5"],
-  ["D5", "D6"],
-  ["D6", "D7"],
-  ["D7", "D8"],
-  ["D8", "D9"],
-  ["D9", "D10"],
-  ["D10", "D1"],
+  ["CAP", "D6"],
+  ["CAP", "D9"],
+  ["D1", "D4"],
+  ["D1", "D6"],
+  ["D1", "D7"],
+  ["D1", "D9"],
+  ["D2", "D6"],
+  ["D2", "D9"],
+  ["D2", "D10"],
+  ["D2", "D11"],
+  ["D3", "D5"],
+  ["D3", "D13"],
+  ["D4", "D6"],
+  ["D4", "D7"],
+  ["D5", "D8"],
+  ["D5", "D9"],
+  ["D5", "D11"],
+  ["D5", "D12"],
+  ["D5", "D13"],
+  ["D6", "D10"],
+  ["D7", "D9"],
+  ["D8", "D11"],
+  ["D8", "D12"],
+  ["D9", "D11"],
+  ["D10", "D11"],
   ["D11", "D12"],
-  ["D12", "D6"],
-  ["D12", "D7"],
-  ["D11", "D5"],
+  ["D12", "D13"],
 ];
 
 export function BackgroundConstellation() {
@@ -123,14 +138,13 @@ export function BackgroundConstellation() {
           className="w-full h-full"
         >
           {/* Constellation Connecting Lines */}
-          {CONSTELLATION_EDGES.map(([fromId, toId], idx) => {
-            const fromNode = DISTRICT_NODES.find((n) => n.id === fromId);
-            const toNode = DISTRICT_NODES.find((n) => n.id === toId);
-            if (!fromNode || !toNode) return null;
+          {PANEM_BORDERS.map(([fromId, toId]) => {
+            const fromNode = PANEM_NODES[fromId];
+            const toNode = PANEM_NODES[toId];
 
             return (
               <line
-                key={`edge-${idx}`}
+                key={`${fromId}-${toId}`}
                 x1={fromNode.x}
                 y1={fromNode.y}
                 x2={toNode.x}
@@ -170,10 +184,10 @@ export function BackgroundConstellation() {
           ))}
 
           {/* Star Nodes */}
-          {DISTRICT_NODES.map((node) => {
-            const isCapitol = node.id === "CAP";
+          {Object.entries(PANEM_NODES).map(([id, node]) => {
+            const isCapitol = id === "CAP";
             return (
-              <g key={node.id}>
+              <g key={id}>
                 {/* Outer Glow Halo */}
                 <circle
                   cx={node.x}
@@ -201,7 +215,7 @@ export function BackgroundConstellation() {
                   letterSpacing="1.5px"
                   className="opacity-60"
                 >
-                  {node.id}
+                  {id}
                 </text>
               </g>
             );

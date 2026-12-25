@@ -61,7 +61,7 @@ graph TD
 ### Draft 3: The Arena Chronicle ("Deep Narrative & Feature Showcase")
 
 - **Philosophy**: Comprehensive storytelling, world-building lore, mechanics breakdown, and interactive preview.
-- **GSAP Background**: `BackgroundConstellation` — Interconnected district node graph with glowing energy pulses and floating orbital motes.
+- **GSAP Background**: `BackgroundConstellation` — District node graph laid out like the Panem map (Capitol + 13 districts, one line per shared border) with glowing energy pulses and floating orbital motes.
 
 #### Chronicle Compactness Spectrum (4 Sub-Drafts):
 
