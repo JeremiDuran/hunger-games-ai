@@ -1,9 +1,10 @@
 /**
  * Hunger Games AI — AI Usage per Game
  *
- * Plays complete games with very different settings on Supabase DEV, narrates every event and reports how many
- * texts, tokens and dollars each game used. These numbers are the base for player credits.
- * The games are always deleted.
+ * Plays complete games with very different settings on Supabase DEV and reports how many texts, tokens and dollars
+ * each game used. A temporary player pays for every text with credits, the way the app does it, and the script checks
+ * that the credits and the recorded costs match the saved texts. The players and their games are always deleted.
+ * Their cost stays in `ai_daily_usage`, because the money was really spent.
  *
  * Usage: npx tsx scripts/test-usage-scenarios.ts [scenario ...]
  * Without names it plays all scenarios at the same time. Set OPENROUTER_DEFAULT_MODEL to try another model.
@@ -11,21 +12,26 @@
 
 import assert from "node:assert/strict";
 import { ARENA_PRESETS } from "../src/config/arena-presets";
+import { CREDITS_PER_TEXT, estimateGameCredits } from "../src/config/credits";
 import { CANON_74TH_TRIBUTES } from "../src/config/tribute-presets";
 import { advanceAndSavePhase, createAndSaveGame } from "../src/lib/persistence/game-writes";
 import { DEFAULT_RULES_STATE } from "../src/lib/schemas/setup";
 import type { ArenaHazardSettings, RulesSetupState, TributeData } from "../src/types/setup";
 import {
   createDevAdmin,
+  createDevVisitor,
+  deleteTestUser,
   describeNarrativeCost,
-  findGamemakerId,
   loadGame,
   loadPhaseEvents,
   narratePhase,
+  signInTestMember,
   type DbClient,
 } from "./lib/dev-games";
 
 const MAX_PHASES = 80;
+/** On top of the monthly credits, so that no game has to pause. */
+const EXTRA_CREDITS = 1000;
 const ALL_HAZARDS: ArenaHazardSettings = {
   enableBloodbath: true,
   enableMuttations: true,
@@ -90,7 +96,32 @@ function createRoster({ tributes, longestTexts }: Scenario): TributeData[] {
   });
 }
 
-async function playScenario(admin: DbClient, userId: string, name: string, scenario: Scenario): Promise<string> {
+async function loadAvailableCredits(player: DbClient): Promise<number> {
+  const { data } = await player.rpc("get_my_credits").single().throwOnError();
+  return data.monthly + data.extra;
+}
+
+async function playScenario(admin: DbClient, name: string, scenario: Scenario): Promise<string> {
+  const player = createDevVisitor();
+  const userId = await signInTestMember(admin, player);
+  try {
+    await admin
+      .rpc("grant_credits", { p_user_id: userId, p_credits: EXTRA_CREDITS, p_reference: `test:${userId}` })
+      .throwOnError();
+    return await playGame(admin, player, userId, name, scenario);
+  } finally {
+    await deleteTestUser(admin, userId);
+  }
+}
+
+async function playGame(
+  admin: DbClient,
+  player: DbClient,
+  userId: string,
+  name: string,
+  scenario: Scenario
+): Promise<string> {
+  const creditsBefore = await loadAvailableCredits(player);
   const preset = ARENA_PRESETS[Object.keys(SCENARIOS).indexOf(name) % ARENA_PRESETS.length];
   const { gameId, phaseResult } = await createAndSaveGame(admin, {
     userId,
@@ -106,35 +137,47 @@ async function playScenario(admin: DbClient, userId: string, name: string, scena
     limits: null,
   });
 
-  try {
-    const results = await narratePhase(admin, phaseResult.phaseId);
-    for (let phase = 1; ; phase++) {
-      const { game, engineState, phases } = await loadGame(admin, gameId);
-      if (game.status === "finished") {
-        const events = (await Promise.all(phases.map(({ id }) => loadPhaseEvents(admin, id)))).flat();
-        const saved = events.filter((event) => event.narrative_text !== "").length;
-        assert.equal(events.length, results.length, "every event was narrated once");
-        assert.equal(saved, results.filter(({ isFallback }) => !isFallback).length, "fallback text is never saved");
-        break;
-      }
-      assert.ok(phase < MAX_PHASES, `${name} did not finish within ${MAX_PHASES} phases`);
-      const next = await advanceAndSavePhase(admin, { userId, gameState: engineState() });
-      results.push(...(await narratePhase(admin, next.phaseResult.phaseId)));
+  const results = await narratePhase(admin, phaseResult.phaseId, userId);
+  for (let phase = 1; ; phase++) {
+    const { game, engineState, phases } = await loadGame(player, gameId);
+    if (game.status === "finished") {
+      const events = (await Promise.all(phases.map(({ id }) => loadPhaseEvents(player, id)))).flat();
+      assert.equal(events.length, results.length, "every event was narrated once");
+      const saved = events.filter((event) => event.narrative_text !== "").length;
+      assert.equal(saved, results.filter(({ isFallback }) => !isFallback).length, "fallback text is never saved");
+      break;
     }
-
-    const usages = results.flatMap(({ usage }) => usage ?? []);
-    const average = (key: "inputTokens" | "outputTokens") =>
-      Math.round(usages.reduce((sum, usage) => sum + (usage[key] ?? 0), 0) / usages.length);
-    const highest = (key: "inputTokens" | "outputTokens" | "costUsd") => Math.max(...usages.map((usage) => usage[key] ?? 0));
-    return (
-      `${name} (${scenario.tributes} tributes): ${results.length} texts, ${results.length - usages.length} fallbacks\n` +
-      `   per text: ${average("inputTokens")} in (max ${highest("inputTokens")}), ` +
-      `${average("outputTokens")} out (max ${highest("outputTokens")}), max $${highest("costUsd").toFixed(6)}\n` +
-      `   ${describeNarrativeCost(results)}`
-    );
-  } finally {
-    await admin.from("games").delete().eq("id", gameId).throwOnError();
+    assert.ok(phase < MAX_PHASES, `${name} did not finish within ${MAX_PHASES} phases`);
+    const next = await advanceAndSavePhase(admin, { userId, gameState: engineState() });
+    results.push(...(await narratePhase(admin, next.phaseResult.phaseId, userId)));
   }
+
+  const usages = results.flatMap(({ usage }) => usage ?? []);
+  const total = (values: (number | null | undefined)[]) => values.reduce<number>((sum, value) => sum + (value ?? 0), 0);
+  const { data: ledger } = await admin
+    .from("usage_ledger")
+    .select("credits, cost_usd")
+    .eq("user_id", userId)
+    .throwOnError();
+  const creditsUsed = creditsBefore - (await loadAvailableCredits(player));
+  assert.equal(creditsUsed, usages.length * CREDITS_PER_TEXT, "every saved text was paid for, and nothing else");
+  assert.equal(total(ledger.map(({ credits }) => credits)), creditsUsed, "the ledger has the same credits");
+  assert.ok(
+    Math.abs(total(ledger.map(({ cost_usd }) => cost_usd)) - total(usages.map(({ costUsd }) => costUsd))) < 0.000001,
+    "the ledger has the cost that OpenRouter reported"
+  );
+
+  const average = (key: "inputTokens" | "outputTokens") =>
+    Math.round(total(usages.map((usage) => usage[key])) / usages.length);
+  const highest = (key: "inputTokens" | "outputTokens" | "costUsd") => Math.max(...usages.map((usage) => usage[key] ?? 0));
+  const estimate = estimateGameCredits(scenario.tributes);
+  return (
+    `${name} (${scenario.tributes} tributes): ${results.length} texts, ${results.length - usages.length} fallbacks, ` +
+    `${creditsUsed} credits (estimate ${estimate.usual}, rarely over ${estimate.high})\n` +
+    `   per text: ${average("inputTokens")} in (max ${highest("inputTokens")}), ` +
+    `${average("outputTokens")} out (max ${highest("outputTokens")}), max $${highest("costUsd").toFixed(6)}\n` +
+    `   ${describeNarrativeCost(results)}`
+  );
 }
 
 async function main() {
@@ -142,8 +185,7 @@ async function main() {
   for (const name of names) assert.ok(name in SCENARIOS, `Unknown scenario ${name}`);
 
   const admin = createDevAdmin();
-  const userId = await findGamemakerId(admin);
-  const reports = await Promise.allSettled(names.map((name) => playScenario(admin, userId, name, SCENARIOS[name])));
+  const reports = await Promise.allSettled(names.map((name) => playScenario(admin, name, SCENARIOS[name])));
 
   console.log("\n=== AI usage per game ===");
   reports.forEach((report, index) => {
@@ -151,7 +193,7 @@ async function main() {
     console.error(`FAILED ${names[index]}`, report.reason);
     process.exitCode = 1;
   });
-  console.log("All test games were deleted");
+  console.log("All test players and games were deleted");
 }
 
 main().catch((error: unknown) => {

@@ -14,6 +14,111 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_daily_usage: {
+        Row: {
+          cost_usd: number
+          day: string
+          failed: number
+          input_tokens: number
+          model: string
+          output_tokens: number
+          texts: number
+        }
+        ComputedFields: never
+        Insert: {
+          cost_usd?: number
+          day: string
+          failed?: number
+          input_tokens?: number
+          model: string
+          output_tokens?: number
+          texts?: number
+        }
+        Update: {
+          cost_usd?: number
+          day?: string
+          failed?: number
+          input_tokens?: number
+          model?: string
+          output_tokens?: number
+          texts?: number
+        }
+        Relationships: []
+      }
+      credit_accounts: {
+        Row: {
+          extra_balance: number
+          monthly_balance: number
+          monthly_period: string
+          plan_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          extra_balance?: number
+          monthly_balance?: number
+          monthly_period?: string
+          plan_id?: string
+          user_id: string
+        }
+        Update: {
+          extra_balance?: number
+          monthly_balance?: number
+          monthly_period?: string
+          plan_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "credit_accounts_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "credit_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      credit_grants: {
+        Row: {
+          created_at: string
+          credits: number
+          id: number
+          reference: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          credits: number
+          id?: never
+          reference: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          credits?: number
+          id?: never
+          reference?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      credit_plans: {
+        Row: {
+          id: string
+          monthly_credits: number
+        }
+        ComputedFields: never
+        Insert: {
+          id: string
+          monthly_credits: number
+        }
+        Update: {
+          id?: string
+          monthly_credits?: number
+        }
+        Relationships: []
+      }
       game_alliances: {
         Row: {
           betrayed_by_tribute_id: string | null
@@ -282,7 +387,6 @@ export type Database = {
           created_at: string
           id: string
           role: Database["public"]["Enums"]["user_role"]
-          tokens_balance: number
           updated_at: string
           username: string
         }
@@ -291,7 +395,6 @@ export type Database = {
           created_at?: string
           id: string
           role?: Database["public"]["Enums"]["user_role"]
-          tokens_balance?: number
           updated_at?: string
           username: string
         }
@@ -299,7 +402,6 @@ export type Database = {
           created_at?: string
           id?: string
           role?: Database["public"]["Enums"]["user_role"]
-          tokens_balance?: number
           updated_at?: string
           username?: string
         }
@@ -377,7 +479,9 @@ export type Database = {
       }
       usage_ledger: {
         Row: {
+          cost_usd: number | null
           created_at: string
+          credits: number
           event_id: string | null
           finished_at: string | null
           id: number
@@ -390,7 +494,9 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          cost_usd?: number | null
           created_at?: string
+          credits?: number
           event_id?: string | null
           finished_at?: string | null
           id?: never
@@ -402,7 +508,9 @@ export type Database = {
           user_id?: string | null
         }
         Update: {
+          cost_usd?: number | null
           created_at?: string
+          credits?: number
           event_id?: string | null
           finished_at?: string | null
           id?: never
@@ -469,15 +577,16 @@ export type Database = {
       }
       claim_ai_request: {
         Args: {
-          p_app_daily: number
+          p_app_daily_usd: number
+          p_credits: number
           p_event_attempts: number
           p_event_id: string
-          p_user_daily: number
           p_user_hourly: number
           p_user_id: string
         }
         Returns: {
           claim_id: number
+          credits_left: number
           status: string
         }[]
       }
@@ -511,7 +620,24 @@ export type Database = {
         }
         Returns: string
       }
+      finish_ai_request: {
+        Args: { p_claim_id: number; p_text: string; p_usage: Json }
+        Returns: number
+      }
       get_account_records: { Args: { p_user_id: string }; Returns: Json }
+      get_my_credits: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          extra: number
+          monthly: number
+          monthly_allowance: number
+          renews_on: string
+        }[]
+      }
+      grant_credits: {
+        Args: { p_credits: number; p_reference: string; p_user_id: string }
+        Returns: boolean
+      }
       list_game_archive: {
         Args: {
           p_cursor_id?: string
@@ -539,6 +665,22 @@ export type Database = {
           tribute_count: number
           victors: Json
         }[]
+      }
+      lock_credit_account: {
+        Args: { p_user_id: string }
+        Returns: {
+          extra_balance: number
+          monthly_balance: number
+          monthly_period: string
+          plan_id: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "credit_accounts"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       purge_expired_sessions: {
         Args: Record<PropertyKey, never>

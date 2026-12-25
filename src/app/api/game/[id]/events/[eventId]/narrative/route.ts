@@ -1,6 +1,6 @@
 /**
  * POST /api/game/[id]/events/[eventId]/narrative: streams the story text of one saved event.
- * The server builds the prompt and saves the finished AI text; the browser only displays it.
+ * The server builds the prompt, saves the finished AI text and charges the credits; the browser only displays it.
  */
 
 import { after, type NextRequest } from "next/server";
@@ -9,7 +9,7 @@ import { describeAiError, generateBarebonesFallback, streamNarrative, type AiUsa
 import { apiError, authorizeRequest } from "@/lib/api/request";
 import { logError } from "@/lib/log-error";
 import { claimAiRequest, finishAiRequest, type AiClaim } from "@/lib/persistence/ai-requests";
-import { loadEventNarrative, saveNarrative, type EventNarrative } from "@/lib/persistence/narratives";
+import { loadEventNarrative, type EventNarrative } from "@/lib/persistence/narratives";
 import { gameIdSchema } from "@/lib/schemas/game";
 import { logSecurityEvent } from "@/lib/security-log";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -61,10 +61,11 @@ export async function POST(req: NextRequest, context: RouteContext) {
     logSecurityEvent("ai_limit_reached", { userId: user.id, eventId });
     return textResponse(generateBarebonesFallback(request), "fallback-limited");
   }
+  if (claim.status === "no_credits") return apiError("insufficient_credits");
   // "saved": another request finished a moment ago. The browser asks again in both cases and then gets that text.
   if (claim.status !== "granted") return apiError("busy");
 
-  const claimId = claim.claim_id;
+  const { claim_id: claimId, credits_left: creditsLeft } = claim;
   const deltas = streamNarrative(request);
 
   // Wait for the first text before responding: until then a failure can still become the fallback.
@@ -106,13 +107,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
       return;
     }
 
-    try {
-      await saveNarrative(admin, ref, { text: text.trim(), model: usage.model });
-    } catch (error) {
-      // The reader has the full text. The event stays empty, so a later view generates it again.
-      logError("[api/narrative] Failed to save narrative", error, ref);
-    }
-    await finishAiRequest(admin, claimId, usage);
+    await finishAiRequest(admin, claimId, { usage, text: text.trim() });
     reader?.close();
   };
 
@@ -122,6 +117,6 @@ export async function POST(req: NextRequest, context: RouteContext) {
 
   return createTextStreamResponse({
     stream,
-    headers: { "X-Narrative-Source": "openrouter" },
+    headers: { "X-Narrative-Source": "openrouter", "X-Credits-Left": String(creditsLeft) },
   });
 }

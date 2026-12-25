@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { generateCornucopiaDescription } from "@/lib/ai";
+import { loadCredits } from "@/lib/dal/credits";
 import { verifySession, type CurrentUser } from "@/lib/dal/session";
 import { claimAiRequest, finishAiRequest } from "@/lib/persistence/ai-requests";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -9,6 +10,7 @@ import { TEST_USER } from "@/test/users";
 import { POST } from "../route";
 
 vi.mock("@/lib/dal/session", () => ({ verifySession: vi.fn() }));
+vi.mock("@/lib/dal/credits", () => ({ loadCredits: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/ai", async (importOriginal) => ({
@@ -19,6 +21,7 @@ vi.mock("@/lib/persistence/ai-requests", () => ({ claimAiRequest: vi.fn(), finis
 
 const rpc = vi.fn();
 const usage = { model: "test/free-model", inputTokens: 10, outputTokens: 5 };
+const credits = { available: 1, monthly: 1, extra: 0, monthlyAllowance: 100, renewsOn: "2027-01-01" };
 const validBody = { arena: TEST_ARENA, rules: TEST_RULES, tributes: TEST_TRIBUTES };
 
 /** The arguments of each call of one database function. */
@@ -36,9 +39,10 @@ describe("POST /api/game", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     signIn(TEST_USER);
+    vi.mocked(loadCredits).mockResolvedValue(credits);
     rpc.mockResolvedValue({ error: null });
     vi.stubEnv("OPENROUTER_API_KEY", "test-key");
-    vi.mocked(claimAiRequest).mockResolvedValue({ status: "granted", claim_id: 7 });
+    vi.mocked(claimAiRequest).mockResolvedValue({ status: "granted", claim_id: 7, credits_left: 1 });
     vi.mocked(generateCornucopiaDescription).mockResolvedValue({ text: "A glittering golden horn.", usage });
     vi.mocked(createAdminClient).mockReturnValue({ rpc } as unknown as ReturnType<typeof createAdminClient>);
   });
@@ -112,8 +116,19 @@ describe("POST /api/game", () => {
   it("records the AI request for the Cornucopia", async () => {
     await post(JSON.stringify(validBody));
     expect(claimAiRequest).toHaveBeenCalledWith(expect.anything(), { userId: "user-1", eventId: null });
-    expect(finishAiRequest).toHaveBeenCalledExactlyOnceWith(expect.anything(), 7, usage);
+    expect(finishAiRequest).toHaveBeenCalledExactlyOnceWith(expect.anything(), 7, { usage });
     expect(argsOf("create_game")[0].p_game.settings.cornucopia_description).toBe("A glittering golden horn.");
+  });
+
+  it("creates nothing for a player without credits, whose game would pause at once", async () => {
+    vi.mocked(loadCredits).mockResolvedValue({ ...credits, available: 0, monthly: 0 });
+
+    const res = await post(JSON.stringify(validBody));
+
+    expect(res.status).toBe(402);
+    expect(await res.json()).toEqual({ error: "insufficient_credits" });
+    expect(rpc).not.toHaveBeenCalled();
+    expect(claimAiRequest).not.toHaveBeenCalled();
   });
 
   it("creates the game without the AI when a limit is reached", async () => {

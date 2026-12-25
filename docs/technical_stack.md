@@ -21,7 +21,8 @@ Hunger Games AI (`hg-ai`) is built on **Next.js 16 App Router** with server-firs
 | **Data Validation** | Zod 4 (v4.6) | Layered validation (Defense in Depth) across client forms, route handlers, and database payloads. |
 | **Testing Framework** | Vitest 5 (native `resolve.tsconfigPaths`) | High-speed unit, schema contract, and logic test runner with TypeScript path alias support. |
 | **AI / LLM Routing** | Vercel AI SDK 7 + OpenRouter | Server-side LLM streaming for dynamic narrative generation (`src/lib/ai.ts`). The SDK is a library, requests go straight to OpenRouter. The model, its fallback and the price cap are constants in that file. Only providers with zero data retention may receive a prompt. |
-| **Payments & Tokens** *(Planned)* | Stripe (`stripe`, `@stripe/stripe-js`) | Token balance purchases and Gamemaker passes. |
+| **Credits** | Supabase functions | One credit per AI text, 100 free each month. See [`database_schema.md`](./database_schema.md) section 4. |
+| **Payments** *(Planned)* | Stripe (`stripe`, `@stripe/stripe-js`) | Extra credits (`grant_credits()`) and paid plans (`credit_plans`). |
 
 ---
 

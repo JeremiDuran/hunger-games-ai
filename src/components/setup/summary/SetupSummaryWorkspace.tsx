@@ -26,10 +26,12 @@ import { SavePresetSection } from "@/components/presets/SavePresetSection";
 import { useSetup } from "@/lib/setup/setup-context";
 import { useThemeEngine } from "@/lib/theme-context";
 import { CompactTributeFormation } from "./CompactTributeFormation";
+import { CreditsEstimate } from "./CreditsEstimate";
 
-type LaunchError = "launchError" | "limitReached" | "storageFull";
+type LaunchError = "launchError" | "limitReached" | "noCredits" | "storageFull";
 
 const LAUNCH_ERRORS: Partial<Record<string, LaunchError>> = {
+  insufficient_credits: "noCredits",
   limit_reached: "limitReached",
   storage_full: "storageFull",
 };
@@ -493,6 +495,8 @@ export function SetupSummaryWorkspace() {
 
       {/* 4. Centered Command Action Zone at the Bottom */}
       <div className="pt-6 flex flex-col items-center justify-center space-y-4">
+        <CreditsEstimate tributeCount={tributes.length} />
+
         {/* Main Launch Button */}
         <button
           type="button"

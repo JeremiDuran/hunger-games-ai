@@ -27,6 +27,7 @@ export function LobbyWorkspace({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const t = useTranslations("lobby");
   const tAuth = useTranslations("auth");
+  const tCommon = useTranslations("common");
 
   const { viewer } = useAuth();
   const { signOut } = useSignOut();
@@ -81,10 +82,12 @@ export function LobbyWorkspace({ children }: { children: React.ReactNode }) {
                 </span>
               </div>
 
-              <div className="px-3 py-1.5 clip-chamfer-xs bg-amber-500/10 border border-amber-500/40 text-amber-300 text-xs font-mono font-bold flex items-center gap-1.5 shadow-[0_0_12px_rgba(245,158,11,0.2)]">
-                <Coins className="h-3.5 w-3.5 text-amber-400" />
-                <span>{t("tokensAvailable", { count: viewer?.tokensBalance ?? 0 })}</span>
-              </div>
+              {viewer?.credits && (
+                <div className="px-3 py-1.5 clip-chamfer-xs bg-amber-500/10 border border-amber-500/40 text-amber-300 text-xs font-mono font-bold flex items-center gap-1.5 shadow-[0_0_12px_rgba(245,158,11,0.2)]">
+                  <Coins className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+                  <span>{tCommon("credits", { count: viewer.credits.available })}</span>
+                </div>
+              )}
             </div>
           </div>
 

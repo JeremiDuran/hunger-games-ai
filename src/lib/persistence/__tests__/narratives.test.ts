@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 import type { Database } from "@/types/database";
-import { loadEventNarrative, saveNarrative } from "../narratives";
+import { loadEventNarrative } from "../narratives";
 
 const ref = { gameId: "game-1", eventId: "event-1" };
 
@@ -81,21 +81,5 @@ describe("loadEventNarrative", () => {
   it("returns null when the event is not visible to this user", async () => {
     const { client } = fakeClient({});
     expect(await loadEventNarrative(client, ref)).toBeNull();
-  });
-});
-
-describe("saveNarrative", () => {
-  it("only writes to an event that has no narrative yet", async () => {
-    const { client, requests } = fakeClient({});
-    await saveNarrative(client, ref, { text: "Cato wins.", model: "test/free-model" });
-
-    const [{ method, url, body }] = requests;
-    expect(method).toBe("PATCH");
-    expect(body).toEqual({ narrative_text: "Cato wins.", narrative_model: "test/free-model" });
-    expect(Object.fromEntries(url.searchParams)).toMatchObject({
-      id: "eq.event-1",
-      game_id: "eq.game-1",
-      narrative_text: "eq.",
-    });
   });
 });

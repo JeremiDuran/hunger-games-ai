@@ -7,7 +7,8 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { CANON_74TH_TRIBUTES } from "../../src/config/tribute-presets";
 import { generateNarrativeWithMetadata } from "../../src/lib/ai";
 import { dbGameStateToEngine } from "../../src/lib/engine/adapters";
-import { loadEventNarrative, saveNarrative } from "../../src/lib/persistence/narratives";
+import { claimAiRequest, finishAiRequest } from "../../src/lib/persistence/ai-requests";
+import { loadEventNarrative } from "../../src/lib/persistence/narratives";
 import type { Database, Tables } from "../../src/types/database";
 import type { TributeData } from "../../src/types/setup";
 
@@ -135,14 +136,29 @@ export async function loadPhaseEvents(client: DbClient, phaseId: string) {
   return data;
 }
 
-/** Generates and saves one narrative. Fallback text is returned but never saved. */
-export async function narrateEvent(admin: DbClient, event: Tables<"game_phase_events">) {
+/**
+ * Generates and saves one narrative. Fallback text is returned but never saved.
+ * With `payerId`, that player pays for it with credits, the way the app does it. Without, it is free.
+ */
+export async function narrateEvent(admin: DbClient, event: Tables<"game_phase_events">, payerId?: string) {
   const ref = { gameId: event.game_id, eventId: event.id };
   const narrative = await loadEventNarrative(admin, ref);
   if (!narrative) throw new Error(`Event ${event.id} does not exist`);
 
+  const claim = payerId ? await claimAiRequest(admin, { userId: payerId, eventId: event.id }) : null;
+  if (claim && claim.status !== "granted") throw new Error(`Event ${event.id} may not be narrated: ${claim.status}`);
+
   const result = await generateNarrativeWithMetadata(narrative.request);
-  if (!result.isFallback) await saveNarrative(admin, ref, { text: result.text, model: result.modelId });
+  if (claim) {
+    await finishAiRequest(admin, claim.claim_id, result.usage ? { usage: result.usage, text: result.text } : null);
+  } else if (!result.isFallback) {
+    await admin
+      .from("game_phase_events")
+      .update({ narrative_text: result.text, narrative_model: result.modelId })
+      .eq("id", event.id)
+      .eq("narrative_text", "")
+      .throwOnError();
+  }
 
   const source = result.isFallback ? `${result.modelId}, not saved` : result.modelId;
   console.log(`   [#${event.event_order} ${event.event_category} | ${source}] ${result.text}`);
@@ -163,12 +179,12 @@ export function describeNarrativeCost(results: Awaited<ReturnType<typeof narrate
 }
 
 /** Narrates every event of a phase, a few at a time. */
-export async function narratePhase(admin: DbClient, phaseId: string) {
+export async function narratePhase(admin: DbClient, phaseId: string, payerId?: string) {
   const queue = (await loadPhaseEvents(admin, phaseId)).values();
   const results: Awaited<ReturnType<typeof narrateEvent>>[] = [];
   await Promise.all(
     Array.from({ length: NARRATIVE_CONCURRENCY }, async () => {
-      for (const event of queue) results.push(await narrateEvent(admin, event));
+      for (const event of queue) results.push(await narrateEvent(admin, event, payerId));
     })
   );
   return results;

@@ -8,6 +8,7 @@ import type { Viewer } from "@/lib/auth/viewer";
 import { logError } from "@/lib/log-error";
 import { createAuthClient, createClient } from "@/lib/supabase/server";
 import { isAuthUnavailable } from "@/lib/supabase/session";
+import { loadCredits } from "./credits";
 
 export interface CurrentUser {
   id: string;
@@ -42,17 +43,19 @@ export async function getViewer(): Promise<Viewer | null> {
   if (!user) return null;
 
   const supabase = await createClient();
-  const { data: profile, error } = await supabase
-    .from("profiles")
-    .select("username, role, tokens_balance")
-    .eq("id", user.id)
-    .maybeSingle();
+  const [{ data: profile, error }, credits] = await Promise.all([
+    supabase.from("profiles").select("username, role").eq("id", user.id).maybeSingle(),
+    loadCredits(supabase).catch((error: unknown) => {
+      logError("[session] Could not load the credits", error);
+      return null;
+    }),
+  ]);
   if (error) logError("[session] Could not load the profile", error);
 
   return {
     username: profile?.username ?? null,
     role: profile?.role ?? "user",
-    tokensBalance: profile?.tokens_balance ?? 0,
+    credits,
   };
 }
 

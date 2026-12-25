@@ -5,7 +5,7 @@
 export const LEGAL = {
   minimumAge: 14,
   /** Changes when the text of the privacy page changes. */
-  privacyUpdated: "2026-12-24",
+  privacyUpdated: "2026-12-25",
   /** `purge_trashed_games()` in the database. */
   trashDays: 30,
   /** `purge_usage_ledger()` in the database. */

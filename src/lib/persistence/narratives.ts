@@ -1,5 +1,5 @@
 /**
- * Loads what the AI storyteller needs for one saved event, and stores the finished text.
+ * Loads what the AI storyteller needs for one saved event.
  * The prompt is always built from database rows, so nobody can send their own prompt.
  */
 
@@ -55,19 +55,4 @@ export async function loadEventNarrative(
       tributes: new Map(tributeRows.map((row) => [row.id, dbTributeToEngine(row)])),
     }),
   };
-}
-
-/** Saves AI text once: an event that already has a narrative keeps it. Never pass fallback text. */
-export async function saveNarrative(
-  admin: DbClient,
-  { gameId, eventId }: EventRef,
-  { text, model }: { text: string; model: string }
-): Promise<void> {
-  await admin
-    .from("game_phase_events")
-    .update({ narrative_text: text, narrative_model: model })
-    .eq("id", eventId)
-    .eq("game_id", gameId)
-    .eq("narrative_text", "")
-    .throwOnError();
 }

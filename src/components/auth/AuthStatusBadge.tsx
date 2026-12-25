@@ -18,6 +18,7 @@ export function AuthStatusBadge({ className = "" }: AuthStatusBadgeProps) {
   const { activePalette } = useThemeEngine();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const t = useTranslations("auth.badge");
+  const tCommon = useTranslations("common");
 
   if (!viewer) {
     return (
@@ -34,7 +35,7 @@ export function AuthStatusBadge({ className = "" }: AuthStatusBadgeProps) {
     );
   }
 
-  const { role, tokensBalance } = viewer;
+  const { role, credits } = viewer;
   const username = viewer.username ?? t("roleCitizen");
   return (
     <div className={`relative inline-block ${className}`}>
@@ -54,10 +55,13 @@ export function AuthStatusBadge({ className = "" }: AuthStatusBadgeProps) {
           <span className="truncate max-w-[120px]">{username}</span>
         </div>
 
-        <div className="hidden sm:flex items-center gap-1 text-[11px] text-muted-foreground pl-1 border-l border-border">
-          <Coins className="h-3 w-3 text-amber-400" />
-          <span>{tokensBalance}</span>
-        </div>
+        {credits && (
+          <div className="hidden sm:flex items-center gap-1 text-[11px] text-muted-foreground pl-1 border-l border-border">
+            <Coins className="h-3 w-3 text-amber-400" aria-hidden="true" />
+            <span aria-hidden="true">{credits.available}</span>
+            <span className="sr-only">{tCommon("credits", { count: credits.available })}</span>
+          </div>
+        )}
 
         <ChevronDown className="h-3.5 w-3.5 text-muted-foreground ml-0.5" />
       </button>
@@ -74,7 +78,9 @@ export function AuthStatusBadge({ className = "" }: AuthStatusBadgeProps) {
               <div className="font-bold text-primary truncate">{username}</div>
               <div className="text-[10px] text-muted-foreground uppercase flex items-center justify-between mt-0.5">
                 <span>{role === "admin" ? t("roleAdmin") : t("roleCitizen")}</span>
-                <span className="text-amber-400 font-mono">{t("tokens", { count: tokensBalance })}</span>
+                {credits && (
+                  <span className="text-amber-400 font-mono">{tCommon("credits", { count: credits.available })}</span>
+                )}
               </div>
             </div>
 

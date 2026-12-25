@@ -3,9 +3,11 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
+import { CREDITS_PER_TEXT } from "@/config/credits";
 import { GAME_LIMITS } from "@/config/limits";
 import { describeAiError, generateCornucopiaDescription, type CornucopiaRequest } from "@/lib/ai";
 import { apiError, authorizeRequest, readJsonBody } from "@/lib/api/request";
+import { loadCredits } from "@/lib/dal/credits";
 import { logError } from "@/lib/log-error";
 import { claimAiRequest, finishAiRequest } from "@/lib/persistence/ai-requests";
 import { checkGameLimits, createAndSaveGame, GameWriteError } from "@/lib/persistence/game-writes";
@@ -30,7 +32,7 @@ async function describeCornucopia(admin: AdminClient, userId: string, arena: Cor
 
   try {
     const { text, usage } = await generateCornucopiaDescription(arena);
-    await finishAiRequest(admin, claim.claim_id, usage);
+    await finishAiRequest(admin, claim.claim_id, { usage });
     return text;
   } catch (error) {
     console.warn("[api/game] No AI description of the Cornucopia", describeAiError(error));
@@ -42,7 +44,7 @@ async function describeCornucopia(admin: AdminClient, userId: string, arena: Cor
 export async function POST(req: NextRequest) {
   const auth = await authorizeRequest(req);
   if (!auth.ok) return auth.response;
-  const { user } = auth;
+  const { supabase, user } = auth;
 
   const body = await readJsonBody(req, MAX_BODY_BYTES);
   if (!body.ok) return body.response;
@@ -53,6 +55,10 @@ export async function POST(req: NextRequest) {
   const { arena, rules, tributes, rematchOf } = parsed.data;
 
   try {
+    // The game would pause at its first event.
+    const credits = await loadCredits(supabase);
+    if (credits.available < CREDITS_PER_TEXT) return apiError("insufficient_credits");
+
     const admin = createAdminClient();
     // Before the AI request, which would otherwise be spent on a game that cannot be saved.
     await checkGameLimits(admin, { userId: user.id, limits: GAME_LIMITS });
