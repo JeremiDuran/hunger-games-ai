@@ -13,6 +13,17 @@
     "cancel": "Cancel",
     "credits": "{count, plural, one {# credit} other {# credits}}"
   },
+  "narrator": {
+    "price": "{count, plural, one {# credit} other {# credits}} per text",
+    "standard": {
+      "name": "Standard narrator",
+      "description": "Good stories at the lowest price, for long games."
+    },
+    "premium": {
+      "name": "Premium narrator",
+      "description": "A stronger AI model that writes richer scenes."
+    }
+  },
   "a11y": {
     "skipToContent": "Skip to main content",
     "themeToggle": "Customize theme and appearance",
@@ -398,6 +409,8 @@
         "disasterReactive": "Reactive Stalls Only",
         "disasterReactiveDesc": "Traps triggered only when combat reaches a prolonged stalemate."
       },
+      "narratorHeading": "Narrator",
+      "narratorSubheading": "Choose which AI model writes the story. You can change it at any time during the game.",
       "voiceHeading": "AI Narrative Voice & Persona",
       "voiceSubheading": "Instruct the AI storyteller's tone, vocabulary, and perspective.",
       "narrativeVoice": {
@@ -453,11 +466,13 @@
       "launchingProgress": "DEPLOYING ARENA PODS & CALIBRATING SIMULATION...",
       "launchError": "The game could not be created. Please try again.",
       "limitReached": "You have created the most games allowed in 24 hours. Please try again later.",
-      "noCredits": "You have no credits left to start a game. You can see in your profile when you get new ones.",
+      "noCredits": "You do not have enough credits for the first text of this game. Try the standard narrator, or see in your profile when you get new credits.",
       "credits": {
-        "estimate": "A game of this size usually uses about {usual} credits, and rarely more than {high}.",
+        "estimate": "With the {narrator, select, premium {premium} other {standard}} narrator, a game of this size usually uses about {usual} credits, and rarely more than {high}.",
         "available": "You have {count, plural, one {# credit} other {# credits}}.",
-        "mayPause": "If they run out, the game pauses until you get new ones on {date}."
+        "mayPause": "If they run out, the game pauses until you get new ones on {date}.",
+        "willPause": "Your credits pay for about {texts, plural, one {# text} other {# texts}}, so this game will pause before it ends. You get new credits on {date}.",
+        "canSwitch": "You can also switch to the standard narrator during the game."
       },
       "storageFull": "You have reached the most games you can keep. Delete some from your archive, including the trash, and try again.",
       "returnLobbyCta": "Return to Gamemaker Hub",
@@ -550,9 +565,16 @@
     },
     "aiNotice": "Automatically generated text (AI)",
     "builtInNotice": "Built-in text. The AI storyteller is not available right now.",
+    "narrator": {
+      "title": "Narrator",
+      "description": "A change applies from the next text.",
+      "changeError": "The narrator could not be changed. Try again."
+    },
     "creditsPause": {
-      "title": "Game paused: you have no credits left",
-      "body": "Each story text that the AI writes costs one credit. Your game is saved and continues here as soon as you have new credits.",
+      "title": "Game paused: you do not have enough credits",
+      "body": "The next story text costs {price, plural, one {# credit} other {# credits}}. Your game is saved and continues here as soon as you have enough credits.",
+      "standardOffer": "You still have {available}. With the standard narrator a text costs only {price}, so you can go on now.",
+      "continueStandard": "Continue with the standard narrator",
       "renewal": "You get {count} new ones on {date}."
     },
     "interruptedNotice": "The connection broke off, so this story is incomplete. Open the game again to get the full text."
@@ -937,7 +959,7 @@
     },
     "credits": {
       "title": "Credits",
-      "description": "Each story text that the AI writes costs one credit. Built-in texts and reading a story again are free.",
+      "description": "Each story text that the AI writes costs {standard, plural, one {# credit} other {# credits}} with the standard narrator and {premium} with the premium one. Built-in texts and reading a story again are free.",
       "monthly": "Left this month",
       "monthlyValue": "{count} of {allowance}",
       "renewal": "New monthly credits on",

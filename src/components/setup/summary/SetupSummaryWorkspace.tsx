@@ -495,7 +495,7 @@ export function SetupSummaryWorkspace() {
 
       {/* 4. Centered Command Action Zone at the Bottom */}
       <div className="pt-6 flex flex-col items-center justify-center space-y-4">
-        <CreditsEstimate tributeCount={tributes.length} />
+        <CreditsEstimate tributeCount={tributes.length} narrator={rulesState.narrator} />
 
         {/* Main Launch Button */}
         <button

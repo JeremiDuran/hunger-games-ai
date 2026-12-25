@@ -60,7 +60,7 @@ async function generateFullArenaContent() {
   console.log("Description:", arenaDescription);
   console.log("");
 
-  const model = getStorytellingModel(undefined, apiKey);
+  const model = getStorytellingModel({ apiKey });
 
   const systemPrompt = `You are the lead Gamemaker architect and worldbuilder of the Hunger Games.
 Your job is to generate a comprehensive, highly atmospheric, cinematic set of arena assets tailored 100% to the user's custom arena description.

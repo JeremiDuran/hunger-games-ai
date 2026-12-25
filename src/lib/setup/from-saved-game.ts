@@ -6,7 +6,7 @@ import { arenaSetupSchema, rulesSetupSchema, tributesSetupSchema } from "@/lib/s
 import type { Tables } from "@/types/database";
 import type { SetupDraft } from "@/types/setup";
 
-type SavedGame = Pick<Tables<"games">, "title" | "arena_name" | "arena_description" | "settings">;
+type SavedGame = Pick<Tables<"games">, "title" | "arena_name" | "arena_description" | "settings" | "narrator">;
 type SavedTribute = Pick<
   Tables<"tributes">,
   "id" | "name" | "district" | "gender" | "personality" | "physical_aspect" | "avatar_url"
@@ -60,6 +60,7 @@ export function savedGameToSetupDraft(game: SavedGame, tributes: SavedTribute[])
     enableSpecialEvents: saved.enable_special_events,
     customNpcs: saved.custom_npcs,
     narrativeVoice: saved.narrative_voice,
+    narrator: game.narrator,
     victoryCondition: saved.victory_condition,
   });
 

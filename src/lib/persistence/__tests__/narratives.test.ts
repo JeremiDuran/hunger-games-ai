@@ -23,6 +23,7 @@ const eventRow = {
     arena_name: "Caldera",
     arena_description: "Rivers of lava.",
     settings: { narrative_voice: "gamemaker_log" },
+    narrator: "premium",
   },
 };
 
@@ -64,7 +65,7 @@ describe("loadEventNarrative", () => {
 
     expect(requests[0].url.searchParams.get("game_id")).toBe("eq.game-1");
     expect(requests[0].url.searchParams.get("game.deleted_at")).toBe("is.null");
-    expect(narrative?.savedText).toBe("");
+    expect(narrative).toMatchObject({ savedText: "", narrator: "premium" });
     expect(narrative?.request).toMatchObject({
       simulationTitle: "The Lava Trials",
       arenaName: "Caldera",

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { NARRATOR_IDS } from "@/config/narrators";
 import { MAX_TOTAL_TRIBUTES, MIN_TOTAL_TRIBUTES } from "@/config/tribute-presets";
 import { arenaSetupSchema, rulesSetupSchema, tributeSchema } from "./setup";
 
@@ -18,3 +19,6 @@ export const createGameRequestSchema = z.object({
 });
 
 export type CreateGameRequest = z.infer<typeof createGameRequestSchema>;
+
+export const changeNarratorSchema = z.object({ gameId: gameIdSchema, narrator: z.enum(NARRATOR_IDS) });
+export type ChangeNarratorInput = z.input<typeof changeNarratorSchema>;

@@ -9,6 +9,7 @@
 
 import assert from "node:assert/strict";
 import { GAME_LIMITS } from "../src/config/limits";
+import type { Narrator } from "../src/config/narrators";
 import { advanceAndSavePhase, createAndSaveGame, GameWriteError, runPhase } from "../src/lib/persistence/game-writes";
 import { loadEventNarrative } from "../src/lib/persistence/narratives";
 import { DEFAULT_RULES_STATE } from "../src/lib/schemas/setup";
@@ -27,6 +28,8 @@ import {
 const MAX_PHASES = 60;
 // Whether a new mutt appears is random, so try a few games before giving up.
 const MAX_GAMES = 4;
+/** Chosen during the game, and kept by its rematch. */
+const NEW_NARRATOR: Narrator = "premium";
 
 const admin = createDevAdmin();
 const player = createDevVisitor();
@@ -137,19 +140,19 @@ async function checkLockdown(userId: string, gameId: string) {
   }
   pass("a player cannot change outcomes, rosters, phases, narratives or pacts");
 
-  const title = "Renamed by its owner";
-  await player.from("games").update({ title, is_favorite: true }).eq("id", gameId).throwOnError();
+  const changes = { title: "Renamed by its owner", is_favorite: true, narrator: NEW_NARRATOR };
+  await player.from("games").update(changes).eq("id", gameId).throwOnError();
   const { game } = await loadGame(gameId);
-  assert.equal(game.title, title);
-  assert.equal(game.is_favorite, true);
-  pass("a player can rename and favourite their game");
+  assert.deepEqual({ title: game.title, is_favorite: game.is_favorite, narrator: game.narrator }, changes);
+  assert.equal((await loadEventNarrative(player, { gameId, eventId: event.id }))?.narrator, NEW_NARRATOR);
+  pass("a player can rename and favourite their game, and change its narrator after the start");
 
   const stranger = createDevVisitor();
   const strangerId = await signInTestMember(admin, stranger);
   try {
     const seen = await stranger.from("games").select("id").eq("id", gameId).throwOnError();
     const seenEvents = await stranger.from("game_phase_events").select("id").eq("game_id", gameId).throwOnError();
-    const renamed = await stranger.from("games").update({ title: "Stolen" }).eq("id", gameId).select("id").throwOnError();
+    const renamed = await stranger.from("games").update({ title: "Stolen", narrator: "standard" }).eq("id", gameId).select("id").throwOnError();
     assert.deepEqual([seen.data, seenEvents.data, renamed.data], [[], [], []]);
     const { gameId: copyId } = await createAndSaveGame(admin, {
       userId: strangerId,
@@ -227,7 +230,7 @@ async function createRematch(userId: string, gameId: string) {
   const { game, roster } = await loadGame(gameId);
   const draft = savedGameToSetupDraft(game, roster);
   assert.ok(draft);
-  assert.deepEqual(draft.rules, DEFAULT_RULES_STATE, "mutts invented during play are left out");
+  assert.deepEqual(draft.rules, { ...DEFAULT_RULES_STATE, narrator: NEW_NARRATOR }, "mutts invented during play are left out");
   assert.deepEqual(
     draft.tributes.tributes.map((tribute) => tribute.name).sort(),
     BENCHMARK_TRIBUTES.map((tribute) => tribute.name).sort()

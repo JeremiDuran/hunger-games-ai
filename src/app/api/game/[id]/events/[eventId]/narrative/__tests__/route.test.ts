@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FALLBACK_OPENROUTER_MODEL } from "@/lib/ai";
+import { NARRATORS } from "@/config/narrators";
 import { claimAiRequest, finishAiRequest } from "@/lib/persistence/ai-requests";
 import { loadEventNarrative } from "@/lib/persistence/narratives";
 import { narrativeRequestSchema } from "@/lib/schemas/narrative";
@@ -44,7 +44,7 @@ describe("POST /api/game/[id]/events/[eventId]/narrative", () => {
     vi.clearAllMocks();
     delete process.env.OPENROUTER_API_KEY;
     signIn(TEST_USER);
-    vi.mocked(loadEventNarrative).mockResolvedValue({ savedText: "", request });
+    vi.mocked(loadEventNarrative).mockResolvedValue({ savedText: "", narrator: "standard", request });
     vi.mocked(claimAiRequest).mockResolvedValue({ status: "granted", claim_id: 7, credits_left: 41 });
   });
 
@@ -140,7 +140,7 @@ describe("POST /api/game/[id]/events/[eventId]/narrative", () => {
     });
 
     it("returns saved text without calling the model again", async () => {
-      vi.mocked(loadEventNarrative).mockResolvedValue({ savedText: "Rue already climbed.", request });
+      vi.mocked(loadEventNarrative).mockResolvedValue({ savedText: "Rue already climbed.", narrator: "standard", request });
 
       const res = await post();
 
@@ -195,6 +195,7 @@ describe("POST /api/game/[id]/events/[eventId]/narrative", () => {
       ["a refusal", "I'm sorry, but I can't help with violent content.", "stop"],
       ["thinking aloud", "Okay, the user wants one sentence about Rue.", "stop"],
       ["the instructions", "We need to write one short sentence about Rue.", "stop"],
+      ["a remark about a name", "The tributes' name in the data is cut off, so I'll call her the girl. She climbs.", "stop"],
       ["an answer that is too short", "Ok.", "stop"],
       ["invisible characters", "Rue climbs\u200b higher into the tree.", "stop"],
       ["a tool call", "Rue climbs higher.", "tool_calls"],
@@ -212,7 +213,7 @@ describe("POST /api/game/[id]/events/[eventId]/narrative", () => {
       expect(finishAiRequest).toHaveBeenCalledExactlyOnceWith("admin-client", 7, null);
     });
 
-    it.each(["I am the last one, Rue thinks, and climbs.", "Safe in the branches, Rue waits for the light.", "We are watching Rue climb, ladies and gentlemen!"])(
+    it.each(["I am the last one, Rue thinks, and climbs.", "Safe in the branches, Rue waits for the light.", "We are watching Rue climb, ladies and gentlemen!", "The tributes' names are read aloud, one by one."])(
       "accepts a story that begins like %s",
       async (story) => {
         fetchMock.mockResolvedValue(sseResponse([textChunk(story, "stop")]));
@@ -257,8 +258,31 @@ describe("POST /api/game/[id]/events/[eventId]/narrative", () => {
 
       expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toMatchObject({
         max_tokens: 500,
-        models: [FALLBACK_OPENROUTER_MODEL],
+        model: NARRATORS.standard.model,
+        models: [NARRATORS.standard.fallback],
         provider: { data_collection: "deny", zdr: true, max_price: { prompt: 0.3, completion: 1 } },
+      });
+      expect(claimAiRequest).toHaveBeenCalledWith("admin-client", {
+        userId: "user-1",
+        story: { eventId: EVENT_ID, narrator: "standard" },
+      });
+    });
+
+    it("asks the premium model for the premium price, and never a cheaper one instead", async () => {
+      // A script's choice of model must not reach the app.
+      vi.stubEnv("OPENROUTER_DEFAULT_MODEL", "test/other-model");
+      vi.mocked(loadEventNarrative).mockResolvedValue({ savedText: "", narrator: "premium", request });
+      fetchMock.mockResolvedValue(sseResponse([textChunk("Rue climbs.", "stop")]));
+
+      await (await post()).text();
+      vi.unstubAllEnvs();
+
+      const body: unknown = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+      expect(body).toMatchObject({ model: NARRATORS.premium.model, provider: { data_collection: "deny", zdr: true } });
+      expect(body).not.toHaveProperty("models");
+      expect(claimAiRequest).toHaveBeenCalledWith("admin-client", {
+        userId: "user-1",
+        story: { eventId: EVENT_ID, narrator: "premium" },
       });
     });
 

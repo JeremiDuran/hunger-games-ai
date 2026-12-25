@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Tables } from "@/types/database";
 import { GamePacing } from "@/types/setup";
+import type { Narrator } from "@/config/narrators";
 import { useAuth } from "@/lib/auth/auth-context";
 import { fetchGame, type GameData } from "./fetch-game";
 import { getAdjacentPhases } from "./phase-navigation";
@@ -231,6 +232,21 @@ export function useLiveArena({ gameId, initialPhaseId, isReplay }: LiveArenaOpti
     if (currentEvent) streamEventNarrative(currentEvent);
   }, [currentEvent, streamEventNarrative]);
 
+  // The server reads the narrator from the database, so a new one applies to the next text that is asked for.
+  const handleNarratorChanged = (narrator: Narrator) => {
+    setGame((prev) => prev && { ...prev, narrator });
+    if (currentNarrativeState?.status === "paused") handleRetryNarrative();
+  };
+
+  const latestPhase = phases.find((phase) => phase.id === activeLivePhaseId);
+  const hasTextsLeft =
+    !isFinished ||
+    Boolean(
+      latestPhase?.game_phase_events?.some(
+        (event) => !event.narrative_text.trim() && narrativesMap[event.id]?.status !== "complete"
+      )
+    );
+
   // 4. Step to Next Event
   const handleNextEvent = useCallback(() => {
     if (!isCurrentEventComplete || isStreaming) return;
@@ -305,9 +321,11 @@ export function useLiveArena({ gameId, initialPhaseId, isReplay }: LiveArenaOpti
     isStreaming,
     isSimulating,
     hasAdvanceError,
+    hasTextsLeft,
     canGoPrevPhase: previousPhaseId !== null,
     canGoNextPhase: nextPhaseId !== null,
     handleRetryNarrative,
+    handleNarratorChanged,
     handleNextEvent,
     handleAdvanceSimulation,
     handlePrevPhase,

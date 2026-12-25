@@ -24,6 +24,7 @@ const customRules: RulesSetupState = {
   enableSpecialEvents: false,
   customNpcs: [{ name: "Lava Hound", description: "Made of basalt." }],
   narrativeVoice: "gamemaker_log",
+  narrator: "premium",
   victoryCondition: "district_duo_twist",
 };
 

@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { Narrator } from "@/config/narrators";
 import { savedGameToSetupDraft } from "@/lib/setup/from-saved-game";
 import { createClient } from "@/lib/supabase/server";
 import type { SetupDraft } from "@/types/setup";
@@ -21,6 +22,20 @@ export async function canOpenGame(gameId: string): Promise<boolean> {
   return data !== null;
 }
 
+/** Chooses who writes the texts that the game does not have yet. False when the user has no such game. */
+export async function saveNarrator(userId: string, gameId: string, narrator: Narrator): Promise<boolean> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("games")
+    .update({ narrator })
+    .eq("user_id", userId)
+    .eq("id", gameId)
+    .is("deleted_at", null)
+    .select("id")
+    .throwOnError();
+  return data.length > 0;
+}
+
 /** The setup of one of the user's own games, to play it again. Null when there is no such game outside the trash. */
 export async function loadGameSetup(gameId: string): Promise<{ title: string; draft: SetupDraft } | null> {
   if (!(await getCurrentUser())) return null;
@@ -29,7 +44,7 @@ export async function loadGameSetup(gameId: string): Promise<{ title: string; dr
   const { data: game } = await supabase
     .from("games")
     .select(
-      "title, arena_name, arena_description, settings, tributes!tributes_game_id_fkey(id, name, district, gender, personality, physical_aspect, avatar_url)"
+      "title, arena_name, arena_description, settings, narrator, tributes!tributes_game_id_fkey(id, name, district, gender, personality, physical_aspect, avatar_url)"
     )
     .eq("id", gameId)
     .is("deleted_at", null)

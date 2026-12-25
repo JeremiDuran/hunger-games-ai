@@ -115,7 +115,7 @@ describe("POST /api/game", () => {
 
   it("records the AI request for the Cornucopia", async () => {
     await post(JSON.stringify(validBody));
-    expect(claimAiRequest).toHaveBeenCalledWith(expect.anything(), { userId: "user-1", eventId: null });
+    expect(claimAiRequest).toHaveBeenCalledWith(expect.anything(), { userId: "user-1", story: null });
     expect(finishAiRequest).toHaveBeenCalledExactlyOnceWith(expect.anything(), 7, { usage });
     expect(argsOf("create_game")[0].p_game.settings.cornucopia_description).toBe("A glittering golden horn.");
   });
@@ -129,6 +129,24 @@ describe("POST /api/game", () => {
     expect(await res.json()).toEqual({ error: "insufficient_credits" });
     expect(rpc).not.toHaveBeenCalled();
     expect(claimAiRequest).not.toHaveBeenCalled();
+  });
+
+  it("needs the price of one text of the chosen narrator", async () => {
+    vi.mocked(loadCredits).mockResolvedValue({ ...credits, available: 3, monthly: 3 });
+    const premium = JSON.stringify({ ...validBody, rules: { ...TEST_RULES, narrator: "premium" } });
+
+    expect((await post(premium)).status).toBe(402);
+    expect((await post(JSON.stringify(validBody))).status).toBe(200);
+    expect(argsOf("create_game")[0].p_game.narrator).toBe("standard");
+  });
+
+  it("saves the premium narrator outside the settings, which are locked during the game", async () => {
+    vi.mocked(loadCredits).mockResolvedValue({ ...credits, available: 4, monthly: 4 });
+    await post(JSON.stringify({ ...validBody, rules: { ...TEST_RULES, narrator: "premium" } }));
+
+    const { p_game: game } = argsOf("create_game")[0];
+    expect(game.narrator).toBe("premium");
+    expect(game.settings).not.toHaveProperty("narrator");
   });
 
   it("creates the game without the AI when a limit is reached", async () => {

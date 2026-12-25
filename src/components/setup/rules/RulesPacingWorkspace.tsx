@@ -6,6 +6,7 @@ import { Sliders, Sparkles } from "lucide-react";
 import { TurnGranularitySelector } from "./TurnGranularitySelector";
 import { GamemakerDirectives } from "./GamemakerDirectives";
 import { NarrativeVoiceSelector } from "./NarrativeVoiceSelector";
+import { NarratorSelector } from "./NarratorSelector";
 
 export function RulesPacingWorkspace() {
   const t = useTranslations("setup.rules");
@@ -53,6 +54,9 @@ export function RulesPacingWorkspace() {
       <section aria-labelledby="section-voice" className="space-y-4">
         <div className="p-5 sm:p-6 clip-chamfer-md bg-card/85 border border-border/80 shadow-xs">
           <NarrativeVoiceSelector />
+        </div>
+        <div className="p-5 sm:p-6 clip-chamfer-md bg-card/85 border border-border/80 shadow-xs">
+          <NarratorSelector />
         </div>
       </section>
     </div>
