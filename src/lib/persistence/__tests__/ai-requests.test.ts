@@ -31,11 +31,9 @@ describe("claimAiRequest", () => {
       path: "/rest/v1/rpc/claim_ai_request",
       body: {
         p_user_id: "user-1",
-        p_is_guest: false,
         p_event_id: null,
         p_user_hourly: 150,
         p_user_daily: 400,
-        p_guests_daily: 0,
         p_app_daily: 1000,
         p_event_attempts: 3,
       },

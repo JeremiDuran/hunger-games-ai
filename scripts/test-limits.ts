@@ -81,11 +81,9 @@ async function checkAiClaims(userId: string, gameId: string) {
     const { data } = await admin
       .rpc("claim_ai_request", {
         p_user_id: ownerId,
-        p_is_guest: false,
         p_event_id: eventId,
         p_user_hourly: limits.hourly ?? 100,
         p_user_daily: limits.daily ?? 100,
-        p_guests_daily: 0,
         p_app_daily: 100_000,
         p_event_attempts: limits.attempts ?? 3,
       })
@@ -125,15 +123,12 @@ async function checkPermissions(userId: string, gameId: string) {
     "read the ledger": player.from("usage_ledger").select("id"),
     "claim an AI request": player.rpc("claim_ai_request", {
       p_user_id: userId,
-      p_is_guest: false,
       p_event_id: gameId,
       p_user_hourly: 1,
       p_user_daily: 1,
-      p_guests_daily: 1,
       p_app_daily: 1,
       p_event_attempts: 1,
     }),
-    "purge guests": player.rpc("purge_inactive_guests"),
     "purge the ledger": player.rpc("purge_usage_ledger"),
     "purge sessions": player.rpc("purge_expired_sessions"),
     "read the sign-in records": player.rpc("get_account_records", { p_user_id: userId }),

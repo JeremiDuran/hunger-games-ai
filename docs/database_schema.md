@@ -1,7 +1,7 @@
 # Database Schema Design (Supabase / PostgreSQL)
  
 > **Document Status**: Approved Technical Specification  
-> **Last Updated**: 2026-12-24  
+> **Last Updated**: 2026-12-25  
 > **Related Documents**: [`simulation_engine_reference.md`](./simulation_engine_reference.md), [`technical_stack.md`](./technical_stack.md), [`auth_architecture.md`](./auth_architecture.md), [`routes_and_ux_flow.md`](./routes_and_ux_flow.md)
  
 This document outlines the database architecture for the Hunger Games AI Simulator. Built on Supabase (PostgreSQL), we leverage relational tables with strict Row-Level Security (RLS) and optimized subquery evaluation.
@@ -11,7 +11,8 @@ This document outlines the database architecture for the Hunger Games AI Simulat
 ## 1. Core Foundational Tables (Game Setup & Ownership)
 
 ### `profiles` (Extends Supabase `auth.users`)
-Stores user citizenship, token quota for AI generation, and display metadata for both Guest (anonymous) and Registered accounts.
+Stores user citizenship, token quota for AI generation, and display metadata. A trigger on `auth.users` creates the row with
+each account and refuses anonymous users, because there are no guests.
 - `id` (`UUID`, PK, `REFERENCES auth.users(id) ON DELETE CASCADE`)
 - `username` (`TEXT`, 3 to 30 characters, default: `"Gamemaker-"` and the start of the user id)
 - `role` (`user_role` ENUM: `'user'`, `'admin'`, default: `'user'`)
@@ -124,12 +125,11 @@ cannot pass one:
 
 | Function | Called | What it decides |
 |---|---|---|
-| `check_game_limits()` | Before the AI request for a new game, and again inside `create_game()` | Games per day, stored games, unfinished games |
-| `claim_ai_request()` | Before every AI request | Per player, per event, all guests together, whole app |
+| `check_game_limits()` | Before the AI request for a new game, and again inside `create_game()` | Games per day, stored games |
+| `claim_ai_request()` | Before every AI request | Per player, per event, whole app |
 | `claim_account_export()` | Before every export | Exports per day |
 
-`get_account_records()` returns the sign-ins and usage records of one user for the export. `is_guest` is only set for AI
-requests, because only their limit needs it.
+`get_account_records()` returns the sign-ins and usage records of one user for the export.
 
 Scheduled jobs:
 
@@ -138,7 +138,6 @@ Scheduled jobs:
 | `purge_trashed_games()` | Daily, `purge-trashed-games` | Games that were in the trash for 30 days |
 | `purge_usage_ledger()` | Daily, `purge-usage-ledger` | Usage records older than 30 days |
 | `purge_expired_sessions()` | Daily, `purge-expired-sessions` | Sessions of accounts that were not used for 30 days, with their IP address and browser name |
-| `purge_inactive_guests(p_inactive_days)` | Daily, `purge-inactive-guests`, **switched off until the owner decides** | Guests who were not active for 90 days, with their games |
 
 ---
 
@@ -148,8 +147,7 @@ All tables enforce Row-Level Security, and visitors have only the rights they ne
 
 1. **Profiles**: users read their own profile and may change only `username`.
 2. **Games, tributes, phases, events and alliances**: users read what belongs to their own games.
-   Members may also change the title, favourite, archive and trash fields of a game and delete it from the trash. Guests
-   change nothing.
+   They may also change the title, favourite, archive and trash fields of a game and delete it from the trash.
 3. **Writes**: the server checks the user, then calls database functions that only the secret key may run. Refusals use
    `PTxxx` error codes, which the app turns into HTTP status codes.
 4. **Usage ledger**: no policy, so visitors cannot see it.

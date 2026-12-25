@@ -67,9 +67,6 @@ function toLimitArgs(limits: GameLimits | null) {
   return {
     max_daily: limits?.maxDaily ?? null,
     max_stored: limits?.maxStored ?? null,
-    // TODO: remove both with the migration that drops the guest limits. Until then the database requires them.
-    max_unfinished: null,
-    replace_unfinished: false,
   };
 }
 

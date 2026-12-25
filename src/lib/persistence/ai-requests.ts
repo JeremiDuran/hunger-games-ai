@@ -30,9 +30,6 @@ export async function claimAiRequest(admin: AdminClient, { userId, eventId }: Ai
   const { data } = await admin
     .rpc("claim_ai_request", {
       p_user_id: userId,
-      // TODO: remove both guest arguments with the migration that drops them from the function, which requires them.
-      p_is_guest: false,
-      p_guests_daily: 0,
       p_event_id: eventId as string, // Generated types cannot express nullable function arguments.
       p_user_hourly: PLAYER_AI_LIMITS.hourly,
       p_user_daily: PLAYER_AI_LIMITS.daily,
