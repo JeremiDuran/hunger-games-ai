@@ -9,7 +9,7 @@ const roundToFive = (value: number) => Math.round(value / 5) * 5;
 export function estimateGameCredits(tributeCount: number, narrator: Narrator): { usual: number; high: number } {
   const { credits } = NARRATORS[narrator];
   return {
-    usual: roundToFive((3.2 * tributeCount - 9) * credits),
-    high: roundToFive((3.9 * tributeCount + 5) * credits),
+    usual: roundToFive((2.94 * tributeCount - 9) * credits),
+    high: roundToFive(3.7 * tributeCount * credits),
   };
 }

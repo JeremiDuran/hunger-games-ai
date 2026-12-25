@@ -82,7 +82,7 @@ export function LivePhaseNavigator({
               type="button"
               onClick={() => onSelectStep(phase.id)}
               aria-current={isSelected ? "page" : undefined}
-              className={`relative group w-14 h-12 md:w-full md:h-14 clip-chamfer-xs border font-mono font-bold text-xs sm:text-sm tracking-wider flex flex-col items-center justify-center transition-all cursor-pointer ${
+              className={`relative group shrink-0 w-14 h-12 md:w-full md:h-14 clip-chamfer-xs border font-mono font-bold text-xs sm:text-sm tracking-wider flex flex-col items-center justify-center transition-all cursor-pointer ${
                 isSelected
                   ? "bg-primary text-black border-primary shadow-[0_0_15px_var(--theme-glow)] scale-105"
                   : "bg-background/80 hover:bg-card text-foreground border-border hover:border-primary/50"

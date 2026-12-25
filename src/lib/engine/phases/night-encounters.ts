@@ -236,7 +236,6 @@ export function createNight(context: NightContext) {
     }
   }
 
-  /** `prowler` is awake and moving, `sleeper` is not. */
   /** The last two find each other in the dark. Both are awake. */
   function resolveFinalDuel(tributeA: EngineTribute, tributeB: EngineTribute): NightEncounter {
     const participants = [tributeA, tributeB];
@@ -258,6 +257,7 @@ export function createNight(context: NightContext) {
     };
   }
 
+  /** `prowler` is awake and moving, `sleeper` is not. */
   function resolvePair(prowler: EngineTribute, sleeper: EngineTribute): NightEncounter {
     const participants = [prowler, sleeper];
     const kind: PairKind = pickKind(NIGHT_ENCOUNTER_WEIGHTS.pair, {
