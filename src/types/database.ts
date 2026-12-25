@@ -305,6 +305,7 @@ export type Database = {
           id: string
           is_favorite: boolean
           last_played_at: string
+          narrator: Database["public"]["Enums"]["narrator"]
           phase_count: number
           rematch_of: string | null
           runtime_npcs: NonNullable<Json>
@@ -330,6 +331,7 @@ export type Database = {
           id?: string
           is_favorite?: boolean
           last_played_at?: string
+          narrator?: Database["public"]["Enums"]["narrator"]
           phase_count?: number
           rematch_of?: string | null
           runtime_npcs?: NonNullable<Json>
@@ -354,6 +356,7 @@ export type Database = {
           id?: string
           is_favorite?: boolean
           last_played_at?: string
+          narrator?: Database["public"]["Enums"]["narrator"]
           phase_count?: number
           rematch_of?: string | null
           runtime_npcs?: NonNullable<Json>
@@ -691,6 +694,7 @@ export type Database = {
     }
     Enums: {
       game_status: "setup" | "in_progress" | "finished"
+      narrator: "standard" | "premium"
       tribute_gender: "male" | "female" | "non_binary" | "unspecified"
       tribute_status: "alive" | "dead"
       user_role: "user" | "admin"
@@ -822,6 +826,7 @@ export const Constants = {
   public: {
     Enums: {
       game_status: ["setup", "in_progress", "finished"],
+      narrator: ["standard", "premium"],
       tribute_gender: ["male", "female", "non_binary", "unspecified"],
       tribute_status: ["alive", "dead"],
       user_role: ["user", "admin"],

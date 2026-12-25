@@ -20,10 +20,13 @@ function fakeAdmin(body: unknown, status = 200) {
 }
 
 describe("claimAiRequest", () => {
-  it("sends the price and every limit", async () => {
+  it.each([
+    ["standard", 1],
+    ["premium", 4],
+  ] as const)("sends the price of the %s narrator and every limit", async (narrator, price) => {
     const { admin, requests } = fakeAdmin({ status: "granted", claim_id: 7, credits_left: 99 });
 
-    expect(await claimAiRequest(admin, { userId: "user-1", eventId: "event-1" })).toEqual({
+    expect(await claimAiRequest(admin, { userId: "user-1", story: { eventId: "event-1", narrator } })).toEqual({
       status: "granted",
       claim_id: 7,
       credits_left: 99,
@@ -33,7 +36,7 @@ describe("claimAiRequest", () => {
       body: {
         p_user_id: "user-1",
         p_event_id: "event-1",
-        p_credits: 1,
+        p_credits: price,
         p_user_hourly: 300,
         p_event_attempts: 3,
         p_app_daily_usd: 0.5,
@@ -43,13 +46,13 @@ describe("claimAiRequest", () => {
 
   it("asks no credits for the Cornucopia", async () => {
     const { admin, requests } = fakeAdmin({ status: "granted", claim_id: 7, credits_left: 100 });
-    await claimAiRequest(admin, { userId: "user-1", eventId: null });
+    await claimAiRequest(admin, { userId: "user-1", story: null });
     expect(requests[0].body).toMatchObject({ p_event_id: null, p_credits: 0 });
   });
 
   it("throws when the database does not answer, so nothing is sent without permission", async () => {
     const { admin } = fakeAdmin({ code: "XX000", message: "down" }, 500);
-    await expect(claimAiRequest(admin, { userId: "user-1", eventId: null })).rejects.toThrow();
+    await expect(claimAiRequest(admin, { userId: "user-1", story: null })).rejects.toThrow();
   });
 });
 

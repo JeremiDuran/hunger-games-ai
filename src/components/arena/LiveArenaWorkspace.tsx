@@ -9,6 +9,8 @@ import { LiveArenaHeader } from "./LiveArenaHeader";
 import { LivePhaseNavigator } from "./LivePhaseNavigator";
 import { LiveArenaBottomBar } from "./LiveArenaBottomBar";
 import { ArenaEventCard } from "./ArenaEventCard";
+import { ArenaNarratorCard } from "./ArenaNarratorCard";
+import { CreditsPauseNotice } from "./CreditsPauseNotice";
 import { BackgroundArenaHolo } from "@/components/setup/backgrounds/BackgroundArenaHolo";
 
 interface LiveArenaWorkspaceProps {
@@ -47,9 +49,11 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId, isReplay }: LiveAre
     isStreaming,
     isSimulating,
     hasAdvanceError,
+    hasTextsLeft,
     canGoPrevPhase,
     canGoNextPhase,
     handleRetryNarrative,
+    handleNarratorChanged,
     handleNextEvent,
     handleAdvanceSimulation,
     handlePrevPhase,
@@ -223,7 +227,14 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId, isReplay }: LiveAre
                   narrative={narrative}
                   pacing={pacing}
                   isCurrentEvent={isCurrent}
-                  onRetry={handleRetryNarrative}
+                  pauseNotice={
+                    <CreditsPauseNotice
+                      gameId={gameId}
+                      narrator={game.narrator}
+                      onNarratorChanged={handleNarratorChanged}
+                      onRetry={handleRetryNarrative}
+                    />
+                  }
                 />
               );
             })}
@@ -261,6 +272,10 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId, isReplay }: LiveAre
               <ExternalLink className="h-3.5 w-3.5" />
             </Link>
           </div>
+
+          {hasTextsLeft && (
+            <ArenaNarratorCard gameId={gameId} narrator={game.narrator} onChanged={handleNarratorChanged} />
+          )}
         </aside>
       </main>
 

@@ -408,6 +408,7 @@ describe("Rules & Protocol Setup Schema (Step 3)", () => {
       expect(result.data.enableMidGameFeast).toBe(true);
       expect(result.data.enableSpecialEvents).toBe(true);
       expect(result.data.narrativeVoice).toBe("novel_cinematic");
+      expect(result.data.narrator).toBe("standard");
       expect(result.data.victoryCondition).toBe("sole_victor");
     }
   });
@@ -424,6 +425,7 @@ describe("Rules & Protocol Setup Schema (Step 3)", () => {
       enableMidGameFeast: false,
       enableSpecialEvents: false,
       narrativeVoice: "capitol_broadcast",
+      narrator: "premium",
       victoryCondition: "district_duo_twist",
     };
 

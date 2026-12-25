@@ -3,8 +3,8 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { CREDITS_PER_TEXT } from "@/config/credits";
 import { GAME_LIMITS } from "@/config/limits";
+import { NARRATORS } from "@/config/narrators";
 import { describeAiError, generateCornucopiaDescription, type CornucopiaRequest } from "@/lib/ai";
 import { apiError, authorizeRequest, readJsonBody } from "@/lib/api/request";
 import { loadCredits } from "@/lib/dal/credits";
@@ -24,7 +24,7 @@ type AdminClient = ReturnType<typeof createAdminClient>;
 async function describeCornucopia(admin: AdminClient, userId: string, arena: CornucopiaRequest) {
   if (!process.env.OPENROUTER_API_KEY) return undefined;
 
-  const claim = await claimAiRequest(admin, { userId, eventId: null });
+  const claim = await claimAiRequest(admin, { userId, story: null });
   if (claim.status !== "granted") {
     logSecurityEvent("ai_limit_reached", { userId });
     return undefined;
@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
   try {
     // The game would pause at its first event.
     const credits = await loadCredits(supabase);
-    if (credits.available < CREDITS_PER_TEXT) return apiError("insufficient_credits");
+    if (credits.available < NARRATORS[rules.narrator].credits) return apiError("insufficient_credits");
 
     const admin = createAdminClient();
     // Before the AI request, which would otherwise be spent on a game that cannot be saved.

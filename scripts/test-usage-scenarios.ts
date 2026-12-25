@@ -7,12 +7,15 @@
  * Their cost stays in `ai_daily_usage`, because the money was really spent.
  *
  * Usage: npx tsx scripts/test-usage-scenarios.ts [scenario ...]
- * Without names it plays all scenarios at the same time. Set OPENROUTER_DEFAULT_MODEL to try another model.
+ * Without names it plays all scenarios at the same time. Set OPENROUTER_DEFAULT_MODEL to try another model
+ * at the price of the narrator.
  */
 
 import assert from "node:assert/strict";
 import { ARENA_PRESETS } from "../src/config/arena-presets";
-import { CREDITS_PER_TEXT, estimateGameCredits } from "../src/config/credits";
+import { estimateGameCredits } from "../src/config/credits";
+import { UNKNOWN_REQUEST_COST_USD } from "../src/config/limits";
+import { NARRATORS } from "../src/config/narrators";
 import { CANON_74TH_TRIBUTES } from "../src/config/tribute-presets";
 import { advanceAndSavePhase, createAndSaveGame } from "../src/lib/persistence/game-writes";
 import { DEFAULT_RULES_STATE } from "../src/lib/schemas/setup";
@@ -75,6 +78,8 @@ const SCENARIOS: Record<string, Scenario> = {
     hazards: { enableBloodbath: false },
   },
   huge_novel: { tributes: 48, rules: {} },
+  premium_novel: { tributes: 24, rules: { narrator: "premium" } },
+  premium_longest_texts: { tributes: 12, rules: { narrator: "premium" }, longestTexts: true },
   longest_texts: { tributes: 24, rules: { muttationTiming: "night_stalkers" }, longestTexts: true },
 };
 
@@ -159,18 +164,21 @@ async function playGame(
     .select("credits, cost_usd")
     .eq("user_id", userId)
     .throwOnError();
+  const { narrator } = { ...DEFAULT_RULES_STATE, ...scenario.rules };
   const creditsUsed = creditsBefore - (await loadAvailableCredits(player));
-  assert.equal(creditsUsed, usages.length * CREDITS_PER_TEXT, "every saved text was paid for, and nothing else");
+  assert.equal(creditsUsed, usages.length * NARRATORS[narrator].credits, "every saved text was paid for, and nothing else");
   assert.equal(total(ledger.map(({ credits }) => credits)), creditsUsed, "the ledger has the same credits");
+  const failedCost = (results.length - usages.length) * UNKNOWN_REQUEST_COST_USD;
+  const expectedCost = total(usages.map(({ costUsd }) => costUsd)) + failedCost;
   assert.ok(
-    Math.abs(total(ledger.map(({ cost_usd }) => cost_usd)) - total(usages.map(({ costUsd }) => costUsd))) < 0.000001,
-    "the ledger has the cost that OpenRouter reported"
+    Math.abs(total(ledger.map(({ cost_usd }) => cost_usd)) - expectedCost) < 0.000001,
+    "the ledger has the cost that OpenRouter reported, and the careful amount for failed requests"
   );
 
   const average = (key: "inputTokens" | "outputTokens") =>
     Math.round(total(usages.map((usage) => usage[key])) / usages.length);
   const highest = (key: "inputTokens" | "outputTokens" | "costUsd") => Math.max(...usages.map((usage) => usage[key] ?? 0));
-  const estimate = estimateGameCredits(scenario.tributes);
+  const estimate = estimateGameCredits(scenario.tributes, narrator);
   return (
     `${name} (${scenario.tributes} tributes): ${results.length} texts, ${results.length - usages.length} fallbacks, ` +
     `${creditsUsed} credits (estimate ${estimate.usual}, rarely over ${estimate.high})\n` +

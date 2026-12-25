@@ -366,15 +366,7 @@ describe("AI Core Engine (src/lib/ai.ts)", () => {
     });
 
     it("returns storytelling model instance without errors", () => {
-      const model = getStorytellingModel(undefined, "mock-api-key");
-      expect(model).toBeDefined();
-    });
-
-    it("returns storytelling model with provider ignore and fallback models", () => {
-      const model = getStorytellingModel(undefined, "mock-api-key", {
-        ignoreProviders: ["InclusionAI", "liquid"],
-        models: ["google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free"],
-      });
+      const model = getStorytellingModel({ apiKey: "mock-api-key" });
       expect(model).toBeDefined();
     });
   });

@@ -4,6 +4,7 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Narrator } from "@/config/narrators";
 import { dbEventToEngine, dbGameSettingsToEngine, dbTributeToEngine } from "@/lib/engine/adapters";
 import { serializeEventToNarrativePayload } from "@/lib/engine/narrative-serializer";
 import type { NarrativeRequest } from "@/lib/schemas/narrative";
@@ -19,6 +20,7 @@ interface EventRef {
 export interface EventNarrative {
   /** Empty until the AI has written the text. */
   savedText: string;
+  narrator: Narrator;
   request: NarrativeRequest;
 }
 
@@ -29,7 +31,7 @@ export async function loadEventNarrative(
 ): Promise<EventNarrative | null> {
   const { data: event } = await client
     .from("game_phase_events")
-    .select("*, game:games!inner(title, arena_name, arena_description, settings)")
+    .select("*, game:games!inner(title, arena_name, arena_description, settings, narrator)")
     .eq("id", eventId)
     .eq("game_id", gameId)
     .is("game.deleted_at", null)
@@ -47,6 +49,7 @@ export async function loadEventNarrative(
   const { game } = event;
   return {
     savedText: event.narrative_text.trim(),
+    narrator: game.narrator,
     request: serializeEventToNarrativePayload(dbEventToEngine(event), {
       simulationTitle: game.title,
       arenaName: game.arena_name,

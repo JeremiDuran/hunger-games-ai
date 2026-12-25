@@ -18,7 +18,6 @@ import {
   Volume2,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { CreditsPauseNotice } from "./CreditsPauseNotice";
 import { TributePortrait } from "@/components/tributes/TributePortrait";
 import { Tables } from "@/types/database";
 import { GamePacing } from "@/types/setup";
@@ -39,8 +38,8 @@ export interface ArenaEventCardProps {
   narrative?: EventNarrativeState;
   pacing?: GamePacing;
   isCurrentEvent?: boolean;
-  /** Asks again for the story of the current event. */
-  onRetry: () => void;
+  /** Stands in for the story while the player cannot pay for it. */
+  pauseNotice: React.ReactNode;
 }
 
 export function ArenaEventCard({
@@ -49,7 +48,7 @@ export function ArenaEventCard({
   narrative,
   pacing = "cinematic",
   isCurrentEvent = false,
-  onRetry,
+  pauseNotice,
 }: ArenaEventCardProps) {
   const t = useTranslations("arena");
   const cardRef = useRef<HTMLDivElement>(null);
@@ -454,7 +453,7 @@ export function ArenaEventCard({
             </p>
           </div>
         ) : narrative?.status === "paused" ? (
-          <CreditsPauseNotice onRetry={onRetry} />
+          pauseNotice
         ) : narrative?.status === "error" ? (
           /* Narrative Failed -> Graceful Fallback into Technical Telemetry */
           <div className="space-y-2">

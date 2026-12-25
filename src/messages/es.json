@@ -13,6 +13,17 @@
     "cancel": "Cancelar",
     "credits": "{count, plural, one {# crédito} other {# créditos}}"
   },
+  "narrator": {
+    "price": "{count, plural, one {# crédito} other {# créditos}} por texto",
+    "standard": {
+      "name": "Narrador estándar",
+      "description": "Buenas historias al precio más bajo, para partidas largas."
+    },
+    "premium": {
+      "name": "Narrador premium",
+      "description": "Un modelo de IA más potente que escribe escenas más ricas."
+    }
+  },
   "a11y": {
     "skipToContent": "Saltar al contenido principal",
     "themeToggle": "Personalizar tema y apariencia",
@@ -398,6 +409,8 @@
         "disasterReactive": "Solo en Estancamiento",
         "disasterReactiveDesc": "Trampas activadas únicamente cuando el combate entra en un punto muerto prolongado."
       },
+      "narratorHeading": "Narrador",
+      "narratorSubheading": "Elige qué modelo de IA escribe la historia. Puedes cambiarlo en cualquier momento de la partida.",
       "voiceHeading": "Voz Narrativa y Personalidad de IA",
       "voiceSubheading": "Instruye el tono, vocabulario y perspectiva del narrador de IA.",
       "narrativeVoice": {
@@ -453,11 +466,13 @@
       "launchingProgress": "DESPLEGANDO PLATAFORMAS Y CALIBRANDO SIMULACIÓN...",
       "launchError": "No se pudo crear la partida. Inténtalo de nuevo.",
       "limitReached": "Has creado el máximo de partidas permitido en 24 horas. Inténtalo de nuevo más tarde.",
-      "noCredits": "No te quedan créditos para empezar una partida. En tu perfil puedes ver cuándo recibirás más.",
+      "noCredits": "No tienes créditos suficientes para el primer texto de esta partida. Prueba con el narrador estándar o mira en tu perfil cuándo recibirás más.",
       "credits": {
-        "estimate": "Una partida de este tamaño suele usar unos {usual} créditos y rara vez más de {high}.",
+        "estimate": "Con el narrador {narrator, select, premium {premium} other {estándar}}, una partida de este tamaño suele usar unos {usual} créditos y rara vez más de {high}.",
         "available": "Tienes {count, plural, one {# crédito} other {# créditos}}.",
-        "mayPause": "Si se acaban, la partida queda en pausa hasta que recibas más el {date}."
+        "mayPause": "Si se acaban, la partida queda en pausa hasta que recibas más el {date}.",
+        "willPause": "Tus créditos alcanzan para {texts, plural, one {# texto} other {unos # textos}}, así que esta partida quedará en pausa antes de terminar. Recibirás más créditos el {date}.",
+        "canSwitch": "También puedes pasar al narrador estándar durante la partida."
       },
       "storageFull": "Has alcanzado el máximo de partidas que puedes guardar. Elimina algunas de tu archivo, incluida la papelera, e inténtalo de nuevo.",
       "returnLobbyCta": "Volver al Centro de Creadores",
@@ -550,9 +565,16 @@
     },
     "aiNotice": "Texto generado automáticamente (IA)",
     "builtInNotice": "Texto incorporado. El narrador de IA no está disponible en este momento.",
+    "narrator": {
+      "title": "Narrador",
+      "description": "El cambio se aplica a partir del siguiente texto.",
+      "changeError": "No se pudo cambiar el narrador. Inténtalo de nuevo."
+    },
     "creditsPause": {
-      "title": "Partida en pausa: no te quedan créditos",
-      "body": "Cada texto de la historia que escribe la IA cuesta un crédito. Tu partida está guardada y seguirá aquí en cuanto tengas nuevos créditos.",
+      "title": "Partida en pausa: no tienes créditos suficientes",
+      "body": "El siguiente texto de la historia cuesta {price, plural, one {# crédito} other {# créditos}}. Tu partida está guardada y seguirá aquí en cuanto tengas créditos suficientes.",
+      "standardOffer": "Todavía tienes {available}. Con el narrador estándar un texto cuesta solo {price}, así que puedes seguir ahora.",
+      "continueStandard": "Continuar con el narrador estándar",
       "renewal": "Recibirás {count} nuevos el {date}."
     },
     "interruptedNotice": "La conexión se interrumpió y esta historia está incompleta. Vuelve a abrir la partida para obtener el texto completo."
@@ -937,7 +959,7 @@
     },
     "credits": {
       "title": "Créditos",
-      "description": "Cada texto de la historia que escribe la IA cuesta un crédito. Los textos incorporados y volver a leer una historia son gratis.",
+      "description": "Cada texto de la historia que escribe la IA cuesta {standard, plural, one {# crédito} other {# créditos}} con el narrador estándar y {premium} con el premium. Los textos incorporados y volver a leer una historia son gratis.",
       "monthly": "Disponibles este mes",
       "monthlyValue": "{count} de {allowance}",
       "renewal": "Nuevos créditos mensuales el",

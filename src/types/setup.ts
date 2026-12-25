@@ -1,3 +1,4 @@
+import type { Narrator } from "@/config/narrators";
 import { Database } from "@/types/database";
 
 export type GameStatus = Database["public"]["Enums"]["game_status"];
@@ -87,6 +88,8 @@ export interface RulesSetupState {
   enableSpecialEvents: boolean;
   customNpcs?: Array<{ name: string; description: string }>;
   narrativeVoice: NarrativeVoice;
+  /** The only rule that can still change after the game has started. */
+  narrator: Narrator;
   victoryCondition: VictoryCondition;
 }
 

@@ -145,10 +145,14 @@ export async function narrateEvent(admin: DbClient, event: Tables<"game_phase_ev
   const narrative = await loadEventNarrative(admin, ref);
   if (!narrative) throw new Error(`Event ${event.id} does not exist`);
 
-  const claim = payerId ? await claimAiRequest(admin, { userId: payerId, eventId: event.id }) : null;
+  const { narrator } = narrative;
+  const claim = payerId ? await claimAiRequest(admin, { userId: payerId, story: { eventId: event.id, narrator } }) : null;
   if (claim && claim.status !== "granted") throw new Error(`Event ${event.id} may not be narrated: ${claim.status}`);
 
-  const result = await generateNarrativeWithMetadata(narrative.request);
+  const result = await generateNarrativeWithMetadata(narrative.request, {
+    narrator,
+    model: process.env.OPENROUTER_DEFAULT_MODEL,
+  });
   if (claim) {
     await finishAiRequest(admin, claim.claim_id, result.usage ? { usage: result.usage, text: result.text } : null);
   } else if (!result.isFallback) {

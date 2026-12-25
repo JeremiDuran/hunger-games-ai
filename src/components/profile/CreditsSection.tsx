@@ -1,4 +1,5 @@
 import { useFormatter, useTranslations } from "next-intl";
+import { NARRATORS } from "@/config/narrators";
 import type { Credits } from "@/lib/auth/viewer";
 import { ProfileSection } from "./ProfileSection";
 
@@ -7,7 +8,10 @@ export function CreditsSection({ credits }: { credits: Credits | null }) {
   const format = useFormatter();
 
   return (
-    <ProfileSection title={t("title")} description={t("description")}>
+    <ProfileSection
+      title={t("title")}
+      description={t("description", { standard: NARRATORS.standard.credits, premium: NARRATORS.premium.credits })}
+    >
       {credits ? (
         <dl className="grid gap-x-6 gap-y-2 text-sm font-mono sm:grid-cols-[auto_1fr]">
           <dt className="text-muted-foreground">{t("monthly")}</dt>

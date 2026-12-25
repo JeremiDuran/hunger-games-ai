@@ -28,6 +28,8 @@ Represents an instance of a Hunger Games simulation configured by a user.
 - **Arena Environment & Storytelling Lore**:
   - `arena_name` (`TEXT`, default: `'Verdant Tropics'`)
   - `arena_description` (`TEXT`, rich environmental lore injected into LLM storytelling prompts)
+- `narrator` (`narrator` ENUM: `'standard'`, `'premium'`, default: `'standard'`): which AI model writes the story, and at
+  which price. It is not part of `settings`, which are locked once the game starts: the owner may change it at any time
 - **Settings Matrix** (`JSONB`):
   - `enable_bloodbath` (`BOOLEAN`, default: `true`)
   - `enable_muttations` (`BOOLEAN`, default: `true`)
@@ -109,7 +111,7 @@ To guarantee match integrity and prevent retro-active tampering during simulatio
 
 1. **`trigger_validate_game_state_update`**:
    - `id`, `user_id`, and `created_at` are strictly immutable.
-   - When a game is `in_progress` or `finished`, its core setup parameters (`arena_name`, `arena_description`, `settings`, `tribute_count`) are locked. The owner may change `title` at any time and cannot be updated.
+   - When a game is `in_progress` or `finished`, its core setup parameters (`arena_name`, `arena_description`, `settings`, `tribute_count`) are locked. The owner may change `title` and `narrator` at any time.
    - When a game is `finished`, outcome fields (`winner_id`, `current_day`, `current_phase_type`, `ended_at`) cannot be modified.
 2. **`trigger_validate_tribute_state_mutation`**:
    - Tributes can only be inserted or deleted when the parent game is in `'setup'` status. Adding or removing tributes from an active or finished match throws an exception.
@@ -120,7 +122,8 @@ To guarantee match integrity and prevent retro-active tampering during simulatio
 
 ### Credits
 
-One credit pays for one text that the AI wrote and the database saved (`CREDITS_PER_TEXT` in `src/config/credits.ts`).
+A text that the AI wrote and the database saved costs 1 credit with the standard narrator and 4 with the premium one
+(`src/config/narrators.ts`). The narrator of the game at that moment decides.
 Built-in texts, failed requests, replays and the description of the Cornucopia are free.
 
 | Table | Contents | Readable by |
@@ -171,7 +174,7 @@ All tables enforce Row-Level Security, and visitors have only the rights they ne
 
 1. **Profiles**: users read their own profile and may change only `username`.
 2. **Games, tributes, phases, events and alliances**: users read what belongs to their own games.
-   They may also change the title, favourite, archive and trash fields of a game and delete it from the trash.
+   They may also change the title, narrator, favourite, archive and trash fields of a game and delete it from the trash.
 3. **Writes**: the server checks the user, then calls database functions that only the secret key may run. Refusals use
    `PTxxx` error codes, which the app turns into HTTP status codes.
 4. **Credits**: users read their own account through `get_my_credits()` and can change nothing. The usage ledger, the

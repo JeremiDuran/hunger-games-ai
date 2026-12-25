@@ -50,13 +50,13 @@ export async function POST(req: NextRequest, context: RouteContext) {
     if (!process.env.OPENROUTER_API_KEY) {
       return textResponse(generateBarebonesFallback(narrative.request), "fallback-no-key");
     }
-    claim = await claimAiRequest(admin, { userId: user.id, eventId });
+    claim = await claimAiRequest(admin, { userId: user.id, story: { eventId, narrator: narrative.narrator } });
   } catch (error) {
     logError("[api/narrative] Failed to load event", error, ref);
     return apiError("unexpected");
   }
 
-  const { request } = narrative;
+  const { request, narrator } = narrative;
   if (claim.status === "limited") {
     logSecurityEvent("ai_limit_reached", { userId: user.id, eventId });
     return textResponse(generateBarebonesFallback(request), "fallback-limited");
@@ -66,7 +66,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
   if (claim.status !== "granted") return apiError("busy");
 
   const { claim_id: claimId, credits_left: creditsLeft } = claim;
-  const deltas = streamNarrative(request);
+  const deltas = streamNarrative(request, { narrator });
 
   // Wait for the first text before responding: until then a failure can still become the fallback.
   let first: IteratorResult<string, AiUsage>;

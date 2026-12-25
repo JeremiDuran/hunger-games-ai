@@ -5,13 +5,13 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { CREDITS_PER_TEXT } from "@/config/credits";
 import {
   APP_DAILY_AI_BUDGET_USD,
   MAX_AI_ATTEMPTS_PER_EVENT,
   PLAYER_HOURLY_AI_LIMIT,
   UNKNOWN_REQUEST_COST_USD,
 } from "@/config/limits";
+import { NARRATORS, type Narrator } from "@/config/narrators";
 import type { AiUsage } from "@/lib/ai";
 import { logError } from "@/lib/log-error";
 import type { Database } from "@/types/database";
@@ -28,16 +28,16 @@ export type AiClaim = z.infer<typeof claimSchema>;
 
 interface AiClaimRequest {
   userId: string;
-  /** Null for the Cornucopia of a game that does not exist yet, which is free. */
-  eventId: string | null;
+  /** The event to write, and the narrator that sets its price. Null for the Cornucopia of a new game, which is free. */
+  story: { eventId: string; narrator: Narrator } | null;
 }
 
-export async function claimAiRequest(admin: AdminClient, { userId, eventId }: AiClaimRequest): Promise<AiClaim> {
+export async function claimAiRequest(admin: AdminClient, { userId, story }: AiClaimRequest): Promise<AiClaim> {
   const { data } = await admin
     .rpc("claim_ai_request", {
       p_user_id: userId,
-      p_event_id: eventId as string, // Generated types cannot express nullable function arguments.
-      p_credits: eventId ? CREDITS_PER_TEXT : 0,
+      p_event_id: (story?.eventId ?? null) as string, // Generated types cannot express nullable function arguments.
+      p_credits: story ? NARRATORS[story.narrator].credits : 0,
       p_user_hourly: PLAYER_HOURLY_AI_LIMIT,
       p_event_attempts: MAX_AI_ATTEMPTS_PER_EVENT,
       p_app_daily_usd: APP_DAILY_AI_BUDGET_USD,

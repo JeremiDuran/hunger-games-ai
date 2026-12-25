@@ -16,6 +16,7 @@ import {
   TributeGender,
   TributesSetupState,
 } from "@/types/setup";
+import { DEFAULT_NARRATOR, NARRATOR_IDS } from "@/config/narrators";
 import { MAX_TOTAL_TRIBUTES, MIN_TOTAL_TRIBUTES } from "@/config/tribute-presets";
 
 /** i18n key under `setup.validation` in `src/messages/*.json`. */
@@ -93,6 +94,7 @@ export const DEFAULT_RULES_STATE: RulesSetupState = {
   enableSpecialEvents: true,
   customNpcs: [],
   narrativeVoice: "novel_cinematic",
+  narrator: DEFAULT_NARRATOR,
   victoryCondition: "sole_victor",
 };
 
@@ -132,6 +134,7 @@ export const rulesSetupSchema = z.object({
   narrativeVoice: z
     .enum(["novel_cinematic", "capitol_broadcast", "gamemaker_log"] as const satisfies readonly [NarrativeVoice, ...NarrativeVoice[]])
     .default("novel_cinematic"),
+  narrator: z.enum(NARRATOR_IDS).default(DEFAULT_NARRATOR),
   victoryCondition: z
     .enum(["sole_victor", "district_duo_twist", "no_victors"] as const satisfies readonly [VictoryCondition, ...VictoryCondition[]])
     .default("sole_victor"),
@@ -220,6 +223,7 @@ export function toGameDbPayload(arenaState: ArenaSetupState, rulesState: RulesSe
     title: validated.simulationTitle,
     arena_name: validated.arenaName,
     arena_description: validated.arenaDescription,
+    narrator: validatedRules.narrator,
     settings: {
       enable_bloodbath: validated.hazards.enableBloodbath,
       enable_muttations: validated.hazards.enableMuttations,
