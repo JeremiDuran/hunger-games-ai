@@ -26,6 +26,7 @@ const payingPlayer = createDevVisitor();
 
 /** Marks what this script adds to the daily totals, which have no user to clean them up by. */
 const TEST_MODEL = `test-limits/${crypto.randomUUID()}`;
+const FAILED_COST_USD = 0.0005;
 let failedRequests = 0;
 
 const recordsSchema = z.object({
@@ -82,7 +83,7 @@ async function finish(claimId: number, text?: string) {
   const { data } = await admin
     .rpc("finish_ai_request", {
       p_claim_id: claimId,
-      p_usage: text ? usage : null,
+      p_usage: text ? usage : { cost_usd: FAILED_COST_USD },
       p_text: (text ?? null) as string, // Generated types cannot express nullable function arguments.
     })
     .throwOnError();
@@ -96,14 +97,20 @@ async function removeDailyTotals() {
   // Failed requests have no model, so they share one row with the real ones of the day.
   const { data } = await admin
     .from("ai_daily_usage")
-    .select("day, failed")
+    .select("day, failed, cost_usd")
     .eq("model", "unknown")
     .order("day", { ascending: false })
     .limit(1)
     .single()
     .throwOnError();
   const row = admin.from("ai_daily_usage");
-  const change = data.failed === failedRequests ? row.delete() : row.update({ failed: data.failed - failedRequests });
+  const change =
+    data.failed === failedRequests
+      ? row.delete()
+      : row.update({
+          failed: data.failed - failedRequests,
+          cost_usd: data.cost_usd - failedRequests * FAILED_COST_USD,
+        });
   await change.eq("model", "unknown").eq("day", data.day).throwOnError();
 }
 
@@ -183,7 +190,14 @@ async function checkCredits(userId: string) {
   assert.equal(warmUp.credits_left, 99);
   assert.equal(await finish(warmUp.claim_id), 0);
   assert.deepEqual(await balances(), { monthly: 100, extra: 0 });
-  pass("a failed request costs nothing");
+  const { data: failure } = await admin
+    .from("usage_ledger")
+    .select("credits, cost_usd, outcome")
+    .eq("id", warmUp.claim_id)
+    .single()
+    .throwOnError();
+  assert.deepEqual([failure.credits, failure.cost_usd, failure.outcome], [0, FAILED_COST_USD, "failed"]);
+  pass("a failed request costs the player nothing, but counts for the daily budget");
 
   await setAccount({ monthly_balance: 1 });
   const parallel = await Promise.all([a, b, c].map((event) => claim(userId, event.id)));
@@ -269,7 +283,7 @@ async function checkPermissions(userId: string, gameId: string) {
       p_event_attempts: 1,
       p_app_daily_usd: 1,
     }),
-    "finish an AI request": player.rpc("finish_ai_request", { p_claim_id: 1, p_usage: null, p_text: "" }),
+    "finish an AI request": player.rpc("finish_ai_request", { p_claim_id: 1, p_usage: {}, p_text: "" }),
     "read the daily costs": player.from("ai_daily_usage").select("day"),
     "read the gifts and payments": player.from("credit_grants").select("id"),
     "give themselves credits": player.rpc("grant_credits", { p_user_id: userId, p_credits: 999, p_reference: "x" }),
@@ -351,8 +365,13 @@ async function main() {
     userIds.push(payingId);
     await checkCredits(payingId);
   } finally {
-    await removeDailyTotals();
-    await Promise.all(userIds.map((userId) => deleteTestUser(admin, userId)));
+    // Each clean-up runs even when another one fails.
+    const cleanUps = await Promise.allSettled([
+      ...userIds.map((userId) => deleteTestUser(admin, userId)),
+      removeDailyTotals(),
+    ]);
+    const failures = cleanUps.flatMap((result) => (result.status === "rejected" ? [result.reason] : []));
+    if (failures.length > 0) throw new AggregateError(failures, "Not everything was cleaned up");
     const [games, ledger, profiles, accounts, grants, totals] = await Promise.all([
       admin.from("games").select("id").in("user_id", userIds).throwOnError(),
       admin.from("usage_ledger").select("id").in("user_id", userIds).throwOnError(),

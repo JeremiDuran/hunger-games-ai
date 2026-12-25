@@ -10,7 +10,7 @@ import {
   APP_DAILY_AI_BUDGET_USD,
   MAX_AI_ATTEMPTS_PER_EVENT,
   PLAYER_HOURLY_AI_LIMIT,
-  UNKNOWN_TEXT_COST_USD,
+  UNKNOWN_REQUEST_COST_USD,
 } from "@/config/limits";
 import type { AiUsage } from "@/lib/ai";
 import { logError } from "@/lib/log-error";
@@ -56,15 +56,16 @@ interface AiResult {
 /**
  * Pass null when the request failed. Never throws, because the player already has a text at this point: if this fails,
  * the event stays empty, nothing is charged, and a later view generates the text again.
+ * A failed request is free for the player but counts for the daily budget, because OpenRouter may have charged for it.
  */
 export async function finishAiRequest(admin: AdminClient, claimId: number, result: AiResult | null): Promise<void> {
   const { error } = await admin.rpc("finish_ai_request", {
     p_claim_id: claimId,
-    p_usage: result && {
-      model: result.usage.model,
-      input_tokens: result.usage.inputTokens,
-      output_tokens: result.usage.outputTokens,
-      cost_usd: result.usage.costUsd ?? UNKNOWN_TEXT_COST_USD,
+    p_usage: {
+      model: result?.usage.model,
+      input_tokens: result?.usage.inputTokens,
+      output_tokens: result?.usage.outputTokens,
+      cost_usd: result?.usage.costUsd ?? UNKNOWN_REQUEST_COST_USD,
     },
     p_text: (result?.text ?? null) as string, // Generated types cannot express nullable function arguments.
   });

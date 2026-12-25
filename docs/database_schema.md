@@ -144,7 +144,8 @@ Built-in texts, failed requests, replays and the description of the Cornucopia a
 
 `usage_ledger` counts the games, AI requests and account exports of each user for the limits in `src/config/limits.ts`.
 Only the server can read or write it. The database checks every limit of a player under a lock, so requests that arrive
-together cannot pass one. The daily budget counts finished requests, so those running at that moment can pass it slightly:
+together cannot pass one. The daily budget counts finished requests, so those running at that moment can pass it slightly.
+Failed requests count with a careful estimate (`UNKNOWN_REQUEST_COST_USD`), because OpenRouter may charge for them:
 
 | Function | Called | What it decides |
 |---|---|---|

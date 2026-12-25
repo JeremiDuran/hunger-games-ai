@@ -76,13 +76,18 @@ describe("finishAiRequest", () => {
     expect(requests[0].body).toMatchObject({ p_usage: { cost_usd: 0.0005 }, p_text: null });
   });
 
-  it("records a failure without throwing when the database is down", async () => {
+  it("counts a careful amount for a failed request, which names no model", async () => {
+    const { admin, requests } = fakeAdmin(0);
+    await finishAiRequest(admin, 7, null);
+    expect(requests[0].body).toEqual({ p_claim_id: 7, p_usage: { cost_usd: 0.0005 }, p_text: null });
+  });
+
+  it("does not throw when the database is down", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    const { admin, requests } = fakeAdmin({ code: "XX000", message: "down" }, 500);
+    const { admin } = fakeAdmin({ code: "XX000", message: "down" }, 500);
 
     await finishAiRequest(admin, 7, null);
 
-    expect(requests[0].body).toEqual({ p_claim_id: 7, p_usage: null, p_text: null });
     expect(error).toHaveBeenCalledOnce();
   });
 });
