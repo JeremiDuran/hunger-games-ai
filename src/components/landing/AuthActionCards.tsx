@@ -50,7 +50,7 @@ export function AuthActionCards() {
               <Sparkles className="h-3.5 w-3.5 text-primary" />
               <span>{t("cards.accountBadge")}</span>
             </div>
-            <span className="text-[11px] font-mono text-muted-foreground uppercase">
+            <span className="text-xs font-mono text-muted-foreground uppercase">
               {t("cards.accountTier")}
             </span>
           </div>
@@ -75,7 +75,7 @@ export function AuthActionCards() {
         >
           <UserPlus className="h-4 w-4" />
           <span>{t("cards.accountCta")}</span>
-          <kbd className="hidden sm:inline-block ml-1 px-1.5 py-0.5 text-[10px] bg-black/20 text-black/90 border border-black/30 rounded font-mono font-semibold">
+          <kbd className="hidden sm:inline-block ml-1 px-1.5 py-0.5 text-xs bg-black/20 text-black/90 border border-black/30 rounded font-mono font-semibold">
             R
           </kbd>
           <ArrowRight className="h-4 w-4 ml-1" />
@@ -96,7 +96,7 @@ export function AuthActionCards() {
               <Flame className="h-3.5 w-3.5 text-primary" />
               <span>{t("cards.signinBadge")}</span>
             </div>
-            <span className="text-[11px] font-mono text-muted-foreground uppercase">
+            <span className="text-xs font-mono text-muted-foreground uppercase">
               {t("cards.signinTier")}
             </span>
           </div>
@@ -118,7 +118,7 @@ export function AuthActionCards() {
         >
           <LogIn className="h-4 w-4 text-primary" />
           <span>{t("cards.signinCta")}</span>
-          <kbd className="hidden sm:inline-block ml-1 px-1.5 py-0.5 text-[10px] bg-background/80 text-muted-foreground border border-border rounded font-mono font-semibold">
+          <kbd className="hidden sm:inline-block ml-1 px-1.5 py-0.5 text-xs bg-background/80 text-muted-foreground border border-border rounded font-mono font-semibold">
             L
           </kbd>
           <ArrowRight className="h-4 w-4 ml-1" />

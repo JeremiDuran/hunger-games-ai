@@ -134,7 +134,7 @@ function VictorRow({ victor, gameTitle, days }: { victor: EnrichedTribute; gameT
 
       {/* Right: Final Loadout Manifest */}
       <div className="w-full md:w-56 shrink-0 p-3.5 clip-chamfer-xs bg-background/70 border border-amber-500/30 space-y-2">
-        <div className="flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase text-amber-400">
+        <div className="flex items-center gap-1.5 text-xs font-mono font-bold uppercase text-amber-400">
           <Package className="h-3.5 w-3.5" />
           <span>{t("inventory")}</span>
         </div>
@@ -146,7 +146,7 @@ function VictorRow({ victor, gameTitle, days }: { victor: EnrichedTribute; gameT
               return (
                 <div
                   key={idx}
-                  className="text-[11px] font-mono px-2 py-1 clip-chamfer-xs bg-card border border-border/80 text-foreground truncate"
+                  className="text-xs font-mono px-2 py-1 clip-chamfer-xs bg-card border border-border/80 text-foreground truncate"
                   title={itemName}
                 >
                   • {itemName}
@@ -154,7 +154,7 @@ function VictorRow({ victor, gameTitle, days }: { victor: EnrichedTribute; gameT
               );
             })
           ) : (
-            <p className="text-[10px] font-mono text-muted-foreground italic">
+            <p className="text-xs font-mono text-muted-foreground italic">
               {t("emptyInventory")}
             </p>
           )}

@@ -99,7 +99,7 @@ export function ArenaForm() {
                 <span>{t("customTitle")}</span>
               </label>
               <span
-                className={`text-[10px] font-mono ${
+                className={`text-xs font-mono ${
                   arenaState.simulationTitle.length > 80 || (touched.simulationTitle && arenaState.simulationTitle.trim().length < 3)
                     ? "text-destructive font-bold"
                     : "text-muted-foreground"
@@ -130,7 +130,7 @@ export function ArenaForm() {
               <p
                 id="simulation-title-error"
                 role="alert"
-                className="text-[11px] text-destructive font-mono flex items-center gap-1.5 animate-fadeIn"
+                className="text-xs text-destructive font-mono flex items-center gap-1.5 animate-fadeIn"
               >
                 <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                 <span>{errors.simulationTitle ? tVal(errors.simulationTitle) : ""}</span>
@@ -138,7 +138,7 @@ export function ArenaForm() {
             ) : (
               <p
                 id="simulation-title-help"
-                className="text-[11px] text-muted-foreground font-light flex items-center gap-1"
+                className="text-xs text-muted-foreground font-light flex items-center gap-1"
               >
                 <Info className="h-3 w-3 shrink-0 text-primary/70" />
                 <span>{t("customTitleHelp")}</span>
@@ -159,7 +159,7 @@ export function ArenaForm() {
                 <span>{t("arenaNameLabel")}</span>
               </label>
               <span
-                className={`text-[10px] font-mono ${
+                className={`text-xs font-mono ${
                   arenaState.arenaName.length > 80 || (touched.arenaName && arenaState.arenaName.trim().length < 3)
                     ? "text-destructive font-bold"
                     : "text-muted-foreground"
@@ -190,7 +190,7 @@ export function ArenaForm() {
               <p
                 id="arena-name-error"
                 role="alert"
-                className="text-[11px] text-destructive font-mono flex items-center gap-1.5 animate-fadeIn"
+                className="text-xs text-destructive font-mono flex items-center gap-1.5 animate-fadeIn"
               >
                 <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                 <span>{errors.arenaName ? tVal(errors.arenaName) : ""}</span>
@@ -198,7 +198,7 @@ export function ArenaForm() {
             ) : (
               <p
                 id="arena-name-help"
-                className="text-[11px] text-muted-foreground font-light flex items-center gap-1"
+                className="text-xs text-muted-foreground font-light flex items-center gap-1"
               >
                 <Info className="h-3 w-3 shrink-0 text-primary/70" />
                 <span>Broadcasted as the primary arena codename across Panem.</span>
@@ -224,7 +224,7 @@ export function ArenaForm() {
             </h2>
           </div>
           <span
-            className={`text-[11px] font-mono ${
+            className={`text-xs font-mono ${
               arenaState.arenaDescription.length > 1200 || (touched.arenaDescription && arenaState.arenaDescription.trim().length < 10)
                 ? "text-destructive font-bold"
                 : "text-muted-foreground"

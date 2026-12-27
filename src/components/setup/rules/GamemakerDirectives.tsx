@@ -233,7 +233,7 @@ export function GamemakerDirectives() {
                     <span className="text-xs font-serif font-bold block text-foreground">
                       {opt.title}
                     </span>
-                    <span className="text-[11px] text-muted-foreground leading-relaxed block mt-0.5">
+                    <span className="text-xs text-muted-foreground leading-relaxed block mt-0.5">
                       {opt.desc}
                     </span>
                   </div>
@@ -277,7 +277,7 @@ export function GamemakerDirectives() {
                     <span className="text-xs font-serif font-bold block text-foreground">
                       {opt.title}
                     </span>
-                    <span className="text-[11px] text-muted-foreground leading-relaxed block mt-0.5">
+                    <span className="text-xs text-muted-foreground leading-relaxed block mt-0.5">
                       {opt.desc}
                     </span>
                   </div>
@@ -313,7 +313,7 @@ export function GamemakerDirectives() {
               <button
                 type="button"
                 onClick={() => enableHazardInArena("enableSponsorDrops")}
-                className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-primary hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs font-mono font-bold text-primary hover:underline cursor-pointer"
               >
                 <PlusCircle className="h-3 w-3" />
                 <span>{t("hazardsBound.enableShortcut")}</span>
@@ -340,7 +340,7 @@ export function GamemakerDirectives() {
                       <span className="text-xs font-serif font-bold block text-foreground">
                         {opt.title}
                       </span>
-                      <span className="text-[11px] text-muted-foreground leading-relaxed block mt-0.5">
+                      <span className="text-xs text-muted-foreground leading-relaxed block mt-0.5">
                         {opt.desc}
                       </span>
                     </div>
@@ -381,7 +381,7 @@ export function GamemakerDirectives() {
               <button
                 type="button"
                 onClick={() => enableHazardInArena("enableMuttations")}
-                className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-primary hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs font-mono font-bold text-primary hover:underline cursor-pointer"
               >
                 <PlusCircle className="h-3 w-3" />
                 <span>{t("hazardsBound.enableShortcut")}</span>
@@ -408,7 +408,7 @@ export function GamemakerDirectives() {
                       <span className="text-xs font-serif font-bold block text-foreground">
                         {opt.title}
                       </span>
-                      <span className="text-[11px] text-muted-foreground leading-relaxed block mt-0.5">
+                      <span className="text-xs text-muted-foreground leading-relaxed block mt-0.5">
                         {opt.desc}
                       </span>
                     </div>
@@ -449,7 +449,7 @@ export function GamemakerDirectives() {
               <button
                 type="button"
                 onClick={() => enableHazardInArena("enableDisasters")}
-                className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-primary hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs font-mono font-bold text-primary hover:underline cursor-pointer"
               >
                 <PlusCircle className="h-3 w-3" />
                 <span>{t("hazardsBound.enableShortcut")}</span>
@@ -476,7 +476,7 @@ export function GamemakerDirectives() {
                       <span className="text-xs font-serif font-bold block text-foreground">
                         {opt.title}
                       </span>
-                      <span className="text-[11px] text-muted-foreground leading-relaxed block mt-0.5">
+                      <span className="text-xs text-muted-foreground leading-relaxed block mt-0.5">
                         {opt.desc}
                       </span>
                     </div>
@@ -607,7 +607,7 @@ export function GamemakerDirectives() {
                       {opt.title}
                     </span>
                   </div>
-                  <span className="text-[11px] text-muted-foreground leading-relaxed block mt-1">
+                  <span className="text-xs text-muted-foreground leading-relaxed block mt-1">
                     {opt.desc}
                   </span>
                 </div>

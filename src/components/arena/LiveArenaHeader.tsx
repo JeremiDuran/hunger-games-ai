@@ -76,7 +76,7 @@ export function LiveArenaHeader({
                 {simulationTitle || "The 74th Annual Hunger Games"}
               </h1>
               {status === "finished" && (
-                <span className="px-2 py-0.5 clip-chamfer-xs bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-mono font-bold uppercase">
+                <span className="px-2 py-0.5 clip-chamfer-xs bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-xs font-mono font-bold uppercase">
                   {t("concluded")}
                 </span>
               )}

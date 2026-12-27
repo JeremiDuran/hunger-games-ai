@@ -88,7 +88,7 @@ export function KeyboardShortcutsModal() {
                       <span className="text-muted-foreground">
                         {t(sc.descKey as never)}
                       </span>
-                      <kbd className="px-2 py-0.5 rounded bg-background border border-primary/40 text-primary font-mono font-bold shadow-xs text-[11px]">
+                      <kbd className="px-2 py-0.5 rounded bg-background border border-primary/40 text-primary font-mono font-bold shadow-xs text-xs">
                         {sc.label}
                       </kbd>
                     </div>
@@ -111,7 +111,7 @@ export function KeyboardShortcutsModal() {
                       <span className="text-muted-foreground">
                         {t(sc.descKey as never)}
                       </span>
-                      <kbd className="px-2 py-0.5 rounded bg-background border border-primary/40 text-primary font-mono font-bold shadow-xs text-[11px]">
+                      <kbd className="px-2 py-0.5 rounded bg-background border border-primary/40 text-primary font-mono font-bold shadow-xs text-xs">
                         {sc.label}
                       </kbd>
                     </div>
@@ -134,7 +134,7 @@ export function KeyboardShortcutsModal() {
                       <span className="text-muted-foreground">
                         {t(sc.descKey as never)}
                       </span>
-                      <kbd className="px-2 py-0.5 rounded bg-background border border-primary/40 text-primary font-mono font-bold shadow-xs text-[11px]">
+                      <kbd className="px-2 py-0.5 rounded bg-background border border-primary/40 text-primary font-mono font-bold shadow-xs text-xs">
                         {sc.label}
                       </kbd>
                     </div>
@@ -144,7 +144,7 @@ export function KeyboardShortcutsModal() {
             </div>
 
             {/* Footer notice */}
-            <div className="mt-6 pt-3 border-t border-border/60 flex items-center justify-between text-[11px] font-mono text-muted-foreground">
+            <div className="mt-6 pt-3 border-t border-border/60 flex items-center justify-between text-xs font-mono text-muted-foreground">
               <span className="flex items-center gap-1">
                 <Sparkles className="h-3 w-3 text-primary" />
                 <span>{t("notice")}</span>

@@ -236,7 +236,7 @@ export function SetupSummaryWorkspace() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Simulation & Arena Name */}
           <div className="space-y-1 p-3.5 clip-chamfer-xs bg-background/80 border border-border/70">
-            <span className="text-[10px] font-mono font-bold uppercase text-muted-foreground tracking-wider">
+            <span className="text-xs font-mono font-bold uppercase text-muted-foreground tracking-wider">
               {t("simulationTitleLabel")}
             </span>
             <p className="text-sm sm:text-base font-serif font-bold text-foreground">
@@ -245,7 +245,7 @@ export function SetupSummaryWorkspace() {
           </div>
 
           <div className="space-y-1 p-3.5 clip-chamfer-xs bg-background/80 border border-border/70">
-            <span className="text-[10px] font-mono font-bold uppercase text-muted-foreground tracking-wider">
+            <span className="text-xs font-mono font-bold uppercase text-muted-foreground tracking-wider">
               {t("arenaNameLabel")}
             </span>
             <p className="text-sm sm:text-base font-serif font-bold text-primary">
@@ -272,7 +272,7 @@ export function SetupSummaryWorkspace() {
 
             {showLore && (
               <div className="space-y-1.5 p-3.5 clip-chamfer-xs bg-background/60 border border-border/60 animate-fadeIn">
-                <span className="text-[10px] font-mono font-bold uppercase text-muted-foreground tracking-wider">
+                <span className="text-xs font-mono font-bold uppercase text-muted-foreground tracking-wider">
                   {t("loreLabel")}
                 </span>
                 <p className="text-xs sm:text-sm text-foreground/90 font-sans leading-relaxed">
@@ -285,7 +285,7 @@ export function SetupSummaryWorkspace() {
 
         {/* Active Hazards Matrix */}
         <div className="space-y-2">
-          <span className="text-[10px] font-mono font-bold uppercase text-muted-foreground tracking-wider">
+          <span className="text-xs font-mono font-bold uppercase text-muted-foreground tracking-wider">
             {t("activeHazardsLabel")}
           </span>
           <div className="flex flex-wrap gap-2">
@@ -381,7 +381,7 @@ export function SetupSummaryWorkspace() {
           <div className="p-3 clip-chamfer-xs bg-background/80 border border-border/70 space-y-1">
             <div className="flex items-center gap-1 text-primary">
               <Zap className="h-3.5 w-3.5" />
-              <span className="text-[10px] font-mono font-bold uppercase text-muted-foreground">
+              <span className="text-xs font-mono font-bold uppercase text-muted-foreground">
                 {t("turnMode")}
               </span>
             </div>
@@ -394,7 +394,7 @@ export function SetupSummaryWorkspace() {
           <div className="p-3 clip-chamfer-xs bg-background/80 border border-border/70 space-y-1">
             <div className="flex items-center gap-1 text-primary">
               <Radio className="h-3.5 w-3.5" />
-              <span className="text-[10px] font-mono font-bold uppercase text-muted-foreground">
+              <span className="text-xs font-mono font-bold uppercase text-muted-foreground">
                 {t("pacingSpeed")}
               </span>
             </div>
@@ -407,7 +407,7 @@ export function SetupSummaryWorkspace() {
           <div className="p-3 clip-chamfer-xs bg-background/80 border border-border/70 space-y-1">
             <div className="flex items-center gap-1 text-primary">
               <Skull className="h-3.5 w-3.5" />
-              <span className="text-[10px] font-mono font-bold uppercase text-muted-foreground">
+              <span className="text-xs font-mono font-bold uppercase text-muted-foreground">
                 {t("combatLethality")}
               </span>
             </div>
@@ -420,7 +420,7 @@ export function SetupSummaryWorkspace() {
           <div className="p-3 clip-chamfer-xs bg-background/80 border border-border/70 space-y-1">
             <div className="flex items-center gap-1 text-primary">
               <Users className="h-3.5 w-3.5" />
-              <span className="text-[10px] font-mono font-bold uppercase text-muted-foreground">
+              <span className="text-xs font-mono font-bold uppercase text-muted-foreground">
                 {t("alliances")}
               </span>
             </div>
@@ -433,7 +433,7 @@ export function SetupSummaryWorkspace() {
           <div className="p-3 clip-chamfer-xs bg-background/80 border border-border/70 space-y-1">
             <div className="flex items-center gap-1 text-primary">
               <BookOpen className="h-3.5 w-3.5" />
-              <span className="text-[10px] font-mono font-bold uppercase text-muted-foreground">
+              <span className="text-xs font-mono font-bold uppercase text-muted-foreground">
                 {t("narrativeVoice")}
               </span>
             </div>
@@ -446,7 +446,7 @@ export function SetupSummaryWorkspace() {
           <div className="p-3 clip-chamfer-xs bg-background/80 border border-border/70 space-y-1">
             <div className="flex items-center gap-1 text-primary">
               <Award className="h-3.5 w-3.5" />
-              <span className="text-[10px] font-mono font-bold uppercase text-muted-foreground">
+              <span className="text-xs font-mono font-bold uppercase text-muted-foreground">
                 {t("victoryCondition")}
               </span>
             </div>
@@ -459,7 +459,7 @@ export function SetupSummaryWorkspace() {
           <div className="p-3 clip-chamfer-xs bg-background/80 border border-border/70 space-y-1">
             <div className="flex items-center gap-1 text-yellow-400">
               <UtensilsCrossed className="h-3.5 w-3.5" />
-              <span className="text-[10px] font-mono font-bold uppercase text-muted-foreground">
+              <span className="text-xs font-mono font-bold uppercase text-muted-foreground">
                 {t("feastLabel")}
               </span>
             </div>
@@ -476,7 +476,7 @@ export function SetupSummaryWorkspace() {
           <div className="p-3 clip-chamfer-xs bg-background/80 border border-border/70 space-y-1">
             <div className="flex items-center gap-1 text-red-400">
               <CloudLightning className="h-3.5 w-3.5" />
-              <span className="text-[10px] font-mono font-bold uppercase text-muted-foreground">
+              <span className="text-xs font-mono font-bold uppercase text-muted-foreground">
                 {t("specialEventsLabel")}
               </span>
             </div>

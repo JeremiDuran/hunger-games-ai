@@ -76,7 +76,7 @@ export function GameHubNpcThreats({
             >
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 clip-chamfer-xs bg-red-500/15 border border-red-500/40 text-red-400 font-mono font-bold text-[9px] uppercase">
+                  <span className="px-2 py-0.5 clip-chamfer-xs bg-red-500/15 border border-red-500/40 text-red-400 font-mono font-bold text-xs uppercase">
                     {rec.phaseName}
                   </span>
                   <h3 className="font-serif font-black text-sm uppercase text-foreground">
@@ -126,7 +126,7 @@ export function GameHubNpcThreats({
                   <span>{mutt.name}</span>
                 </div>
 
-                <span className="text-[9px] font-mono uppercase text-muted-foreground">
+                <span className="text-xs font-mono uppercase text-muted-foreground">
                   CLASS IV BIO-WEAPON
                 </span>
               </div>
@@ -135,7 +135,7 @@ export function GameHubNpcThreats({
                 {mutt.description}
               </p>
 
-              <div className="pt-2 border-t border-border/50 text-[10px] font-mono text-primary">
+              <div className="pt-2 border-t border-border/50 text-xs font-mono text-primary">
                 {t("threatOrigin", { arenaName })}
               </div>
             </div>

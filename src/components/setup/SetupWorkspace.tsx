@@ -266,12 +266,12 @@ function SetupStagingContent({ source }: { source?: SetupSource }) {
                     {arenaState.simulationTitle || "The 74th Annual Hunger Games"}
                   </span>
                   {currentStepReady ? (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 clip-chamfer-xs border border-emerald-500/30">
+                    <span className="inline-flex items-center gap-1 text-xs font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 clip-chamfer-xs border border-emerald-500/30">
                       <Check className="h-3 w-3" />
                       {t("status.ready")}
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-mono text-amber-400 bg-amber-500/10 px-2 py-0.5 clip-chamfer-xs border border-amber-500/30">
+                    <span className="inline-flex items-center gap-1 text-xs font-mono text-amber-400 bg-amber-500/10 px-2 py-0.5 clip-chamfer-xs border border-amber-500/30">
                       <AlertCircle className="h-3 w-3" />
                       {t("status.validationError")}
                     </span>

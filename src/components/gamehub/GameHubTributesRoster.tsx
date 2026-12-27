@@ -119,7 +119,7 @@ export function GameHubTributesRoster({
         {/* Filter / Search Bar */}
         <div className="flex flex-wrap items-center gap-2">
           {/* Search Input */}
-          <div className="relative min-w-[200px] sm:min-w-[240px]">
+          <div className="relative min-w-50 sm:min-w-60">
             <Search className="h-3.5 w-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <input
               type="text"
@@ -236,7 +236,7 @@ export function GameHubTributesRoster({
 
                   {/* Placement or Status Badge */}
                   {tribute.placement && (
-                    <div className="absolute -bottom-1 -right-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-black uppercase bg-card border border-border shadow">
+                    <div className="absolute -bottom-1 -right-1 px-1.5 py-0.5 rounded text-xs font-mono font-black uppercase bg-card border border-border shadow">
                       #{tribute.placement}
                     </div>
                   )}
@@ -244,12 +244,12 @@ export function GameHubTributesRoster({
 
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-[10px] font-mono uppercase font-bold text-primary truncate">
+                    <span className="text-xs font-mono uppercase font-bold text-primary truncate">
                       {t("card.district", { district: tribute.district })}
                     </span>
 
                     <span
-                      className={`px-1.5 py-0.2 clip-chamfer-xs text-[9px] font-mono font-bold uppercase ${
+                      className={`px-1.5 py-0.2 clip-chamfer-xs text-xs font-mono font-bold uppercase ${
                         isAlive
                           ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/40"
                           : "bg-red-500/15 text-red-400 border border-red-500/40"
@@ -263,7 +263,7 @@ export function GameHubTributesRoster({
                     {tribute.name}
                   </h3>
 
-                  <div className="flex items-center gap-2 mt-1 text-[11px] font-mono text-muted-foreground">
+                  <div className="flex items-center gap-2 mt-1 text-xs font-mono text-muted-foreground">
                     <span className="inline-flex items-center gap-1">
                       <Skull className="h-3 w-3 text-red-400" />
                       {t("card.kills", { count: tribute.killCount })}
@@ -283,7 +283,7 @@ export function GameHubTributesRoster({
               <div className="mt-4 pt-3 border-t border-border/60 space-y-2">
                 {/* Survival Bar */}
                 <div className="space-y-1">
-                  <div className="flex items-center justify-between text-[10px] font-mono">
+                  <div className="flex items-center justify-between text-xs font-mono">
                     <span className="flex items-center gap-1 text-muted-foreground">
                       <Heart className="h-3 w-3 text-emerald-400" />
                       {t("card.survival")}
@@ -302,7 +302,7 @@ export function GameHubTributesRoster({
 
                 {/* Sanity Bar */}
                 <div className="space-y-1">
-                  <div className="flex items-center justify-between text-[10px] font-mono">
+                  <div className="flex items-center justify-between text-xs font-mono">
                     <span className="flex items-center gap-1 text-muted-foreground">
                       <Brain className="h-3 w-3 text-blue-400" />
                       {t("card.sanity")}
@@ -322,7 +322,7 @@ export function GameHubTributesRoster({
                 {/* Condition Pills */}
                 <div className="flex flex-wrap items-center gap-1.5 pt-1">
                   <span
-                    className={`px-1.5 py-0.5 clip-chamfer-xs text-[9px] font-mono font-bold uppercase border ${getConditionColor(
+                    className={`px-1.5 py-0.5 clip-chamfer-xs text-xs font-mono font-bold uppercase border ${getConditionColor(
                       tribute.biometrics.physicalTag
                     )}`}
                   >
@@ -330,7 +330,7 @@ export function GameHubTributesRoster({
                   </span>
 
                   <span
-                    className={`px-1.5 py-0.5 clip-chamfer-xs text-[9px] font-mono font-bold uppercase border ${getConditionColor(
+                    className={`px-1.5 py-0.5 clip-chamfer-xs text-xs font-mono font-bold uppercase border ${getConditionColor(
                       tribute.biometrics.mentalTag
                     )}`}
                   >
@@ -339,13 +339,13 @@ export function GameHubTributesRoster({
                 </div>
 
                 {/* Inventory Preview */}
-                <div className="pt-2 flex items-center justify-between text-[10px] font-mono text-muted-foreground border-t border-border/40">
+                <div className="pt-2 flex items-center justify-between text-xs font-mono text-muted-foreground border-t border-border/40">
                   <span className="inline-flex items-center gap-1">
                     <Package className="h-3 w-3" />
                     {t("card.inventory")} ({tribute.inventory.length})
                   </span>
 
-                  <span className="truncate max-w-[150px] text-foreground font-medium">
+                  <span className="truncate max-w-37.5 text-foreground font-medium">
                     {tribute.inventory.length > 0
                       ? tribute.inventory
                           .map((i) => (typeof i === "string" ? i : i.name))

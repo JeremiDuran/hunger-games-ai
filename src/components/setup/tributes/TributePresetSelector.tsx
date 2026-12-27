@@ -69,14 +69,14 @@ export function TributeControlsBar() {
         <div className="space-y-1.5">
           <label
             htmlFor="total-tributes-select"
-            className="text-[11px] font-mono font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5"
+            className="text-xs font-mono font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5"
           >
             <Users className="h-3.5 w-3.5 text-primary" />
             <span>{t("totalTributesLabel")}</span>
           </label>
 
           <div className="flex items-center gap-2">
-            <div className="relative min-w-[72px]">
+            <div className="relative min-w-18">
               <select
                 id="total-tributes-select"
                 value={totalTributes}
@@ -104,7 +104,7 @@ export function TributeControlsBar() {
                   type="button"
                   disabled={!isEditable}
                   onClick={() => setTotalTributes(cap)}
-                  className={`px-2.5 py-1 clip-chamfer-xs text-[10px] font-mono font-bold uppercase transition-all ${
+                  className={`px-2.5 py-1 clip-chamfer-xs text-xs font-mono font-bold uppercase transition-all ${
                     !isEditable
                       ? "opacity-50 cursor-not-allowed text-muted-foreground"
                       : totalTributes === cap
@@ -121,7 +121,7 @@ export function TributeControlsBar() {
 
         {/* Smart Tributes Per District Segmented Switcher */}
         <div className="space-y-1.5">
-          <label className="text-[11px] font-mono font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+          <label className="text-xs font-mono font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
             <Layers className="h-3.5 w-3.5 text-primary" />
             <span>{t("tributesPerDistrictLabel")}</span>
           </label>
@@ -145,7 +145,7 @@ export function TributeControlsBar() {
                       ? `${count} per district (${calculatedDistricts} districts)`
                       : t("notDivisibleHint", { total: totalTributes, count })
                   }
-                  className={`px-3 py-1.5 clip-chamfer-xs text-[11px] font-mono font-bold uppercase transition-all flex items-center justify-center ${
+                  className={`px-3 py-1.5 clip-chamfer-xs text-xs font-mono font-bold uppercase transition-all flex items-center justify-center ${
                     !isEditable
                       ? "opacity-50 cursor-not-allowed text-muted-foreground"
                       : isSelected

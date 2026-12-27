@@ -130,7 +130,7 @@ export function TurnGranularitySelector() {
 
                     <div className="flex items-center gap-1.5">
                       {opt.badge && (
-                        <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 clip-chamfer-xs bg-muted/80 text-muted-foreground border border-border/80">
+                        <span className="text-xs font-mono font-bold uppercase px-1.5 py-0.5 clip-chamfer-xs bg-muted/80 text-muted-foreground border border-border/80">
                           {opt.badge}
                         </span>
                       )}
@@ -202,7 +202,7 @@ export function TurnGranularitySelector() {
                     <span className="text-xs font-serif font-bold text-foreground block">
                       {opt.title}
                     </span>
-                    <span className="text-[11px] text-muted-foreground block line-clamp-1">
+                    <span className="text-xs text-muted-foreground block line-clamp-1">
                       {opt.description}
                     </span>
                   </div>

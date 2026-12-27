@@ -72,7 +72,7 @@ export const TributeCard = memo(function TributeCard({
             }`}
             aria-hidden="true"
           />
-          <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-muted-foreground">
+          <span className="text-xs font-mono font-bold uppercase tracking-wider text-muted-foreground">
             {t("slotNumber", { slot: indexInDistrict })}
           </span>
         </div>
@@ -80,12 +80,12 @@ export const TributeCard = memo(function TributeCard({
         {/* Validation Warning or Lore Indicator */}
         <div className="flex items-center gap-1">
           {hasNameError ? (
-            <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-red-400 bg-red-500/10 px-1.5 py-0.5 clip-chamfer-xs border border-red-500/30">
+            <span className="inline-flex items-center gap-1 text-xs font-mono font-bold text-red-400 bg-red-500/10 px-1.5 py-0.5 clip-chamfer-xs border border-red-500/30">
               <AlertCircle className="h-3 w-3 shrink-0" />
               <span>INVALID</span>
             </span>
           ) : hasLore ? (
-            <span className="inline-flex items-center gap-1 text-[9px] font-mono text-primary/80 bg-primary/10 px-1.5 py-0.5 clip-chamfer-xs border border-primary/20">
+            <span className="inline-flex items-center gap-1 text-xs font-mono text-primary/80 bg-primary/10 px-1.5 py-0.5 clip-chamfer-xs border border-primary/20">
               <Sparkles className="h-2.5 w-2.5 shrink-0" />
               <span>{t("loreConfigured")}</span>
             </span>
@@ -105,7 +105,7 @@ export const TributeCard = memo(function TributeCard({
             fallback={
               <div className="flex flex-col items-center justify-center p-1 text-center text-muted-foreground/50">
                 <User className="h-7 w-7 text-primary/30 group-hover:text-primary/60 transition-colors" />
-                <span className="text-[8px] font-mono uppercase tracking-tight mt-0.5">
+                <span className="text-xs font-mono uppercase tracking-tight mt-0.5">
                   {t("noPortrait")}
                 </span>
               </div>
@@ -130,18 +130,18 @@ export const TributeCard = memo(function TributeCard({
 
           {/* Badges: Gender */}
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-block text-[10px] font-mono font-semibold px-2 py-0.5 clip-chamfer-xs bg-muted/40 text-muted-foreground border border-border group-hover:border-border/80">
+            <span className="inline-block text-xs font-mono font-semibold px-2 py-0.5 clip-chamfer-xs bg-muted/40 text-muted-foreground border border-border group-hover:border-border/80">
               {t(GENDER_LABEL_KEYS[tribute.gender])}
             </span>
           </div>
 
           {/* Backstory snippet / Lore preview if exists */}
           {tribute.personality ? (
-            <p className="text-[11px] font-mono text-muted-foreground line-clamp-1 italic">
+            <p className="text-xs font-mono text-muted-foreground line-clamp-1 italic">
               &quot;{tribute.personality}&quot;
             </p>
           ) : tribute.physicalAspect ? (
-            <p className="text-[11px] font-mono text-muted-foreground line-clamp-1">
+            <p className="text-xs font-mono text-muted-foreground line-clamp-1">
               {tribute.physicalAspect}
             </p>
           ) : null}
@@ -150,11 +150,11 @@ export const TributeCard = memo(function TributeCard({
 
       {/* Bottom CTA Action Strip */}
       <div className="mt-3 pt-2.5 border-t border-border/40 flex items-center justify-between">
-        <span className="text-[10px] font-mono text-muted-foreground group-hover:text-foreground transition-colors">
+        <span className="text-xs font-mono text-muted-foreground group-hover:text-foreground transition-colors">
           {isEditable ? t("clickToEdit") : "View Dossier"}
         </span>
 
-        <span className="inline-flex items-center gap-1 px-2 py-1 clip-chamfer-xs bg-primary/10 group-hover:bg-primary text-primary group-hover:text-primary-foreground font-mono font-bold text-[10px] uppercase tracking-wider border border-primary/30 group-hover:border-primary transition-all duration-200">
+        <span className="inline-flex items-center gap-1 px-2 py-1 clip-chamfer-xs bg-primary/10 group-hover:bg-primary text-primary group-hover:text-primary-foreground font-mono font-bold text-xs uppercase tracking-wider border border-primary/30 group-hover:border-primary transition-all duration-200">
           <Edit3 className="h-3 w-3" />
           <span>{isEditable ? t("editDossier") : "Dossier"}</span>
         </span>

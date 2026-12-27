@@ -52,11 +52,11 @@ export function AuthStatusBadge({ className = "" }: AuthStatusBadgeProps) {
           ) : (
             <Sparkles className="h-3.5 w-3.5 text-primary" />
           )}
-          <span className="truncate max-w-[120px]">{username}</span>
+          <span className="truncate max-w-30">{username}</span>
         </div>
 
         {credits && (
-          <div className="hidden sm:flex items-center gap-1 text-[11px] text-muted-foreground pl-1 border-l border-border">
+          <div className="hidden sm:flex items-center gap-1 text-xs text-muted-foreground pl-1 border-l border-border">
             <Coins className="h-3 w-3 text-amber-400" aria-hidden="true" />
             <span aria-hidden="true">{credits.available}</span>
             <span className="sr-only">{tCommon("credits", { count: credits.available })}</span>
@@ -76,7 +76,7 @@ export function AuthStatusBadge({ className = "" }: AuthStatusBadgeProps) {
           <div className="absolute right-0 mt-1.5 w-48 clip-chamfer-xs bg-card border border-primary/40 shadow-2xl z-50 py-1 font-mono text-xs text-foreground backdrop-blur-md">
             <div className="px-3 py-2 border-b border-border/60">
               <div className="font-bold text-primary truncate">{username}</div>
-              <div className="text-[10px] text-muted-foreground uppercase flex items-center justify-between mt-0.5">
+              <div className="text-xs text-muted-foreground uppercase flex items-center justify-between mt-0.5">
                 <span>{role === "admin" ? t("roleAdmin") : t("roleCitizen")}</span>
                 {credits && (
                   <span className="text-amber-400 font-mono">{tCommon("credits", { count: credits.available })}</span>

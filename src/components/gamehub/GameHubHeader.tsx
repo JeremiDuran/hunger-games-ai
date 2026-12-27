@@ -86,7 +86,7 @@ export function GameHubHeader({
 
               {/* Status Badge */}
               <div
-                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 clip-chamfer-xs border text-[10px] font-mono font-bold uppercase tracking-wider ${badge.className}`}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 clip-chamfer-xs border text-xs font-mono font-bold uppercase tracking-wider ${badge.className}`}
               >
                 {badge.icon}
                 <span>{badge.label}</span>

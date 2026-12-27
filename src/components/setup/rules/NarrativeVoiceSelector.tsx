@@ -92,7 +92,7 @@ export function NarrativeVoiceSelector() {
 
                   <div className="flex items-center gap-1.5">
                     {opt.badge && (
-                      <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 clip-chamfer-xs bg-muted/80 text-muted-foreground border border-border/80">
+                      <span className="text-xs font-mono font-bold uppercase px-1.5 py-0.5 clip-chamfer-xs bg-muted/80 text-muted-foreground border border-border/80">
                         {opt.badge}
                       </span>
                     )}

@@ -152,7 +152,7 @@ export function SetupHeaderNav() {
         {/* Right: Live Capitol Game Status & Auth Action */}
         <div className="flex items-center gap-2.5">
           <div
-            className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase px-2.5 py-1 bg-primary/10 border border-primary/30 text-primary clip-chamfer-xs transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-mono font-bold uppercase px-2.5 py-1 bg-primary/10 border border-primary/30 text-primary clip-chamfer-xs transition-colors"
             role="status"
             aria-label={`${t("status.gameStatusLabel")}: ${t(`status.gameStatus.${gameStatus}`)}`}
           >
@@ -160,7 +160,7 @@ export function SetupHeaderNav() {
               className="h-1.5 w-1.5 rounded-full bg-primary animate-pulse"
               aria-hidden="true"
             />
-            <span className="text-muted-foreground text-[10px] hidden sm:inline">
+            <span className="text-muted-foreground text-xs hidden sm:inline">
               {t("status.gameStatusLabel")}:
             </span>
             <span className="tracking-wider">

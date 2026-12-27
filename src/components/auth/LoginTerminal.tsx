@@ -114,7 +114,7 @@ export function LoginTerminal({ nextPath, hasCallbackError, initialMode }: Login
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           <span>{t("returnToPerimeter")}</span>
-          <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] bg-muted text-muted-foreground border border-border rounded font-mono">
+          <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-xs bg-muted text-muted-foreground border border-border rounded font-mono">
             Esc
           </kbd>
         </Link>

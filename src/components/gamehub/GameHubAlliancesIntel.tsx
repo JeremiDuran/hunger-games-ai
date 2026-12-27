@@ -70,13 +70,13 @@ export function GameHubAlliancesIntel({
               >
                 <div className="flex items-center justify-between">
                   <div
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 clip-chamfer-xs border text-[10px] font-mono font-bold uppercase ${badge.color}`}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 clip-chamfer-xs border text-xs font-mono font-bold uppercase ${badge.color}`}
                   >
                     {badge.icon}
                     <span>{badge.label}</span>
                   </div>
 
-                  <span className="text-[10px] font-mono text-muted-foreground">
+                  <span className="text-xs font-mono text-muted-foreground">
                     {t("formedIn", { phase: alliance.formedPhaseName })}
                   </span>
                 </div>
@@ -87,7 +87,7 @@ export function GameHubAlliancesIntel({
                   </span>
 
                   {alliance.dissolvedPhaseName && (
-                    <span className="text-[11px] font-mono text-muted-foreground block">
+                    <span className="text-xs font-mono text-muted-foreground block">
                       {t("dissolvedIn", { phase: alliance.dissolvedPhaseName })}
                     </span>
                   )}
@@ -146,7 +146,7 @@ export function GameHubAlliancesIntel({
                   </span>
 
                   <span
-                    className={`px-1.5 py-0.5 clip-chamfer-xs text-[9px] font-mono font-bold uppercase ${
+                    className={`px-1.5 py-0.5 clip-chamfer-xs text-xs font-mono font-bold uppercase ${
                       dist.isEliminated
                         ? "bg-red-500/15 text-red-400 border border-red-500/30"
                         : "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
@@ -159,7 +159,7 @@ export function GameHubAlliancesIntel({
                 </div>
 
                 <div className="mt-2 space-y-1">
-                  <div className="flex items-center justify-between text-[11px] font-mono">
+                  <div className="flex items-center justify-between text-xs font-mono">
                     <span className="text-muted-foreground">
                       {t("livingOutOf", {
                         alive: dist.alive,

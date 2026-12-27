@@ -108,7 +108,7 @@ export function TributeRoster() {
                 </h3>
               </div>
 
-              <span className="text-[10px] font-mono text-primary font-bold uppercase tracking-widest bg-primary/10 px-2 py-0.5 clip-chamfer-xs border border-primary/20">
+              <span className="text-xs font-mono text-primary font-bold uppercase tracking-widest bg-primary/10 px-2 py-0.5 clip-chamfer-xs border border-primary/20">
                 {t("tributesCountBadge", { count: groupTributes.length })}
               </span>
             </div>

@@ -135,12 +135,12 @@ export function LiveArenaBottomBar({
         {/* Right Info / Forward Stepper */}
         <div className="flex items-center gap-2">
           {isViewingPastPhase ? (
-            <span className="text-[11px] font-mono text-muted-foreground uppercase hidden sm:inline">
+            <span className="text-xs font-mono text-muted-foreground uppercase hidden sm:inline">
               {t("archivedReview")}
             </span>
           ) : (
             <div className="text-right">
-              <span className="text-[10px] font-mono text-muted-foreground block">
+              <span className="text-xs font-mono text-muted-foreground block">
                 {t("eventsProgress", {
                   revealed: Math.min(currentEventNumber + 1, totalEventsCount),
                   total: totalEventsCount,

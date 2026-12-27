@@ -85,7 +85,7 @@ const CompactTributePod = memo(function CompactTributePod({
 
       {/* Compact Tribute Name */}
       <span
-        className={`mt-1 w-full text-center text-[10px] sm:text-[11px] font-mono font-medium truncate px-0.5 ${
+        className={`mt-1 w-full text-center text-xs font-mono font-medium truncate px-0.5 ${
           hasError ? "text-destructive font-bold" : "text-foreground group-hover:text-primary"
         }`}
       >
@@ -142,7 +142,7 @@ export function CompactTributeFormation({
           >
             {/* District Header */}
             <div className="flex items-center">
-              <span className="text-[10px] sm:text-[11px] font-mono font-black uppercase tracking-wider text-primary">
+              <span className="text-xs font-mono font-black uppercase tracking-wider text-primary">
                 District {districtNum}
               </span>
             </div>
