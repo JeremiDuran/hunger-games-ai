@@ -11,6 +11,8 @@ const ERROR_STATUS = {
   unauthorized: 401,
   insufficient_credits: 402,
   forbidden: 403,
+  /** The player has not asked for an earlier event of the phase yet. */
+  events_left: 403,
   not_found: 404,
   conflict: 409,
   game_finished: 409,

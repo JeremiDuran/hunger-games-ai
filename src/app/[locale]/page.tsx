@@ -118,15 +118,15 @@ export default function Home() {
 
       {/* Clean Capitol Footer with A11y Shortcut Trigger */}
       <footer className="hero-footer w-full flex flex-col sm:flex-row items-center justify-between gap-2 text-xs font-mono text-muted-foreground py-4 px-6 z-20 border-t border-border/40 bg-background/60 backdrop-blur-xs">
-        <p>{t("footer")}</p>
+        <p className="text-center">{t("footer")}</p>
         <PrivacyLink />
         <button
           type="button"
           onClick={openShortcutsModal}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 clip-chamfer-xs bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/60 hover:border-primary/50 transition-colors cursor-pointer text-xs"
+          className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 clip-chamfer-xs bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/60 hover:border-primary/50 transition-colors cursor-pointer text-xs"
         >
           <Keyboard className="h-3.5 w-3.5 text-primary" />
-          <span>{t("directives")}</span>
+          <span>{t("shortcuts")}</span>
           <kbd className="px-1 py-0.2 rounded bg-background border border-border text-xs font-bold">
             ?
           </kbd>

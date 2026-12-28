@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useState } from "react";
-import { Link, useRouter } from "@/i18n/navigation";
+import { useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import {
   Trees,
@@ -11,12 +11,10 @@ import {
   ArrowRight,
   Edit3,
   AlertCircle,
-  Zap,
   Radio,
   Skull,
   Award,
   BookOpen,
-  Home,
   ChevronDown,
   ChevronUp,
   UtensilsCrossed,
@@ -24,6 +22,7 @@ import {
 } from "lucide-react";
 import { SavePresetSection } from "@/components/presets/SavePresetSection";
 import { useSetup } from "@/lib/setup/setup-context";
+import { RULE_LABEL_KEYS } from "@/lib/setup/rule-labels";
 import { useThemeEngine } from "@/lib/theme-context";
 import { CompactTributeFormation } from "./CompactTributeFormation";
 import { CreditsEstimate } from "./CreditsEstimate";
@@ -39,6 +38,7 @@ const LAUNCH_ERRORS: Partial<Record<string, LaunchError>> = {
 export function SetupSummaryWorkspace() {
   const t = useTranslations("setup.summary");
   const tArena = useTranslations("setup.arena");
+  const tRules = useTranslations("setup.rules");
   const {
     arenaState,
     tributes,
@@ -152,18 +152,18 @@ export function SetupSummaryWorkspace() {
     },
   ];
 
+  const rules = [
+    { label: "pacingSpeed", icon: Radio, value: tRules(RULE_LABEL_KEYS.pacing[rulesState.pacing]) },
+    { label: "combatLethality", icon: Skull, value: tRules(RULE_LABEL_KEYS.combatLethality[rulesState.combatLethality]) },
+    { label: "alliances", icon: Users, value: tRules(RULE_LABEL_KEYS.allianceDynamic[rulesState.allianceDynamic]) },
+    { label: "narrativeVoice", icon: BookOpen, value: tRules(RULE_LABEL_KEYS.narrativeVoice[rulesState.narrativeVoice]) },
+    { label: "victoryCondition", icon: Award, value: tRules(RULE_LABEL_KEYS.victoryCondition[rulesState.victoryCondition]) },
+    { label: "feastLabel", icon: UtensilsCrossed, value: t(rulesState.enableMidGameFeast ? "on" : "off") },
+    { label: "specialEventsLabel", icon: CloudLightning, value: t(rulesState.enableSpecialEvents ? "on" : "off") },
+  ] as const;
+
   return (
     <div className="space-y-8 w-full animate-fadeIn pb-12">
-      {/* Central Command Hub Header */}
-      <div className="setup-hero space-y-1 pb-4 border-b border-border/70">
-        <h1 className="text-2xl sm:text-3xl lg:text-4xl font-serif font-black tracking-wider uppercase text-foreground">
-          {t("title")}
-        </h1>
-        <p className="text-xs sm:text-sm text-muted-foreground font-sans max-w-2xl">
-          {t("subtitle")}
-        </p>
-      </div>
-
       {/* Validation Warning Alert if any step is incomplete */}
       {!isLaunchReady && isEditable && (
         <div className="p-4 clip-chamfer-sm bg-destructive/15 border-2 border-destructive/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-destructive-foreground">
@@ -180,7 +180,7 @@ export function SetupSummaryWorkspace() {
                 onClick={handleEditArena}
                 className="px-2.5 py-1 text-xs font-mono font-bold uppercase clip-chamfer-xs bg-destructive text-destructive-foreground hover:brightness-110 cursor-pointer"
               >
-                Fix Arena
+                {t("fixArena")}
               </button>
             )}
             {!isTributesValid && (
@@ -189,7 +189,7 @@ export function SetupSummaryWorkspace() {
                 onClick={handleEditTributes}
                 className="px-2.5 py-1 text-xs font-mono font-bold uppercase clip-chamfer-xs bg-destructive text-destructive-foreground hover:brightness-110 cursor-pointer"
               >
-                Fix Roster
+                {t("fixTributes")}
               </button>
             )}
           </div>
@@ -214,12 +214,12 @@ export function SetupSummaryWorkspace() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border/60">
           <div className="flex items-center gap-2.5 text-primary">
             <Trees className="h-4 w-4" />
-            <h3
+            <h2
               id="section-arena-summary"
               className="text-sm sm:text-base font-serif font-bold uppercase tracking-wider text-foreground"
             >
               {t("arenaHeading")}
-            </h3>
+            </h2>
           </div>
           {isEditable && (
             <button
@@ -240,7 +240,7 @@ export function SetupSummaryWorkspace() {
               {t("simulationTitleLabel")}
             </span>
             <p className="text-sm sm:text-base font-serif font-bold text-foreground">
-              {arenaState.simulationTitle || "The 74th Annual Hunger Games"}
+              {arenaState.simulationTitle || "—"}
             </p>
           </div>
 
@@ -249,7 +249,7 @@ export function SetupSummaryWorkspace() {
               {t("arenaNameLabel")}
             </span>
             <p className="text-sm sm:text-base font-serif font-bold text-primary">
-              {arenaState.arenaName || "Verdant Woodlands & Golden Cornucopia"}
+              {arenaState.arenaName || "—"}
             </p>
           </div>
         </div>
@@ -272,9 +272,6 @@ export function SetupSummaryWorkspace() {
 
             {showLore && (
               <div className="space-y-1.5 p-3.5 clip-chamfer-xs bg-background/60 border border-border/60 animate-fadeIn">
-                <span className="text-xs font-mono font-bold uppercase text-muted-foreground tracking-wider">
-                  {t("loreLabel")}
-                </span>
                 <p className="text-xs sm:text-sm text-foreground/90 font-sans leading-relaxed">
                   {arenaState.arenaDescription}
                 </p>
@@ -319,12 +316,12 @@ export function SetupSummaryWorkspace() {
           <div className="flex items-center gap-2.5 text-primary">
             <Users className="h-4 w-4" />
             <div>
-              <h3
+              <h2
                 id="section-tributes-summary"
                 className="text-sm sm:text-base font-serif font-bold uppercase tracking-wider text-foreground"
               >
                 {t("tributesHeading")}
-              </h3>
+              </h2>
               <p className="text-xs font-mono text-muted-foreground">
                 {t("tributesSubtitle", { count: tributes.length, districts: districtCount })}
               </p>
@@ -357,12 +354,12 @@ export function SetupSummaryWorkspace() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border/60">
           <div className="flex items-center gap-2.5 text-primary">
             <Sliders className="h-4 w-4" />
-            <h3
+            <h2
               id="section-rules-summary"
               className="text-sm sm:text-base font-serif font-bold uppercase tracking-wider text-foreground"
             >
               {t("rulesHeading")}
-            </h3>
+            </h2>
           </div>
           {isEditable && (
             <button
@@ -376,119 +373,17 @@ export function SetupSummaryWorkspace() {
           )}
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
-          {/* Turn Mode */}
-          <div className="p-3 clip-chamfer-xs bg-background/80 border border-border/70 space-y-1">
-            <div className="flex items-center gap-1 text-primary">
-              <Zap className="h-3.5 w-3.5" />
-              <span className="text-xs font-mono font-bold uppercase text-muted-foreground">
-                {t("turnMode")}
-              </span>
+        <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          {rules.map(({ label, value, icon: Icon }) => (
+            <div key={label} className="p-3 clip-chamfer-xs bg-background/80 border border-border/70 space-y-1">
+              <dt className="flex items-center gap-1 text-xs font-mono text-muted-foreground">
+                <Icon className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+                {t(label)}
+              </dt>
+              <dd className="text-xs font-mono font-bold text-foreground">{value}</dd>
             </div>
-            <p className="text-xs font-mono font-bold text-foreground capitalize">
-              {rulesState.turnGranularity.replace(/_/g, " ")}
-            </p>
-          </div>
-
-          {/* Streaming Pacing */}
-          <div className="p-3 clip-chamfer-xs bg-background/80 border border-border/70 space-y-1">
-            <div className="flex items-center gap-1 text-primary">
-              <Radio className="h-3.5 w-3.5" />
-              <span className="text-xs font-mono font-bold uppercase text-muted-foreground">
-                {t("pacingSpeed")}
-              </span>
-            </div>
-            <p className="text-xs font-mono font-bold text-foreground capitalize">
-              {rulesState.pacing} Pacing
-            </p>
-          </div>
-
-          {/* Combat Lethality */}
-          <div className="p-3 clip-chamfer-xs bg-background/80 border border-border/70 space-y-1">
-            <div className="flex items-center gap-1 text-primary">
-              <Skull className="h-3.5 w-3.5" />
-              <span className="text-xs font-mono font-bold uppercase text-muted-foreground">
-                {t("combatLethality")}
-              </span>
-            </div>
-            <p className="text-xs font-mono font-bold text-foreground capitalize">
-              {rulesState.combatLethality.replace(/_/g, " ")}
-            </p>
-          </div>
-
-          {/* Alliance Dynamic */}
-          <div className="p-3 clip-chamfer-xs bg-background/80 border border-border/70 space-y-1">
-            <div className="flex items-center gap-1 text-primary">
-              <Users className="h-3.5 w-3.5" />
-              <span className="text-xs font-mono font-bold uppercase text-muted-foreground">
-                {t("alliances")}
-              </span>
-            </div>
-            <p className="text-xs font-mono font-bold text-foreground capitalize">
-              {rulesState.allianceDynamic.replace(/_/g, " ")}
-            </p>
-          </div>
-
-          {/* AI Narrative Voice */}
-          <div className="p-3 clip-chamfer-xs bg-background/80 border border-border/70 space-y-1">
-            <div className="flex items-center gap-1 text-primary">
-              <BookOpen className="h-3.5 w-3.5" />
-              <span className="text-xs font-mono font-bold uppercase text-muted-foreground">
-                {t("narrativeVoice")}
-              </span>
-            </div>
-            <p className="text-xs font-mono font-bold text-foreground capitalize">
-              {rulesState.narrativeVoice.replace(/_/g, " ")}
-            </p>
-          </div>
-
-          {/* Victory Condition */}
-          <div className="p-3 clip-chamfer-xs bg-background/80 border border-border/70 space-y-1">
-            <div className="flex items-center gap-1 text-primary">
-              <Award className="h-3.5 w-3.5" />
-              <span className="text-xs font-mono font-bold uppercase text-muted-foreground">
-                {t("victoryCondition")}
-              </span>
-            </div>
-            <p className="text-xs font-mono font-bold text-foreground capitalize">
-              {rulesState.victoryCondition.replace(/_/g, " ")}
-            </p>
-          </div>
-
-          {/* Mid-Game Feast */}
-          <div className="p-3 clip-chamfer-xs bg-background/80 border border-border/70 space-y-1">
-            <div className="flex items-center gap-1 text-yellow-400">
-              <UtensilsCrossed className="h-3.5 w-3.5" />
-              <span className="text-xs font-mono font-bold uppercase text-muted-foreground">
-                {t("feastLabel")}
-              </span>
-            </div>
-            <p
-              className={`text-xs font-mono font-bold ${
-                rulesState.enableMidGameFeast ? "text-yellow-400" : "text-muted-foreground"
-              }`}
-            >
-              {rulesState.enableMidGameFeast ? t("feastActive") : t("feastInactive")}
-            </p>
-          </div>
-
-          {/* Special Events */}
-          <div className="p-3 clip-chamfer-xs bg-background/80 border border-border/70 space-y-1">
-            <div className="flex items-center gap-1 text-red-400">
-              <CloudLightning className="h-3.5 w-3.5" />
-              <span className="text-xs font-mono font-bold uppercase text-muted-foreground">
-                {t("specialEventsLabel")}
-              </span>
-            </div>
-            <p
-              className={`text-xs font-mono font-bold ${
-                rulesState.enableSpecialEvents ? "text-red-400" : "text-muted-foreground"
-              }`}
-            >
-              {rulesState.enableSpecialEvents ? t("specialEventsActive") : t("specialEventsInactive")}
-            </p>
-          </div>
-        </div>
+          ))}
+        </dl>
       </section>
 
       <SavePresetSection />
@@ -515,14 +410,6 @@ export function SetupSummaryWorkspace() {
           <span>{isLaunching ? t("launchingProgress") : t("launchGameCta")}</span>
           <ArrowRight className="h-5 w-5 text-black" />
         </button>
-
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2 text-xs font-mono font-bold tracking-wider uppercase text-muted-foreground hover:text-primary transition-colors px-4 py-2 clip-chamfer-xs bg-muted/40 hover:bg-muted/80 border border-border"
-        >
-          <Home className="h-3.5 w-3.5" />
-          <span>{t("returnLobbyCta")}</span>
-        </Link>
       </div>
     </div>
   );

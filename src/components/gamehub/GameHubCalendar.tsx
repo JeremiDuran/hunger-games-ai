@@ -10,12 +10,12 @@ import {
   UtensilsCrossed,
   Skull,
   Radio,
-  ExternalLink,
   Play,
   Zap,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { EnrichedPhase } from "@/lib/arena/use-game-hub";
+import type { PhaseType } from "@/lib/engine/types";
 
 interface GameHubCalendarProps {
   phases: EnrichedPhase[];
@@ -23,6 +23,7 @@ interface GameHubCalendarProps {
 
 export function GameHubCalendar({ phases }: GameHubCalendarProps) {
   const t = useTranslations("gamehub.calendar");
+  const tGame = useTranslations("game");
 
   // Group phases by dayNumber
   const phasesByDay = React.useMemo(() => {
@@ -35,8 +36,8 @@ export function GameHubCalendar({ phases }: GameHubCalendarProps) {
     return Array.from(map.entries()).sort(([a], [b]) => a - b);
   }, [phases]);
 
-  const getPhaseIcon = (type: string) => {
-    switch (type.toLowerCase()) {
+  const getPhaseIcon = (type: PhaseType) => {
+    switch (type) {
       case "bloodbath":
         return <Flame className="h-4 w-4 text-red-500" />;
       case "night":
@@ -53,39 +54,10 @@ export function GameHubCalendar({ phases }: GameHubCalendarProps) {
     }
   };
 
-  const getPhaseName = (type: string) => {
-    switch (type.toLowerCase()) {
-      case "bloodbath":
-        return t("phaseBloodbath");
-      case "night":
-        return t("phaseNight");
-      case "feast":
-        return t("phaseFeast");
-      case "cataclysm":
-        return t("phaseCataclysm");
-      case "npc_overload":
-        return t("phaseNpcOverload");
-      case "arena_event":
-        return t("phaseArenaEvent");
-      case "day":
-      default:
-        return t("phaseDay");
-    }
-  };
-
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-xl sm:text-2xl font-serif font-black uppercase text-foreground">
-          {t("title")}
-        </h2>
-        <p className="text-xs font-mono text-muted-foreground">
-          {t("subtitle")}
-        </p>
-      </div>
-
       {/* Calendar Timeline Grid */}
-      <div className="space-y-6">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
         {phasesByDay.map(([dayNumber, dayPhases]) => {
           const totalDayCasualties = dayPhases.reduce(
             (acc, p) => acc + p.casualtyCount,
@@ -102,9 +74,7 @@ export function GameHubCalendar({ phases }: GameHubCalendarProps) {
                 <div className="flex items-center gap-2">
                   <Calendar className="h-4 w-4 text-primary" />
                   <h3 className="font-serif font-black text-base sm:text-lg uppercase text-foreground">
-                    {dayNumber === 0
-                      ? t("dayZero")
-                      : t("dayHeading", { day: dayNumber })}
+                    {t("dayHeading", { day: dayNumber })}
                   </h3>
                 </div>
 
@@ -119,7 +89,7 @@ export function GameHubCalendar({ phases }: GameHubCalendarProps) {
               </div>
 
               {/* Day Phase Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-2 gap-3.5">
                 {dayPhases.map((phase) => {
                   return (
                     <div
@@ -136,18 +106,14 @@ export function GameHubCalendar({ phases }: GameHubCalendarProps) {
                           <div className="flex items-center gap-1.5">
                             {getPhaseIcon(phase.phaseType)}
                             <span className="font-serif font-bold text-sm uppercase text-foreground">
-                              {getPhaseName(phase.phaseType)}
+                              {tGame(`phases.${phase.phaseType}`)}
                             </span>
                           </div>
 
-                          {phase.isLive ? (
+                          {phase.isLive && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 clip-chamfer-xs bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 text-xs font-mono font-bold uppercase animate-pulse">
                               <Radio className="h-2.5 w-2.5" />
                               {t("currentBadge")}
-                            </span>
-                          ) : (
-                            <span className="px-2 py-0.5 clip-chamfer-xs bg-muted text-muted-foreground text-xs font-mono font-bold uppercase">
-                              {t("completedBadge")}
                             </span>
                           )}
                         </div>

@@ -1,9 +1,10 @@
 "use client";
 
 import React from "react";
-import { Users, Shield, ShieldAlert, HeartCrack, Flame, Crosshair } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { Shield, ShieldAlert, HeartCrack } from "lucide-react";
+import { useFormatter, useTranslations } from "next-intl";
 import { AllianceIntelEntry, DistrictSummary } from "@/lib/arena/use-game-hub";
+import { usePhaseTitle } from "@/lib/arena/use-phase-title";
 
 interface GameHubAlliancesIntelProps {
   alliances: AllianceIntelEntry[];
@@ -15,9 +16,9 @@ export function GameHubAlliancesIntel({
   districtSummaries,
 }: GameHubAlliancesIntelProps) {
   const t = useTranslations("gamehub.alliances");
-
-  const activeAlliances = alliances.filter((a) => a.status === "active");
-  const inactiveAlliances = alliances.filter((a) => a.status !== "active");
+  const tGame = useTranslations("game");
+  const getPhaseTitle = usePhaseTitle();
+  const format = useFormatter();
 
   const getAllianceBadge = (status: string) => {
     switch (status) {
@@ -47,28 +48,17 @@ export function GameHubAlliancesIntel({
     <div className="space-y-8">
       {/* 1. Alliances Pacts & Betrayals */}
       <div className="space-y-4">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-serif font-black uppercase text-foreground">
-            {t("title")}
-          </h2>
-          <p className="text-xs font-mono text-muted-foreground">
-            {t("subtitle")}
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {alliances.map((alliance) => {
             const badge = getAllianceBadge(alliance.status);
-            const memberNames = alliance.memberTributes
-              .map((m) => `${m.name} (D${m.district})`)
-              .join(", ");
+            const memberNames = format.list(alliance.memberTributes.map((m) => `${m.name} (D${m.district})`));
 
             return (
               <div
                 key={alliance.id}
                 className="p-4 clip-chamfer-xs bg-card/85 border border-border space-y-3 shadow-sm hover:border-primary/50 transition-colors"
               >
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div
                     className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 clip-chamfer-xs border text-xs font-mono font-bold uppercase ${badge.color}`}
                   >
@@ -77,18 +67,18 @@ export function GameHubAlliancesIntel({
                   </div>
 
                   <span className="text-xs font-mono text-muted-foreground">
-                    {t("formedIn", { phase: alliance.formedPhaseName })}
+                    {alliance.formedPhase
+                      ? t("formedIn", { phase: getPhaseTitle(alliance.formedPhase) })
+                      : t("formedAtStart")}
                   </span>
                 </div>
 
                 <div className="space-y-1">
-                  <span className="text-xs font-mono text-muted-foreground block">
-                    {t("members", { names: memberNames || "Classified" })}
-                  </span>
+                  <p className="text-sm font-serif font-bold text-foreground">{memberNames}</p>
 
-                  {alliance.dissolvedPhaseName && (
+                  {alliance.dissolvedPhase && (
                     <span className="text-xs font-mono text-muted-foreground block">
-                      {t("dissolvedIn", { phase: alliance.dissolvedPhaseName })}
+                      {t("dissolvedIn", { phase: getPhaseTitle(alliance.dissolvedPhase) })}
                     </span>
                   )}
 
@@ -117,14 +107,7 @@ export function GameHubAlliancesIntel({
 
       {/* 2. District Survival & Casualty Telemetry */}
       <div className="space-y-4 pt-4 border-t border-border/80">
-        <div>
-          <h3 className="text-lg sm:text-xl font-serif font-black uppercase text-foreground">
-            {t("districtStanding")}
-          </h3>
-          <p className="text-xs font-mono text-muted-foreground">
-            Real-time attrition rates and total confirmed kills by district
-          </p>
-        </div>
+        <h3 className="text-lg sm:text-xl font-serif font-black uppercase text-foreground">{t("districtStanding")}</h3>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
           {districtSummaries.map((dist) => {
@@ -142,7 +125,7 @@ export function GameHubAlliancesIntel({
               >
                 <div className="flex items-center justify-between">
                   <span className="font-serif font-black text-sm uppercase text-foreground">
-                    District {dist.district}
+                    {tGame("district", { district: dist.district })}
                   </span>
 
                   <span
@@ -167,7 +150,7 @@ export function GameHubAlliancesIntel({
                       })}
                     </span>
                     <span className="text-primary font-bold">
-                      {dist.totalKills} Kills
+                      {tGame("kills", { count: dist.totalKills })}
                     </span>
                   </div>
 

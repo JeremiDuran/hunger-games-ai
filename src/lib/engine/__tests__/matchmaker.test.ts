@@ -36,7 +36,6 @@ const defaultSettings: EngineGameSettings = {
   enableSponsorDrops: true,
   enableMidGameFeast: true,
   pacing: "cinematic",
-  turnGranularity: "event_by_event",
   combatLethality: "balanced",
   sponsorGenerosity: "standard",
   muttationTiming: "climax_only",

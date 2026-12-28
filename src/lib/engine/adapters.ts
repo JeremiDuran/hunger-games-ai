@@ -397,7 +397,6 @@ export function dbGameSettingsToEngine(
       enableSpecialEvents: DEFAULT_RULES_STATE.enableSpecialEvents,
       customNpcs: [],
       pacing: DEFAULT_RULES_STATE.pacing,
-      turnGranularity: DEFAULT_RULES_STATE.turnGranularity,
       combatLethality: DEFAULT_RULES_STATE.combatLethality,
       sponsorGenerosity: DEFAULT_RULES_STATE.sponsorGenerosity,
       muttationTiming: DEFAULT_RULES_STATE.muttationTiming,
@@ -419,10 +418,6 @@ export function dbGameSettingsToEngine(
     enableSpecialEvents: typeof s.enable_special_events === "boolean" ? s.enable_special_events : true,
     customNpcs: parseDbNpcs(s.custom_npcs),
     pacing: typeof s.pacing === "string" ? (s.pacing as EngineGameSettings["pacing"]) : "cinematic",
-    turnGranularity:
-      typeof s.turn_granularity === "string"
-        ? (s.turn_granularity as EngineGameSettings["turnGranularity"])
-        : "event_by_event",
     combatLethality:
       typeof s.combat_lethality === "string"
         ? (s.combat_lethality as EngineGameSettings["combatLethality"])

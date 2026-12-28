@@ -29,7 +29,6 @@ export interface ArenaPreset {
   arenaName: string;
   description: string;
   hazards: ArenaHazardSettings;
-  tag: string;
   canonSeason?: number;
 }
 
@@ -54,7 +53,6 @@ export interface TributesSetupState {
   tributes: TributeData[];
 }
 
-export type TurnGranularity = "event_by_event" | "full_phase" | "autoplay";
 
 export type CombatLethality = "balanced" | "high_bloodbath" | "gritty_survival";
 
@@ -77,7 +75,6 @@ export type VictoryCondition =
   | "no_victors";
 
 export interface RulesSetupState {
-  turnGranularity: TurnGranularity;
   pacing: GamePacing;
   combatLethality: CombatLethality;
   sponsorGenerosity: SponsorGenerosity;

@@ -24,6 +24,7 @@ interface FallenCardProps {
 /** Everyone who died since the last morning. It stands between a night and the next day, and is not an event. */
 export function FallenCard({ dayNumber, fallen, tributesMap, getPhaseTitle, isAnimated }: FallenCardProps) {
   const t = useTranslations("arena.fallen");
+  const tGame = useTranslations("game");
   const listRef = useRef<HTMLUListElement>(null);
 
   useGSAP(
@@ -76,7 +77,7 @@ export function FallenCard({ dayNumber, fallen, tributesMap, getPhaseTitle, isAn
                   />
                 </div>
                 <h3 className="text-sm font-serif font-bold text-foreground break-words max-w-full">{tribute.name}</h3>
-                <p className="text-xs font-mono text-muted-foreground">{t("district", { district: tribute.district })}</p>
+                <p className="text-xs font-mono text-muted-foreground">{tGame("district", { district: tribute.district })}</p>
                 <p className="text-xs text-foreground break-words max-w-full">{getCause(death)}</p>
                 <p className="text-xs font-mono text-muted-foreground">{getPhaseTitle(death.phase)}</p>
               </li>

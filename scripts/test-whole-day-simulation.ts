@@ -1,8 +1,8 @@
 /**
  * Hunger Games AI — Whole Phase Simulation & Narrative Check
  *
- * Plays the opening bloodbath of a custom 18-tribute game on Supabase DEV, narrates every event
- * (granularity "full_phase"), prints the phase and checks what was saved.
+ * Plays the opening bloodbath of a custom 18-tribute game on Supabase DEV, narrates every event,
+ * prints the phase and checks what was saved.
  * The game is kept for inspection in the app unless PURGE_TEST_GAME=true.
  *
  * Usage: npx tsx scripts/test-whole-day-simulation.ts
@@ -180,7 +180,7 @@ async function main() {
   const { gameId, phaseResult } = await createAndSaveGame(admin, {
     userId,
     arena,
-    rules: { ...DEFAULT_RULES_STATE, turnGranularity: "full_phase", narrativeVoice: "gamemaker_log" },
+    rules: { ...DEFAULT_RULES_STATE, narrativeVoice: "gamemaker_log" },
     tributes: CUSTOM_ROSTER.map((tribute, index) => ({ ...tribute, id: `t-${index}`, avatarUrl: null })),
     limits: null,
   });

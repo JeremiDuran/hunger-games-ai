@@ -68,20 +68,6 @@ export const SHORTCUTS = {
     description: 'Review previous event log',
     category: 'story',
   },
-  STORY_AUTOPLAY: {
-    id: 'STORY_AUTOPLAY',
-    keys: ['KeyA'],
-    label: 'A',
-    description: 'Toggle Auto-Play mode',
-    category: 'story',
-  },
-  STORY_SKIP: {
-    id: 'STORY_SKIP',
-    keys: ['KeyS'],
-    label: 'S',
-    description: 'Skip to summary of current phase',
-    category: 'story',
-  },
 } as const satisfies Record<string, ShortcutDefinition>;
 
 export type ShortcutAction = keyof typeof SHORTCUTS;

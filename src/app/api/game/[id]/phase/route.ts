@@ -1,5 +1,6 @@
 /**
  * POST /api/game/[id]/phase: plays the next phase and saves it completely or not at all.
+ * Refused until the player has asked for every event of the latest phase.
  * There is no request body: the engine alone decides which phase comes next.
  */
 
@@ -8,6 +9,7 @@ import { apiError, authorizeRequest } from "@/lib/api/request";
 import { dbGameStateToEngine } from "@/lib/engine/adapters";
 import { logError } from "@/lib/log-error";
 import { advanceAndSavePhase, GameWriteError } from "@/lib/persistence/game-writes";
+import { hasUnrequestedEvents } from "@/lib/persistence/narratives";
 import { gameIdSchema } from "@/lib/schemas/game";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -51,6 +53,9 @@ export async function POST(req: NextRequest, context: RouteContext) {
   }
 
   try {
+    const latestPhase = phasesRes.data.toSorted((a, b) => a.phase_order - b.phase_order).at(-1);
+    if (latestPhase && (await hasUnrequestedEvents(supabase, latestPhase.id))) return apiError("events_left");
+
     const { phaseResult, nextGameState } = await advanceAndSavePhase(createAdminClient(), {
       userId: user.id,
       gameState: dbGameStateToEngine({

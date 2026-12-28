@@ -42,7 +42,7 @@ interface TributeEditorModalProps {
 const GENDER_OPTIONS = [
   { value: "male", labelKey: "genderMale" },
   { value: "female", labelKey: "genderFemale" },
-  { value: "non_binary", labelKey: "genderOther" },
+  { value: "non_binary", labelKey: "genderNonBinary" },
 ] as const satisfies readonly { value: TributeGender; labelKey: string }[];
 
 interface TributeEditorBodyProps {
@@ -150,8 +150,6 @@ function TributeEditorBody({
               {t("dossierEditorSubtitle", {
                 district: tribute.district,
                 slot: slotIndexInDistrict,
-                index: currentIndex + 1,
-                total: totalCount,
               })}
             </p>
           </div>
@@ -208,7 +206,7 @@ function TributeEditorBody({
             <div className="relative w-full aspect-3/4 max-w-50 mx-auto md:max-w-none clip-chamfer-sm bg-background/90 border-2 border-border shadow-inner overflow-hidden flex items-center justify-center group">
               <TributePortrait
                 src={tribute.avatarUrl}
-                alt={tribute.name || "Tribute Portrait"}
+                alt={tribute.name}
                 sizes="(max-width: 768px) 200px, 224px"
                 className="object-cover object-top transition-transform duration-300 group-hover:scale-105"
                 fallback={
@@ -217,18 +215,12 @@ function TributeEditorBody({
                     <span className="text-xs font-mono uppercase tracking-wider leading-tight">
                       {t("noPortrait")}
                     </span>
-                    <span className="text-xs font-mono text-muted-foreground/40 mt-1">
-                      {t("livePreview")}
-                    </span>
                   </div>
                 }
               />
 
-              {/* Corner Capitol Tech Stamp */}
+              {/* Corner accent */}
               <div className="absolute top-0 right-0 w-4 h-4 bg-primary/40 clip-chamfer-xs pointer-events-none" />
-              <div className="absolute bottom-1 left-2 text-xs font-mono uppercase text-primary/70 bg-black/60 px-1.5 py-0.5 clip-chamfer-xs pointer-events-none">
-                SEC // D{tribute.district}-{slotIndexInDistrict}
-              </div>
             </div>
 
             {/* Avatar URL Input */}

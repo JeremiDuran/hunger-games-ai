@@ -6,7 +6,6 @@ import {
   User,
   AlertCircle,
   Edit3,
-  Sparkles,
 } from "lucide-react";
 import { TributePortrait } from "@/components/tributes/TributePortrait";
 import { TributeData, TributeGender } from "@/types/setup";
@@ -31,14 +30,12 @@ export const TributeCard = memo(function TributeCard({
   onEdit,
 }: TributeCardProps) {
   const t = useTranslations("setup.tributes");
-  const { tributeErrors, tributesTouched, gameStatus } = useSetup();
-  const isEditable = gameStatus === "setup";
+  const { tributeErrors, tributesTouched } = useSetup();
 
   const errors = tributeErrors[tribute.id] || {};
   const isTouched = tributesTouched[tribute.id] || false;
   const hasNameError = (isTouched || tribute.name.length > 0) && Boolean(errors.name);
   const isNameEmpty = !tribute.name.trim();
-  const hasLore = Boolean(tribute.personality.trim() || tribute.physicalAspect.trim());
 
   return (
     <div
@@ -51,7 +48,7 @@ export const TributeCard = memo(function TributeCard({
           onEdit(tribute.id);
         }
       }}
-      aria-label={`${isEditable ? t("editTribute") : "View Tribute"}: ${tribute.name || t("unnamedTribute")}, District ${tribute.district} Slot ${indexInDistrict}`}
+      aria-label={t("editNamed", { name: tribute.name || t("unnamedTribute"), district: tribute.district })}
       className={`group relative p-4 clip-chamfer-md bg-card/85 backdrop-blur-sm border transition-all duration-300 cursor-pointer flex flex-col justify-between select-none ${
         hasNameError || (isTouched && isNameEmpty)
           ? "border-red-500/80 shadow-[0_0_15px_rgba(239,68,68,0.25)] bg-red-950/10"
@@ -77,19 +74,17 @@ export const TributeCard = memo(function TributeCard({
           </span>
         </div>
 
-        {/* Validation Warning or Lore Indicator */}
-        <div className="flex items-center gap-1">
-          {hasNameError ? (
+        <div className="flex items-center gap-2">
+          {hasNameError && (
             <span className="inline-flex items-center gap-1 text-xs font-mono font-bold text-red-400 bg-red-500/10 px-1.5 py-0.5 clip-chamfer-xs border border-red-500/30">
               <AlertCircle className="h-3 w-3 shrink-0" />
-              <span>INVALID</span>
+              <span>{t("invalid")}</span>
             </span>
-          ) : hasLore ? (
-            <span className="inline-flex items-center gap-1 text-xs font-mono text-primary/80 bg-primary/10 px-1.5 py-0.5 clip-chamfer-xs border border-primary/20">
-              <Sparkles className="h-2.5 w-2.5 shrink-0" />
-              <span>{t("loreConfigured")}</span>
-            </span>
-          ) : null}
+          )}
+          <span className="inline-flex items-center gap-1 text-xs font-mono font-bold text-primary">
+            <Edit3 className="h-3 w-3" aria-hidden="true" />
+            {t("editTribute")}
+          </span>
         </div>
       </div>
 
@@ -99,16 +94,11 @@ export const TributeCard = memo(function TributeCard({
         <div className="relative shrink-0 w-16 h-20 sm:w-18 sm:h-22 clip-chamfer-xs bg-background/90 border border-border group-hover:border-primary/50 overflow-hidden flex items-center justify-center shadow-inner transition-colors">
           <TributePortrait
             src={tribute.avatarUrl}
-            alt={tribute.name || "Tribute Portrait"}
+            alt={tribute.name}
             sizes="72px"
             className="object-cover object-top transition-transform duration-300 group-hover:scale-105"
             fallback={
-              <div className="flex flex-col items-center justify-center p-1 text-center text-muted-foreground/50">
-                <User className="h-7 w-7 text-primary/30 group-hover:text-primary/60 transition-colors" />
-                <span className="text-xs font-mono uppercase tracking-tight mt-0.5">
-                  {t("noPortrait")}
-                </span>
-              </div>
+              <User className="h-7 w-7 text-primary/30 group-hover:text-primary/60 transition-colors" aria-hidden="true" />
             }
           />
         </div>
@@ -117,15 +107,15 @@ export const TributeCard = memo(function TributeCard({
         <div className="flex-1 min-w-0 space-y-1.5">
           {/* Tribute Name */}
           <div>
-            <h4
-              className={`font-mono font-bold text-sm tracking-wide truncate ${
+            <h3
+              className={`font-mono font-bold text-sm tracking-wide line-clamp-2 break-words ${
                 isNameEmpty
                   ? "text-muted-foreground/60 italic text-xs"
                   : "text-foreground group-hover:text-primary transition-colors"
               }`}
             >
               {tribute.name.trim() || t("unnamedTribute")}
-            </h4>
+            </h3>
           </div>
 
           {/* Badges: Gender */}
@@ -137,27 +127,15 @@ export const TributeCard = memo(function TributeCard({
 
           {/* Backstory snippet / Lore preview if exists */}
           {tribute.personality ? (
-            <p className="text-xs font-mono text-muted-foreground line-clamp-1 italic">
+            <p className="text-xs font-mono text-muted-foreground line-clamp-2 italic">
               &quot;{tribute.personality}&quot;
             </p>
           ) : tribute.physicalAspect ? (
-            <p className="text-xs font-mono text-muted-foreground line-clamp-1">
+            <p className="text-xs font-mono text-muted-foreground line-clamp-2">
               {tribute.physicalAspect}
             </p>
           ) : null}
         </div>
-      </div>
-
-      {/* Bottom CTA Action Strip */}
-      <div className="mt-3 pt-2.5 border-t border-border/40 flex items-center justify-between">
-        <span className="text-xs font-mono text-muted-foreground group-hover:text-foreground transition-colors">
-          {isEditable ? t("clickToEdit") : "View Dossier"}
-        </span>
-
-        <span className="inline-flex items-center gap-1 px-2 py-1 clip-chamfer-xs bg-primary/10 group-hover:bg-primary text-primary group-hover:text-primary-foreground font-mono font-bold text-xs uppercase tracking-wider border border-primary/30 group-hover:border-primary transition-all duration-200">
-          <Edit3 className="h-3 w-3" />
-          <span>{isEditable ? t("editDossier") : "Dossier"}</span>
-        </span>
       </div>
     </div>
   );

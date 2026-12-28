@@ -49,7 +49,6 @@ export function savedGameToSetupDraft(game: SavedGame, tributes: SavedTribute[])
   });
 
   const rules = rulesSetupSchema.safeParse({
-    turnGranularity: saved.turn_granularity,
     pacing: saved.pacing,
     combatLethality: saved.combat_lethality,
     sponsorGenerosity: orDefault(saved.sponsor_generosity),

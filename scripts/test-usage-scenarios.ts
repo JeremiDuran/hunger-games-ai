@@ -53,7 +53,7 @@ interface Scenario {
 const SCENARIOS: Record<string, Scenario> = {
   small_fast_log: {
     tributes: 12,
-    rules: { narrativeVoice: "gamemaker_log", combatLethality: "high_bloodbath", turnGranularity: "full_phase" },
+    rules: { narrativeVoice: "gamemaker_log", combatLethality: "high_bloodbath" },
   },
   classic_novel: { tributes: 24, rules: {} },
   capitol_show: {
@@ -73,7 +73,6 @@ const SCENARIOS: Record<string, Scenario> = {
       combatLethality: "gritty_survival",
       sponsorGenerosity: "famine",
       allianceDynamic: "lone_wolves",
-      turnGranularity: "autoplay",
     },
     hazards: { enableBloodbath: false },
   },

@@ -9,11 +9,10 @@ import { EnrichedTribute } from "@/lib/arena/use-game-hub";
 interface GameHubVictorBannerProps {
   /** Two for a shared win, none when every tribute died. */
   victors: EnrichedTribute[];
-  gameTitle: string;
   daysEndured: number;
 }
 
-export function GameHubVictorBanner({ victors, gameTitle, daysEndured }: GameHubVictorBannerProps) {
+export function GameHubVictorBanner({ victors, daysEndured }: GameHubVictorBannerProps) {
   const t = useTranslations("gamehub.victorBanner");
   const days = Math.max(1, daysEndured);
 
@@ -50,15 +49,16 @@ export function GameHubVictorBanner({ victors, gameTitle, daysEndured }: GameHub
           {t("heading", { count: victors.length })}
         </h2>
         {victors.map((victor) => (
-          <VictorRow key={victor.id} victor={victor} gameTitle={gameTitle} days={days} />
+          <VictorRow key={victor.id} victor={victor} days={days} />
         ))}
       </div>
     </section>
   );
 }
 
-function VictorRow({ victor, gameTitle, days }: { victor: EnrichedTribute; gameTitle: string; days: number }) {
+function VictorRow({ victor, days }: { victor: EnrichedTribute; days: number }) {
   const t = useTranslations("gamehub.victorBanner");
+  const tGame = useTranslations("game");
 
   return (
     <div className="flex flex-col md:flex-row items-center md:items-start gap-6">
@@ -80,7 +80,7 @@ function VictorRow({ victor, gameTitle, days }: { victor: EnrichedTribute; gameT
         </div>
       </div>
 
-      {/* Center: Victor Names, Proclamation & Lore */}
+      {/* Center: name, personality and numbers */}
       <div className="flex-1 text-center md:text-left space-y-3">
         <div className="space-y-1">
           <h3 className="text-2xl sm:text-3xl font-serif font-black tracking-wide uppercase text-foreground">
@@ -88,22 +88,20 @@ function VictorRow({ victor, gameTitle, days }: { victor: EnrichedTribute; gameT
           </h3>
 
           <p className="text-xs sm:text-sm font-mono text-amber-400/90 font-semibold tracking-wide">
-            {t("district", { district: victor.district })} • {t("victorOf", { title: gameTitle })}
+            {tGame("district", { district: victor.district })}
           </p>
         </div>
 
-        <p className="text-xs font-mono text-muted-foreground max-w-2xl leading-relaxed">
-          {victor.personality
-            ? `"${victor.personality}"`
-            : t("subtitle")}
-        </p>
+        {victor.personality && (
+          <p className="text-xs font-mono text-muted-foreground max-w-2xl leading-relaxed">{victor.personality}</p>
+        )}
 
         {/* Quick Metrics Pills */}
         <div className="flex flex-wrap items-center justify-center md:justify-start gap-2 pt-1">
           <div className="inline-flex items-center gap-1.5 px-3 py-1.5 clip-chamfer-xs bg-background/80 border border-border text-xs font-mono">
             <Skull className="h-3.5 w-3.5 text-red-400" />
             <span className="font-bold text-foreground">
-              {t("kills", { count: victor.killCount })}
+              {tGame("kills", { count: victor.killCount })}
             </span>
           </div>
 
@@ -133,21 +131,20 @@ function VictorRow({ victor, gameTitle, days }: { victor: EnrichedTribute; gameT
       </div>
 
       {/* Right: Final Loadout Manifest */}
-      <div className="w-full md:w-56 shrink-0 p-3.5 clip-chamfer-xs bg-background/70 border border-amber-500/30 space-y-2">
+      <div className="w-full md:w-56 lg:w-80 shrink-0 p-3.5 clip-chamfer-xs bg-background/70 border border-amber-500/30 space-y-2">
         <div className="flex items-center gap-1.5 text-xs font-mono font-bold uppercase text-amber-400">
           <Package className="h-3.5 w-3.5" />
           <span>{t("inventory")}</span>
         </div>
 
-        <div className="space-y-1.5 max-h-28 overflow-y-auto pr-1">
+        <div className="space-y-1.5 max-h-28 lg:max-h-36 overflow-y-auto pr-1">
           {victor.inventory.length > 0 ? (
             victor.inventory.map((item, idx) => {
               const itemName = typeof item === "string" ? item : item.name;
               return (
                 <div
                   key={idx}
-                  className="text-xs font-mono px-2 py-1 clip-chamfer-xs bg-card border border-border/80 text-foreground truncate"
-                  title={itemName}
+                  className="text-xs font-mono px-2 py-1 clip-chamfer-xs bg-card border border-border/80 text-foreground break-words"
                 >
                   • {itemName}
                 </div>

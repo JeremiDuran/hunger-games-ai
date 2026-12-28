@@ -2,16 +2,20 @@
 
 import React, { useEffect } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
-import { Shield, ExternalLink, Loader2, AlertCircle } from "lucide-react";
+import { Loader2, AlertCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useLiveArena, type GamePhaseDbRow } from "@/lib/arena/use-live-arena";
-import { getFallen } from "@/lib/arena/phase-navigation";
+import { getSortedEvents, useLiveArena } from "@/lib/arena/use-live-arena";
+import { getFallen, getStandings } from "@/lib/arena/phase-navigation";
+import { usePhaseTitle } from "@/lib/arena/use-phase-title";
+import { useStoryScroll } from "@/lib/arena/use-story-scroll";
 import { LiveArenaHeader } from "./LiveArenaHeader";
 import { LivePhaseNavigator } from "./LivePhaseNavigator";
 import { LiveArenaBottomBar } from "./LiveArenaBottomBar";
-import { ArenaEventCard } from "./ArenaEventCard";
+import { ArenaEventCard, getEventElementId } from "./ArenaEventCard";
 import { FallenCard } from "./FallenCard";
 import { ArenaNarratorCard } from "./ArenaNarratorCard";
+import { ArenaStandingsCard } from "./ArenaStandingsCard";
+import { ArenaStandingsSheet } from "./ArenaStandingsSheet";
 import { CreditsPauseNotice } from "./CreditsPauseNotice";
 import { BackgroundArenaHolo } from "@/components/setup/backgrounds/BackgroundArenaHolo";
 
@@ -28,6 +32,7 @@ const PRESSABLE_SELECTOR = "a, button, summary";
 
 export function LiveArenaWorkspace({ gameId, initialPhaseId, isReplay }: LiveArenaWorkspaceProps) {
   const t = useTranslations("arena");
+  const getPhaseTitle = usePhaseTitle();
   const router = useRouter();
   const {
     isLoading,
@@ -41,12 +46,14 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId, isReplay }: LiveAre
     activeLivePhaseId,
     selectedPhaseEvents,
     currentEventIndex,
+    currentEvent,
     narrativesMap,
     pacing,
     isFinished,
     isViewingPastPhase,
     isCurrentEventComplete,
     isCurrentPhaseComplete,
+    hasNarrativeError,
     isStreaming,
     isSimulating,
     hasAdvanceError,
@@ -65,6 +72,15 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId, isReplay }: LiveAre
 
   const resultsHref = `/game/${gameId}/hub`;
 
+  useStoryScroll({
+    stepId: isLoading ? undefined : selectedStep?.id,
+    // A game that is fully told is read again from the start of the phase.
+    eventElementId:
+      selectedPhase && !isViewingPastPhase && hasTextsLeft && currentEvent && currentEventIndex > 0
+        ? getEventElementId(currentEvent.id)
+        : null,
+  });
+
   // Keyboard navigation shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -74,8 +90,12 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId, isReplay }: LiveAre
       if (e.key === " " || e.key === "Enter") {
         if (target?.closest(PRESSABLE_SELECTOR)) return;
         e.preventDefault();
+        // A key that is held down is one request, not one for every event of the phase.
+        if (e.repeat) return;
         if (isViewingPastPhase || (isCurrentPhaseComplete && isFallenNext)) {
           handleNextStep();
+        } else if (hasNarrativeError) {
+          handleRetryNarrative();
         } else if (isCurrentPhaseComplete && isFinished) {
           router.push(resultsHref);
         } else if (isCurrentPhaseComplete) {
@@ -101,10 +121,12 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId, isReplay }: LiveAre
     isViewingPastPhase,
     isCurrentPhaseComplete,
     isCurrentEventComplete,
+    hasNarrativeError,
     isStreaming,
     canGoPrevStep,
     canGoNextStep,
     isFallenNext,
+    handleRetryNarrative,
     handleNextEvent,
     handleAdvanceSimulation,
     handlePrevStep,
@@ -148,18 +170,22 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId, isReplay }: LiveAre
     );
   }
 
-  const getPhaseTitle = ({ phase_type: type, day_number: day }: Pick<GamePhaseDbRow, "phase_type" | "day_number">) => {
-    if (type === "bloodbath") return t("feed.openingBloodbath");
-    const phase = type === "day" || type === "night" || type === "feast" ? t(`header.phases.${type}`) : t("feed.specialPhase");
-    return t("feed.phaseHeading", { day, phase });
-  };
-
   // Visible events in current phase:
   // - In past phases: show all events.
   // - In active live phase: show events up to currentEventIndex!
   const visibleEvents = isViewingPastPhase
     ? selectedPhaseEvents
     : selectedPhaseEvents.slice(0, currentEventIndex + 1);
+
+  const phases = steps.flatMap((step) => (step.kind === "phase" ? [step.phase] : []));
+  const earlierPhases = phases.slice(0, phases.findIndex(({ id }) => id === selectedPhase?.id));
+  const standings = {
+    tributes,
+    ...getStandings([...earlierPhases.flatMap((phase) => getSortedEvents(phase)), ...visibleEvents]),
+  };
+  const narratorCard = hasTextsLeft && (
+    <ArenaNarratorCard gameId={gameId} narrator={game.narrator} onChanged={handleNarratorChanged} />
+  );
 
   return (
     <div className="min-h-screen relative flex flex-col justify-between overflow-x-clip bg-background text-foreground transition-colors duration-500 selection:bg-primary selection:text-primary-foreground">
@@ -178,7 +204,7 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId, isReplay }: LiveAre
       {/* Main Tactical Simulation Viewport */}
       <main
         id="main-content"
-        className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-6 z-20 flex flex-col md:flex-row items-start gap-6"
+        className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-6 z-20 flex flex-col md:flex-row items-start gap-4 sm:gap-6"
       >
         {/* Left Scrollable Phase Navigator Rail */}
         <LivePhaseNavigator
@@ -190,7 +216,7 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId, isReplay }: LiveAre
 
         {/* Central Arena Event Stack (Phase Events Feed) */}
         {selectedStep?.kind === "fallen" ? (
-          <div className="flex-1 w-full max-w-3xl mx-auto">
+          <div className="flex-1 min-w-0 w-full max-w-3xl mx-auto">
             <FallenCard
               key={selectedStep.id}
               dayNumber={selectedStep.phase.day_number}
@@ -201,51 +227,45 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId, isReplay }: LiveAre
             />
           </div>
         ) : (
-        <div className="flex-1 w-full max-w-3xl mx-auto space-y-6">
+        <div className="flex-1 min-w-0 w-full max-w-3xl mx-auto space-y-4 sm:space-y-6">
           {/* Phase Banner / State Header */}
-          <div className="flex items-center justify-between px-1">
-            <div>
-              <span className="text-xs font-mono font-bold uppercase tracking-wider text-muted-foreground">
-                {isViewingPastPhase || isFinished ? t("feed.pastPhaseArchive") : t("feed.activePhaseBroadcast")}
-              </span>
-              <h2 className="text-lg sm:text-xl font-serif font-black uppercase text-foreground">
-                {getPhaseTitle(selectedPhase ?? { phase_type: game.current_phase_type, day_number: game.current_day })}
-              </h2>
-            </div>
-
-            <div className="text-right">
-              <span className="text-xs font-mono text-muted-foreground uppercase block">
-                {t("feed.encounters")}
-              </span>
-              <span className="text-xs font-mono font-bold text-foreground">
-                {visibleEvents.length} / {selectedPhaseEvents.length}
-              </span>
-            </div>
+          <div className="px-1">
+            <span className="text-xs font-mono font-bold uppercase tracking-wider text-muted-foreground">
+              {isViewingPastPhase || isFinished ? t("feed.pastPhaseArchive") : t("feed.activePhaseBroadcast")}
+            </span>
+            <h2 className="text-lg sm:text-xl font-serif font-black uppercase text-foreground">
+              {getPhaseTitle(selectedPhase ?? { phase_type: game.current_phase_type, day_number: game.current_day })}
+            </h2>
           </div>
 
           {/* Render Event Cards */}
-          <div className="space-y-6">
+          <div className="space-y-4 sm:space-y-6">
             {visibleEvents.map((event, idx) => {
               const narrative = narrativesMap[event.id];
               const isCurrent = !isViewingPastPhase && idx === currentEventIndex;
 
               return (
-                <ArenaEventCard
+                <div
                   key={event.id}
-                  event={event}
-                  tributesMap={tributesMap}
-                  narrative={narrative}
-                  pacing={pacing}
-                  isCurrentEvent={isCurrent}
-                  pauseNotice={
-                    <CreditsPauseNotice
-                      gameId={gameId}
-                      narrator={game.narrator}
-                      onNarratorChanged={handleNarratorChanged}
-                      onRetry={handleRetryNarrative}
-                    />
-                  }
-                />
+                  // As tall as the screen between the bars, so that a new event can scroll to the top and its text has room to grow.
+                  className={isCurrent && idx > 0 ? "max-lg:min-h-[calc(100svh-10rem)]" : undefined}
+                >
+                  <ArenaEventCard
+                    event={event}
+                    tributesMap={tributesMap}
+                    narrative={narrative}
+                    pacing={pacing}
+                    isCurrentEvent={isCurrent}
+                    pauseNotice={
+                      <CreditsPauseNotice
+                        gameId={gameId}
+                        narrator={game.narrator}
+                        onNarratorChanged={handleNarratorChanged}
+                        onRetry={handleRetryNarrative}
+                      />
+                    }
+                  />
+                </div>
               );
             })}
 
@@ -260,33 +280,10 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId, isReplay }: LiveAre
         </div>
         )}
 
-        {/* Right Action Zone: "Go to Gamehub" + Telemetry Counter */}
-        <aside className="w-full md:w-64 shrink-0 space-y-4 md:sticky md:top-24">
-          {/* Game Hub Navigation Card */}
-          <div className="p-4 clip-chamfer-md bg-card/85 border border-border/80 space-y-4 shadow-sm">
-            <div className="space-y-1">
-              <div className="flex items-center gap-1.5 text-primary text-xs font-mono font-bold uppercase">
-                <Shield className="h-3.5 w-3.5" />
-                <span>{t("hub.title")}</span>
-              </div>
-              <p className="text-xs font-mono text-muted-foreground">
-                {t("hub.desc")}
-              </p>
-            </div>
-
-            {/* Go to Gamehub CTA */}
-            <Link
-              href={resultsHref}
-              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 clip-chamfer-xs bg-muted/80 hover:bg-muted text-foreground hover:text-primary border border-border font-mono font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer"
-            >
-              <span>{t("hub.cta")}</span>
-              <ExternalLink className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-
-          {hasTextsLeft && (
-            <ArenaNarratorCard gameId={gameId} narrator={game.narrator} onChanged={handleNarratorChanged} />
-          )}
+        {/* In a sheet of the bottom bar until there is room for three columns. It scrolls when a short screen cannot fit it. */}
+        <aside className="hidden lg:flex lg:w-64 xl:w-80 shrink-0 flex-col gap-4 sticky top-24 max-h-[calc(100dvh-11.5rem)] overflow-y-auto">
+          <ArenaStandingsCard {...standings} hubHref={resultsHref} />
+          {narratorCard}
         </aside>
       </main>
 
@@ -309,13 +306,20 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId, isReplay }: LiveAre
         resultsHref={isFinished ? resultsHref : null}
         isCurrentPhaseComplete={isCurrentPhaseComplete}
         isEventActionReady={isCurrentEventComplete}
+        hasNarrativeError={hasNarrativeError}
         isSimulating={isSimulating}
         isStreaming={isStreaming}
         currentEventNumber={currentEventIndex}
         totalEventsCount={selectedPhaseEvents.length}
+        standingsSheet={
+          <ArenaStandingsSheet {...standings} hubHref={resultsHref}>
+            {narratorCard}
+          </ArenaStandingsSheet>
+        }
         onPrevStep={handlePrevStep}
         onNextStep={handleNextStep}
         onNextEvent={handleNextEvent}
+        onRetryNarrative={handleRetryNarrative}
         onAdvanceSimulation={handleAdvanceSimulation}
       />
     </div>

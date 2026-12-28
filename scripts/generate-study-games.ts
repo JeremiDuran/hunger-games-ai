@@ -96,7 +96,7 @@ async function playStudyGame(admin: DbClient, userId: string, { rules, ...arena 
   const { gameId, phaseResult } = await createAndSaveGame(admin, {
     userId,
     arena: { ...arena, pacing: "cinematic" },
-    rules: { ...DEFAULT_RULES_STATE, turnGranularity: "full_phase", ...rules },
+    rules: { ...DEFAULT_RULES_STATE, ...rules },
     tributes: BENCHMARK_TRIBUTES,
     limits: null,
   });

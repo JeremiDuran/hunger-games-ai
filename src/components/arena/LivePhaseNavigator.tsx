@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { Tables } from "@/types/database";
 import { Skull } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -22,6 +22,20 @@ export function LivePhaseNavigator({
   onSelectStep,
 }: LivePhaseNavigatorProps) {
   const t = useTranslations("arena.navigator");
+  const navRef = useRef<HTMLElement>(null);
+
+  // A long game has more steps than fit, so keep the selected one in view without moving the page.
+  useEffect(() => {
+    const nav = navRef.current;
+    const selected = nav?.querySelector("[aria-current]");
+    if (!nav || !selected) return;
+    const navBox = nav.getBoundingClientRect();
+    const box = selected.getBoundingClientRect();
+    nav.scrollBy({
+      left: box.left + box.width / 2 - (navBox.left + navBox.width / 2),
+      top: box.top + box.height / 2 - (navBox.top + navBox.height / 2),
+    });
+  }, [selectedStepId]);
 
   const formatPillLabel = (phase: GamePhaseDbRow): string => {
     switch (phase.phase_type.toLowerCase()) {
@@ -40,6 +54,7 @@ export function LivePhaseNavigator({
 
   return (
     <nav
+      ref={navRef}
       aria-label={t("ariaLabel")}
       className="w-full md:w-20 shrink-0 md:sticky md:top-24 max-h-[calc(100vh-8rem)] flex md:flex-col items-center gap-2 overflow-x-auto md:overflow-y-auto p-2 bg-card/60 backdrop-blur-xs border border-border/70 clip-chamfer-sm"
     >

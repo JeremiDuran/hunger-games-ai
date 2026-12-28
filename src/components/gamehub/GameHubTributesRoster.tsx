@@ -9,8 +9,7 @@ import {
   Brain,
   Shield,
   Package,
-  Award,
-  Filter,
+  ChevronDown,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { TributePortrait } from "@/components/tributes/TributePortrait";
@@ -18,20 +17,24 @@ import { EnrichedTribute } from "@/lib/arena/use-game-hub";
 
 interface GameHubTributesRosterProps {
   tributes: EnrichedTribute[];
-  isFinished: boolean;
   tributesMap: Map<string, EnrichedTribute>;
 }
 
 export function GameHubTributesRoster({
   tributes,
-  isFinished,
   tributesMap,
 }: GameHubTributesRosterProps) {
   const t = useTranslations("gamehub.tributes");
+  const tGame = useTranslations("game");
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "alive" | "dead">("all");
   const [selectedDistrict, setSelectedDistrict] = useState<number | "all">("all");
+  /** Below md the cards start closed. Wider screens always show the details. */
+  const [openTributeIds, setOpenTributeIds] = useState<string[]>([]);
+
+  const toggleDetails = (id: string) =>
+    setOpenTributeIds((open) => (open.includes(id) ? open.filter((openId) => openId !== id) : [...open, id]));
 
   // Extract unique districts
   const districts = useMemo(() => {
@@ -49,7 +52,7 @@ export function GameHubTributesRoster({
       if (searchQuery.trim().length > 0) {
         const q = searchQuery.toLowerCase();
         const matchesName = tribute.name.toLowerCase().includes(q);
-        const matchesDistrict = `district ${tribute.district}`.includes(q);
+        const matchesDistrict = tGame("district", { district: tribute.district }).toLowerCase().includes(q);
         if (!matchesName && !matchesDistrict) return false;
       }
 
@@ -65,7 +68,7 @@ export function GameHubTributesRoster({
 
       return true;
     });
-  }, [tributes, searchQuery, statusFilter, selectedDistrict]);
+  }, [tributes, searchQuery, statusFilter, selectedDistrict, tGame]);
 
   const livingCount = useMemo(
     () => tributes.filter((t) => t.status === "alive").length,
@@ -105,98 +108,91 @@ export function GameHubTributesRoster({
 
   return (
     <div className="space-y-6">
-      {/* Header & Description */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-serif font-black uppercase text-foreground">
-            {isFinished ? t("finishedHeading") : t("title")}
-          </h2>
-          <p className="text-xs font-mono text-muted-foreground">
-            {t("subtitle")}
-          </p>
-        </div>
-
-        {/* Filter / Search Bar */}
+      <div className="flex flex-col gap-3 border-b border-border pb-3 lg:flex-row-reverse lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           {/* Search Input */}
-          <div className="relative min-w-50 sm:min-w-60">
+          <div className="relative flex-1 min-w-50 sm:min-w-60">
             <Search className="h-3.5 w-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <input
-              type="text"
+              type="search"
+              aria-label={t("searchPlaceholder")}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t("searchPlaceholder")}
-              className="w-full pl-8 pr-3 py-1.5 clip-chamfer-xs bg-card/80 border border-border text-xs font-mono placeholder:text-muted-foreground/60 text-foreground focus:outline-none focus:border-primary"
+              className="w-full min-h-11 md:min-h-0 pl-8 pr-3 py-1.5 clip-chamfer-xs bg-card/80 border border-border text-base md:text-xs font-mono placeholder:text-muted-foreground/60 text-foreground focus:outline-none focus:border-primary"
             />
           </div>
 
           {/* District Select */}
           <div className="relative">
             <select
+              aria-label={t("districtFilterLabel")}
               value={selectedDistrict}
               onChange={(e) =>
                 setSelectedDistrict(
                   e.target.value === "all" ? "all" : Number(e.target.value)
                 )
               }
-              className="px-3 py-1.5 clip-chamfer-xs bg-card/80 border border-border text-xs font-mono text-foreground focus:outline-none focus:border-primary cursor-pointer"
+              className="min-h-11 md:min-h-0 px-3 py-1.5 clip-chamfer-xs bg-card/80 border border-border text-xs font-mono text-foreground focus:outline-none focus:border-primary cursor-pointer"
             >
               <option value="all">{t("districtFilter")}</option>
               {districts.map((d) => (
                 <option key={d} value={d}>
-                  {t("districtFilterOption", { district: d })}
+                  {tGame("district", { district: d })}
                 </option>
               ))}
             </select>
           </div>
         </div>
-      </div>
 
-      {/* Filter Tabs for Status */}
-      <div className="flex items-center gap-2 border-b border-border pb-3">
-        <button
-          type="button"
-          onClick={() => setStatusFilter("all")}
-          className={`px-3 py-1 clip-chamfer-xs font-mono text-xs font-bold uppercase transition-colors cursor-pointer ${
-            statusFilter === "all"
-              ? "bg-primary text-primary-foreground"
-              : "bg-muted text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          {t("filterAll", { count: tributes.length })}
-        </button>
+        {/* Filter Tabs for Status */}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setStatusFilter("all")}
+            className={`min-h-11 md:min-h-0 px-3 py-1 clip-chamfer-xs font-mono text-xs font-bold uppercase transition-colors cursor-pointer ${
+              statusFilter === "all"
+                ? "bg-primary text-primary-foreground"
+                : "bg-muted text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {t("filterAll", { count: tributes.length })}
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setStatusFilter("alive")}
-          className={`inline-flex items-center gap-1.5 px-3 py-1 clip-chamfer-xs font-mono text-xs font-bold uppercase transition-colors cursor-pointer ${
-            statusFilter === "alive"
-              ? "bg-emerald-600 text-white"
-              : "bg-muted text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          <Users className="h-3 w-3" />
-          <span>{t("filterLiving", { count: livingCount })}</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter("alive")}
+            className={`inline-flex min-h-11 md:min-h-0 items-center gap-1.5 px-3 py-1 clip-chamfer-xs font-mono text-xs font-bold uppercase transition-colors cursor-pointer ${
+              statusFilter === "alive"
+                ? "bg-emerald-600 text-white"
+                : "bg-muted text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Users className="h-3 w-3" />
+            <span>{t("filterLiving", { count: livingCount })}</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setStatusFilter("dead")}
-          className={`inline-flex items-center gap-1.5 px-3 py-1 clip-chamfer-xs font-mono text-xs font-bold uppercase transition-colors cursor-pointer ${
-            statusFilter === "dead"
-              ? "bg-red-600 text-white"
-              : "bg-muted text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          <Skull className="h-3 w-3" />
-          <span>{t("filterFallen", { count: fallenCount })}</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter("dead")}
+            className={`inline-flex min-h-11 md:min-h-0 items-center gap-1.5 px-3 py-1 clip-chamfer-xs font-mono text-xs font-bold uppercase transition-colors cursor-pointer ${
+              statusFilter === "dead"
+                ? "bg-red-600 text-white"
+                : "bg-muted text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Skull className="h-3 w-3" />
+            <span>{t("filterFallen", { count: fallenCount })}</span>
+          </button>
+        </div>
       </div>
 
       {/* Tributes Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2 md:gap-4">
         {filteredTributes.map((tribute) => {
           const isAlive = tribute.status === "alive";
+          const isOpen = openTributeIds.includes(tribute.id);
+          const detailsId = `tribute-details-${tribute.id}`;
           const alliancePartnerNames = tribute.alliancePartnerIds
             .map((id) => tributesMap.get(id)?.name)
             .filter(Boolean)
@@ -205,14 +201,14 @@ export function GameHubTributesRoster({
           return (
             <div
               key={tribute.id}
-              className={`p-4 clip-chamfer-sm border transition-all ${
+              className={`p-3 md:p-4 clip-chamfer-sm border transition-all ${
                 isAlive
                   ? "bg-card/90 border-border/90 hover:border-primary/60 shadow-sm"
                   : "bg-card/40 border-border/40 opacity-75 grayscale-[20%]"
               }`}
             >
               {/* Card Top: Avatar + Name + District + Status */}
-              <div className="flex items-start gap-3">
+              <div className="relative flex items-center md:items-start gap-3">
                 <div className="relative shrink-0">
                   <div
                     className={`w-14 h-14 rounded-full overflow-hidden border p-0.5 ${
@@ -245,7 +241,7 @@ export function GameHubTributesRoster({
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-1">
                     <span className="text-xs font-mono uppercase font-bold text-primary truncate">
-                      {t("card.district", { district: tribute.district })}
+                      {tGame("district", { district: tribute.district })}
                     </span>
 
                     <span
@@ -255,18 +251,18 @@ export function GameHubTributesRoster({
                           : "bg-red-500/15 text-red-400 border border-red-500/40"
                       }`}
                     >
-                      {isAlive ? t("card.alive") : t("card.fallen")}
+                      {tGame(isAlive ? "alive" : "fallen")}
                     </span>
                   </div>
 
-                  <h3 className="text-sm font-serif font-bold uppercase text-foreground truncate mt-0.5">
+                  <h3 className="text-sm font-serif font-bold uppercase text-foreground line-clamp-2 break-words mt-0.5">
                     {tribute.name}
                   </h3>
 
                   <div className="flex items-center gap-2 mt-1 text-xs font-mono text-muted-foreground">
                     <span className="inline-flex items-center gap-1">
                       <Skull className="h-3 w-3 text-red-400" />
-                      {t("card.kills", { count: tribute.killCount })}
+                      {tGame("kills", { count: tribute.killCount })}
                     </span>
 
                     {alliancePartnerNames && (
@@ -277,10 +273,25 @@ export function GameHubTributesRoster({
                     )}
                   </div>
                 </div>
+
+                {/* The invisible overlay makes the whole top of the card tappable. */}
+                <button
+                  type="button"
+                  onClick={() => toggleDetails(tribute.id)}
+                  aria-expanded={isOpen}
+                  aria-controls={detailsId}
+                  aria-label={t("card.details", { name: tribute.name })}
+                  className="md:hidden shrink-0 size-11 -mr-2 flex items-center justify-center text-muted-foreground cursor-pointer after:absolute after:inset-0"
+                >
+                  <ChevronDown className={`h-4 w-4 ${isOpen ? "rotate-180" : ""}`} aria-hidden="true" />
+                </button>
               </div>
 
               {/* Detailed Biometrics (Especially for Running Game) */}
-              <div className="mt-4 pt-3 border-t border-border/60 space-y-2">
+              <div
+                id={detailsId}
+                className={`${isOpen ? "block" : "hidden md:block"} mt-3 md:mt-4 pt-3 border-t border-border/60 space-y-2`}
+              >
                 {/* Survival Bar */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-xs font-mono">
@@ -321,31 +332,33 @@ export function GameHubTributesRoster({
 
                 {/* Condition Pills */}
                 <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                  <span
-                    className={`px-1.5 py-0.5 clip-chamfer-xs text-xs font-mono font-bold uppercase border ${getConditionColor(
-                      tribute.biometrics.physicalTag
-                    )}`}
-                  >
-                    {tribute.biometrics.physicalTag}
-                  </span>
+                  {isAlive && (
+                    <span
+                      className={`px-1.5 py-0.5 clip-chamfer-xs text-xs font-mono font-bold uppercase border ${getConditionColor(
+                        tribute.biometrics.physicalTag
+                      )}`}
+                    >
+                      {tGame(`physical.${tribute.biometrics.physicalTag}`)}
+                    </span>
+                  )}
 
                   <span
                     className={`px-1.5 py-0.5 clip-chamfer-xs text-xs font-mono font-bold uppercase border ${getConditionColor(
                       tribute.biometrics.mentalTag
                     )}`}
                   >
-                    {tribute.biometrics.mentalTag}
+                    {tGame(`mental.${tribute.biometrics.mentalTag}`)}
                   </span>
                 </div>
 
                 {/* Inventory Preview */}
-                <div className="pt-2 flex items-center justify-between text-xs font-mono text-muted-foreground border-t border-border/40">
-                  <span className="inline-flex items-center gap-1">
+                <div className="pt-2 flex items-center justify-between gap-2 text-xs font-mono text-muted-foreground border-t border-border/40">
+                  <span className="inline-flex shrink-0 items-center gap-1">
                     <Package className="h-3 w-3" />
                     {t("card.inventory")} ({tribute.inventory.length})
                   </span>
 
-                  <span className="truncate max-w-37.5 text-foreground font-medium">
+                  <span className="truncate text-foreground font-medium">
                     {tribute.inventory.length > 0
                       ? tribute.inventory
                           .map((i) => (typeof i === "string" ? i : i.name))

@@ -6,11 +6,9 @@ import {
   Shield,
   Swords,
   Coins,
-  CheckCircle2,
   LogOut,
   ArrowRight,
   FolderArchive,
-  Terminal,
   User,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth/auth-context";
@@ -51,7 +49,7 @@ export function LobbyWorkspace({ children }: { children: React.ReactNode }) {
         className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 z-20 outline-none"
       >
         {/* Hero Section */}
-        <div className="relative p-6 sm:p-8 clip-chamfer-md border-2 border-primary/50 bg-card/90 backdrop-blur-md shadow-[0_0_35px_var(--theme-glow),0_20px_50px_rgba(0,0,0,0.6)] mb-8">
+        <div className="relative p-5 sm:p-8 clip-chamfer-md border-2 border-primary/50 bg-card/90 backdrop-blur-md shadow-[0_0_35px_var(--theme-glow),0_20px_50px_rgba(0,0,0,0.6)] mb-8">
           <div
             className="absolute top-0 inset-x-0 h-1.5 rounded-t transition-all duration-500"
             style={{
@@ -61,26 +59,18 @@ export function LobbyWorkspace({ children }: { children: React.ReactNode }) {
 
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div>
-              <div className="inline-flex items-center gap-2 px-2.5 py-1 mb-2 clip-chamfer-xs bg-primary/10 border border-primary/40 text-primary text-xs font-mono font-bold">
-                <Terminal className="h-3.5 w-3.5" />
-                <span>{t("title")}</span>
-              </div>
               <h1 className="text-2xl sm:text-3xl font-serif font-bold tracking-wider text-foreground uppercase">
                 {t("welcome", { username: viewer?.username ?? tAuth("badge.roleCitizen") })}
               </h1>
-              <p className="text-xs sm:text-sm font-mono text-muted-foreground mt-1">
-                {t("subtitle")}
-              </p>
             </div>
 
-            {/* Clearance & Token Status Pill */}
             <div className="flex flex-wrap items-center gap-2.5">
-              <div className="px-3 py-1.5 clip-chamfer-xs bg-muted/60 border border-border text-xs font-mono flex items-center gap-1.5">
-                <Shield className="h-3.5 w-3.5 text-primary" />
-                <span className="font-bold text-foreground">
-                  {viewer?.role === "admin" ? t("roleAdmin") : t("roleCitizen")}
-                </span>
-              </div>
+              {viewer?.role === "admin" && (
+                <div className="px-3 py-1.5 clip-chamfer-xs bg-muted/60 border border-border text-xs font-mono flex items-center gap-1.5">
+                  <Shield className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                  <span className="font-bold text-foreground">{tAuth("badge.roleAdmin")}</span>
+                </div>
+              )}
 
               {viewer?.credits && (
                 <div className="px-3 py-1.5 clip-chamfer-xs bg-amber-500/10 border border-amber-500/40 text-amber-300 text-xs font-mono font-bold flex items-center gap-1.5 shadow-[0_0_12px_rgba(245,158,11,0.2)]">
@@ -89,12 +79,6 @@ export function LobbyWorkspace({ children }: { children: React.ReactNode }) {
                 </div>
               )}
             </div>
-          </div>
-
-          {/* Accounts exist only after their email is confirmed */}
-          <div className="mt-6 p-3 clip-chamfer-xs bg-emerald-950/30 border border-emerald-500/40 text-emerald-300 text-xs font-mono flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-            <span>{t("verifiedBadge")}</span>
           </div>
         </div>
 

@@ -7,7 +7,6 @@ import {
   KeyRound,
   Mail,
   RefreshCw,
-  Shield,
   Sparkles,
   User,
   type LucideIcon,
@@ -59,7 +58,7 @@ export function LoginTerminal({ nextPath, hasCallbackError, initialMode }: Login
 
   useKeyboardShortcuts({
     BACK_HOME: () => {
-      announcePolite(t("returnToPerimeter"));
+      announcePolite(t("backHome"));
       router.push("/");
     },
   });
@@ -106,23 +105,18 @@ export function LoginTerminal({ nextPath, hasCallbackError, initialMode }: Login
       <BackgroundConstellation />
       <ThemeSidePanel />
 
-      <header className="w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 flex items-center justify-between z-20">
+      <header className="w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 flex items-center z-20">
         <Link
           href="/"
           aria-keyshortcuts="Escape"
           className="inline-flex min-h-11 items-center gap-2 text-xs font-mono text-muted-foreground hover:text-primary transition-colors"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          <span>{t("returnToPerimeter")}</span>
+          <span>{t("backHome")}</span>
           <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-xs bg-muted text-muted-foreground border border-border rounded font-mono">
             Esc
           </kbd>
         </Link>
-
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 clip-chamfer-xs bg-primary/10 border border-primary/40 text-primary text-xs font-mono">
-          <Shield className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>{t("secureTerminal")}</span>
-        </div>
       </header>
 
       <main

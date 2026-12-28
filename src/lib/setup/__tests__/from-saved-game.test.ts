@@ -14,7 +14,6 @@ const rosterRows = TEST_TRIBUTES.map(toRow);
 const customRules: RulesSetupState = {
   ...TEST_RULES,
   pacing: "instant",
-  turnGranularity: "full_phase",
   combatLethality: "gritty_survival",
   sponsorGenerosity: "famine",
   muttationTiming: "night_stalkers",

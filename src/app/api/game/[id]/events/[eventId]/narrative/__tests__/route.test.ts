@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NARRATORS } from "@/config/narrators";
 import { claimAiRequest, finishAiRequest } from "@/lib/persistence/ai-requests";
-import { loadEventNarrative } from "@/lib/persistence/narratives";
+import { loadEventNarrative, markEventRequested } from "@/lib/persistence/narratives";
 import { narrativeRequestSchema } from "@/lib/schemas/narrative";
 import { verifySession, type CurrentUser } from "@/lib/dal/session";
 import { TEST_USER } from "@/test/users";
@@ -17,7 +17,7 @@ vi.mock("next/server", async (importOriginal) => ({
   after: (task: () => Promise<void>) => void task(),
 }));
 vi.mock("@/lib/persistence/ai-requests", () => ({ claimAiRequest: vi.fn(), finishAiRequest: vi.fn() }));
-vi.mock("@/lib/persistence/narratives", () => ({ loadEventNarrative: vi.fn() }));
+vi.mock("@/lib/persistence/narratives", () => ({ loadEventNarrative: vi.fn(), markEventRequested: vi.fn() }));
 
 const GAME_ID = "a1b2c3d4-e5f6-4a1b-8c2d-3e4f5a6b7c8d";
 const EVENT_ID = "b1b2c3d4-e5f6-4a1b-8c2d-3e4f5a6b7c8d";
@@ -44,7 +44,7 @@ describe("POST /api/game/[id]/events/[eventId]/narrative", () => {
     vi.clearAllMocks();
     delete process.env.OPENROUTER_API_KEY;
     signIn(TEST_USER);
-    vi.mocked(loadEventNarrative).mockResolvedValue({ savedText: "", narrator: "standard", request });
+    vi.mocked(loadEventNarrative).mockResolvedValue({ savedText: "", isTooEarly: false, narrator: "standard", request });
     vi.mocked(claimAiRequest).mockResolvedValue({ status: "granted", claim_id: 7, credits_left: 41 });
   });
 
@@ -87,6 +87,11 @@ describe("POST /api/game/[id]/events/[eventId]/narrative", () => {
     expect(res.headers.get("X-Narrative-Source")).toBe("fallback-no-key");
     expect(await res.text()).toContain("Rue");
     expect(claimAiRequest).not.toHaveBeenCalled();
+  });
+
+  it("remembers that the player asked for the event, even when the AI writes no text", async () => {
+    await post();
+    expect(markEventRequested).toHaveBeenCalledExactlyOnceWith("admin-client", EVENT_ID);
   });
 
   describe("with OpenRouter configured", () => {
@@ -139,8 +144,20 @@ describe("POST /api/game/[id]/events/[eventId]/narrative", () => {
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
+    it("refuses an event while the player has not asked for an earlier one", async () => {
+      vi.mocked(loadEventNarrative).mockResolvedValue({ savedText: "", isTooEarly: true, narrator: "standard", request });
+
+      const res = await post();
+
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: "events_left" });
+      expect(markEventRequested).not.toHaveBeenCalled();
+      expect(claimAiRequest).not.toHaveBeenCalled();
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
     it("returns saved text without calling the model again", async () => {
-      vi.mocked(loadEventNarrative).mockResolvedValue({ savedText: "Rue already climbed.", narrator: "standard", request });
+      vi.mocked(loadEventNarrative).mockResolvedValue({ savedText: "Rue already climbed.", isTooEarly: false, narrator: "standard", request });
 
       const res = await post();
 
@@ -271,7 +288,7 @@ describe("POST /api/game/[id]/events/[eventId]/narrative", () => {
     it("asks the premium model for the premium price, and never a cheaper one instead", async () => {
       // A script's choice of model must not reach the app.
       vi.stubEnv("OPENROUTER_DEFAULT_MODEL", "test/other-model");
-      vi.mocked(loadEventNarrative).mockResolvedValue({ savedText: "", narrator: "premium", request });
+      vi.mocked(loadEventNarrative).mockResolvedValue({ savedText: "", isTooEarly: false, narrator: "premium", request });
       fetchMock.mockResolvedValue(sseResponse([textChunk("Rue climbs.", "stop")]));
 
       await (await post()).text();

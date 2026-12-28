@@ -89,6 +89,7 @@ Stores each deterministic event outcome and its generated AI narrative prose.
 - `killer_ids` (`UUID[]`, nullable)
 - `victim_ids` (`UUID[]`, nullable)
 - `narrative_text` (`TEXT`, rich sensory flavor prose)
+- `requested_at` (`TIMESTAMPTZ`, nullable: when the player asked for the story of this event, set by the server only)
 - `state_delta` (`JSONB`, health modifications, item transfers, and condition tags)
 - `created_at` (`TIMESTAMPTZ`, default: `now()`)
 

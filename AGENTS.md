@@ -74,7 +74,7 @@ This project operates with two isolated Supabase environments:
   - **Arena**: `"The Floor is Lava Caldera"` (custom volcanic arena, non-preset).
   - **Roster**: **26 Tributes across 13 Districts** (24 Canon 74th tributes + District 13 custom entries: `'Larry the Evil Cat'` [Chaotic predator] and `'Sentient Plastic Chair'` [Stoic indestructible monobloc]).
   - **Settings**: Default rules (`enableBloodbath: true`, `enableMuttations: true`, `enableDisasters: true`, `enableSponsorDrops: true`, `combatLethality: "balanced"`, `pacing: "cinematic"`).
-- **Granularity Testing Behavior**:
+- **Test Lengths** (for scripts, not a game setting):
   - `event_by_event`: Simulates opening phase, executes and streams/generates narrative for Event #1 via OpenRouter, caches to `game_phase_events.narrative_text`, and stops after Event #1.
   - `whole_day`: Simulates complete multi-phase cycle (Day 0 Bloodbath -> Day 1 -> Night 1), checks 15/15 invariants, and purges.
   - `autoplay` / `end_to_end`: Simulates continuously from Day 0 to final crowned Victor.

@@ -3,17 +3,28 @@
 import React, { useState, useMemo, useCallback } from "react";
 import { useTranslations } from "next-intl";
 import { useSetup } from "@/lib/setup/setup-context";
+import { cn } from "@/lib/utils";
+import type { TributesPerDistrict } from "@/types/setup";
 import { TributeCard } from "./TributeCard";
 import { TributeEditorModal } from "./TributeEditorModal";
 import { TributeControlsBar } from "./TributePresetSelector";
 
+/** Wide screens show four cards in a row, so districts of two stand side by side. */
+const LAYOUT_CLASSES = {
+  2: { districts: "xl:grid-cols-2", cards: "md:grid-cols-2" },
+  3: { districts: "", cards: "md:grid-cols-2 xl:grid-cols-3" },
+  4: { districts: "", cards: "md:grid-cols-2 xl:grid-cols-4" },
+} as const satisfies Record<TributesPerDistrict, { districts: string; cards: string }>;
+
 export function TributeRoster() {
-  const t = useTranslations("setup.tributes");
+  const tGame = useTranslations("game");
   const {
     tributes,
     tributesPerDistrict,
     districtCount,
   } = useSetup();
+
+  const layout = LAYOUT_CLASSES[tributesPerDistrict];
 
   const [editingTributeId, setEditingTributeId] = useState<string | null>(null);
 
@@ -31,19 +42,6 @@ export function TributeRoster() {
     }
     return Array.from(map.entries()).filter(([, list]) => list.length > 0);
   }, [tributes, districtCount]);
-
-  // Dynamic responsive grid classes based on tributes per district
-  const gridClasses = useMemo(() => {
-    switch (tributesPerDistrict) {
-      case 4:
-        return "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5";
-      case 3:
-        return "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5";
-      case 2:
-      default:
-        return "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-2 gap-3.5";
-    }
-  }, [tributesPerDistrict]);
 
   // Active editing tribute details
   const activeEditingIndex = useMemo(() => {
@@ -89,7 +87,7 @@ export function TributeRoster() {
       <TributeControlsBar />
 
       {/* 2. District Groups & Tribute Cards Grid */}
-      <div className="space-y-8">
+      <div className={cn("grid grid-cols-1 gap-x-6 gap-y-8", layout.districts)}>
         {districtGroups.map(([districtNum, groupTributes]) => (
           <section
             key={districtNum}
@@ -100,21 +98,16 @@ export function TributeRoster() {
             <div className="flex items-center justify-between px-3.5 py-2.5 clip-chamfer-xs bg-card/60 border border-border/60 backdrop-blur-xs">
               <div className="flex items-center gap-2.5">
                 <span className="w-2 h-2 rounded-full bg-primary" aria-hidden="true" />
-                <h3
+                <h2
                   id={`district-heading-${districtNum}`}
                   className="text-xs sm:text-sm font-mono font-black uppercase tracking-wider text-foreground"
                 >
-                  {t("districtHeading", { number: districtNum })}
-                </h3>
+                  {tGame("district", { district: districtNum })}
+                </h2>
               </div>
-
-              <span className="text-xs font-mono text-primary font-bold uppercase tracking-widest bg-primary/10 px-2 py-0.5 clip-chamfer-xs border border-primary/20">
-                {t("tributesCountBadge", { count: groupTributes.length })}
-              </span>
             </div>
 
-            {/* Dynamic Grid of Tribute Cards */}
-            <div className={gridClasses}>
+            <div className={cn("grid grid-cols-1 gap-3.5", layout.cards)}>
               {groupTributes.map((tribute, idx) => (
                 <TributeCard
                   key={tribute.id}
@@ -126,12 +119,6 @@ export function TributeRoster() {
             </div>
           </section>
         ))}
-
-        {districtGroups.length === 0 && (
-          <div className="p-12 text-center clip-chamfer-md bg-card/40 border border-dashed border-border text-muted-foreground font-mono text-xs">
-            <p>{t("noMatchesFound")}</p>
-          </div>
-        )}
       </div>
 
       {/* 3. Holographic Tribute Dossier Editor Modal */}

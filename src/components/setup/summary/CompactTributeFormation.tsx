@@ -2,6 +2,7 @@
 
 import React, { memo, useMemo } from "react";
 import { User, AlertCircle } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { TributePortrait } from "@/components/tributes/TributePortrait";
 import { TributeData } from "@/types/setup";
 import { useSetup } from "@/lib/setup/setup-context";
@@ -20,11 +21,15 @@ const CompactTributePod = memo(function CompactTributePod({
   indexInDistrict: number;
   onSelect?: (id: string) => void;
 }) {
+  const t = useTranslations("setup.summary");
+  const tGame = useTranslations("game");
   const { tributeErrors } = useSetup();
 
   const errors = tributeErrors[tribute.id] || {};
   const hasError = Boolean(errors.name) || !tribute.name.trim();
-  const displayName = tribute.name.trim() || `Tribute #${indexInDistrict + 1}`;
+  const displayName = tribute.name.trim() || t("unnamedTribute", { number: indexInDistrict + 1 });
+
+  const label = `${tGame("district", { district: tribute.district })}: ${hasError ? t("incompleteTribute", { name: displayName }) : displayName}`;
 
   const isInteractive = Boolean(onSelect);
 
@@ -39,8 +44,8 @@ const CompactTributePod = memo(function CompactTributePod({
           onSelect?.(tribute.id);
         }
       }}
-      title={`District ${tribute.district}: ${displayName}`}
-      aria-label={`District ${tribute.district}: ${displayName}${hasError ? " (Incomplete)" : ""}`}
+      title={label}
+      aria-label={label}
       className={`group relative flex flex-col items-center p-1 sm:p-1.5 clip-chamfer-xs bg-background/90 hover:bg-card border transition-all duration-200 select-none ${
         isInteractive ? "cursor-pointer" : "cursor-default"
       } ${
@@ -99,6 +104,7 @@ export function CompactTributeFormation({
   tributes,
   onSelectTribute,
 }: CompactTributeFormationProps) {
+  const tGame = useTranslations("game");
   // Group tributes by district number
   const districtGroups = useMemo(() => {
     const map = new Map<number, TributeData[]>();
@@ -143,7 +149,7 @@ export function CompactTributeFormation({
             {/* District Header */}
             <div className="flex items-center">
               <span className="text-xs font-mono font-black uppercase tracking-wider text-primary">
-                District {districtNum}
+                {tGame("district", { district: districtNum })}
               </span>
             </div>
 

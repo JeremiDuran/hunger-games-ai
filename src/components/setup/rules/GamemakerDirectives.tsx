@@ -196,15 +196,13 @@ export function GamemakerDirectives() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h3 className="text-sm font-mono font-bold uppercase tracking-wider text-foreground flex items-center gap-2">
-          <Swords className="h-4 w-4 text-primary" />
-          <span>{t("directivesHeading")}</span>
-        </h3>
-        <p className="text-xs text-muted-foreground mt-0.5">
-          {t("directivesSubheading")}
-        </p>
-      </div>
+      <h2
+        id="section-directives"
+        className="text-base font-serif font-bold uppercase tracking-wider text-foreground flex items-center gap-2"
+      >
+        <Swords className="h-4 w-4 text-primary" aria-hidden="true" />
+        {t("directivesHeading")}
+      </h2>
 
       {/* Grid of Directives */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -359,7 +357,7 @@ export function GamemakerDirectives() {
             </div>
           ) : (
             <div className="p-3 clip-chamfer-xs bg-muted/40 border border-border text-xs text-muted-foreground font-mono">
-              {t("hazardsBound.inactiveInArena")} (Step 1)
+              {t("hazardsBound.inactiveInArena")}
             </div>
           )}
         </div>
@@ -427,7 +425,7 @@ export function GamemakerDirectives() {
             </div>
           ) : (
             <div className="p-3 clip-chamfer-xs bg-muted/40 border border-border text-xs text-muted-foreground font-mono">
-              {t("hazardsBound.inactiveInArena")} (Step 1)
+              {t("hazardsBound.inactiveInArena")}
             </div>
           )}
         </div>
@@ -495,7 +493,7 @@ export function GamemakerDirectives() {
             </div>
           ) : (
             <div className="p-3 clip-chamfer-xs bg-muted/40 border border-border text-xs text-muted-foreground font-mono">
-              {t("hazardsBound.inactiveInArena")} (Step 1)
+              {t("hazardsBound.inactiveInArena")}
             </div>
           )}
         </div>

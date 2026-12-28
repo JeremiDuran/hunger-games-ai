@@ -14,7 +14,6 @@ export const ARENA_PRESETS: ArenaPreset[] = [
       enableDisasters: true,
       enableSponsorDrops: true,
     },
-    tag: "74th Annual (Canon)",
     canonSeason: 74,
   },
   {
@@ -30,7 +29,6 @@ export const ARENA_PRESETS: ArenaPreset[] = [
       enableDisasters: true,
       enableSponsorDrops: true,
     },
-    tag: "3rd Quarter Quell (Canon)",
     canonSeason: 75,
   },
   {
@@ -46,7 +44,6 @@ export const ARENA_PRESETS: ArenaPreset[] = [
       enableDisasters: true,
       enableSponsorDrops: false,
     },
-    tag: "Urban Apocalypse",
   },
   {
     id: "preset_orbital_station",
@@ -61,7 +58,6 @@ export const ARENA_PRESETS: ArenaPreset[] = [
       enableDisasters: true,
       enableSponsorDrops: true,
     },
-    tag: "Sci-Fi Deep Space",
   },
   {
     id: "preset_great_freeze",
@@ -76,7 +72,6 @@ export const ARENA_PRESETS: ArenaPreset[] = [
       enableDisasters: true,
       enableSponsorDrops: true,
     },
-    tag: "Arctic Survival",
   },
   {
     id: "preset_submerged_coral",
@@ -91,6 +86,5 @@ export const ARENA_PRESETS: ArenaPreset[] = [
       enableDisasters: true,
       enableSponsorDrops: true,
     },
-    tag: "Aquatic Warzone",
   },
 ];

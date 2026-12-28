@@ -134,8 +134,7 @@ sequenceDiagram
 ### Step 3: Simulation Rules & Pacing Protocol (`/setup`)
 > *See dedicated reference*: [`simulation_rules_and_customizations.md`](./simulation_rules_and_customizations.md) for full descriptions of all parameters.
 
-- **Turn Granularity & Streaming Controls**:
-  - `Turn Granularity`: **Event-by-Event (Step)** *(Default)* vs. **Full Phase in One Go (Batch)** vs. **Autonomous Auto-Play**.
+- **Animations**:
   - `Narrative Streaming Speed`: **Cinematic Dramatic** *(Default)* vs. **Standard Speed** vs. **Instant Speedrun**.
 - **Gamemaker Combat & Scenario Directives**:
   - `Combat Lethality Rate`: **Classic Balanced** *(6–8 days)* vs. **Bloodbath Surge** *(3–4 days)* vs. **Gritty Survivalist** *(8–10 days)*.
