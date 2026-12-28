@@ -28,13 +28,16 @@ interface GameHubWorkspaceProps {
   gameId: string;
 }
 
-type HubTab =
-  | "tributes"
-  | "leaderboards"
-  | "calendar"
-  | "items"
-  | "mutts"
-  | "alliances";
+const HUB_TABS = [
+  { id: "tributes", icon: Users },
+  { id: "leaderboards", icon: Trophy },
+  { id: "calendar", icon: Calendar },
+  { id: "items", icon: Package },
+  { id: "mutts", icon: ShieldAlert },
+  { id: "alliances", icon: Handshake },
+] as const;
+
+type HubTab = (typeof HUB_TABS)[number]["id"];
 
 export function GameHubWorkspace({ gameId }: GameHubWorkspaceProps) {
   const t = useTranslations("gamehub");
@@ -47,8 +50,6 @@ export function GameHubWorkspace({ gameId }: GameHubWorkspaceProps) {
     tributes,
     tributesMap,
     victors,
-    livingTributes,
-    fallenTributes,
     leaderboards,
     calendarPhases,
     arenaItems,
@@ -123,7 +124,6 @@ export function GameHubWorkspace({ gameId }: GameHubWorkspaceProps) {
         {isFinished && (
           <GameHubVictorBanner
             victors={victors}
-            gameTitle={game.title}
             daysEndured={game.current_day}
           />
         )}
@@ -131,93 +131,34 @@ export function GameHubWorkspace({ gameId }: GameHubWorkspaceProps) {
         {/* 2. Tactical Navigation Bar Tabs */}
         <nav
           aria-label={t("tabs.ariaLabel")}
-          className="flex flex-wrap items-center gap-2 border-b border-border/80 pb-3"
+          className="-mx-4 sm:mx-0 px-4 sm:px-0 flex sm:flex-wrap items-center gap-2 overflow-x-auto sm:overflow-visible border-b border-border/80 pb-3"
         >
-          <button
-            type="button"
-            onClick={() => setActiveTab("tributes")}
-            className={`inline-flex items-center gap-2 px-3.5 py-2 clip-chamfer-xs font-mono text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer ${
-              activeTab === "tributes"
-                ? "bg-primary text-primary-foreground shadow-sm"
-                : "bg-card/70 hover:bg-card text-muted-foreground hover:text-foreground border border-border/80"
-            }`}
-          >
-            <Users className="h-3.5 w-3.5" />
-            <span>{t("tabs.tributes")}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("leaderboards")}
-            className={`inline-flex items-center gap-2 px-3.5 py-2 clip-chamfer-xs font-mono text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer ${
-              activeTab === "leaderboards"
-                ? "bg-primary text-primary-foreground shadow-sm"
-                : "bg-card/70 hover:bg-card text-muted-foreground hover:text-foreground border border-border/80"
-            }`}
-          >
-            <Trophy className="h-3.5 w-3.5" />
-            <span>{t("tabs.leaderboards")}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("calendar")}
-            className={`inline-flex items-center gap-2 px-3.5 py-2 clip-chamfer-xs font-mono text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer ${
-              activeTab === "calendar"
-                ? "bg-primary text-primary-foreground shadow-sm"
-                : "bg-card/70 hover:bg-card text-muted-foreground hover:text-foreground border border-border/80"
-            }`}
-          >
-            <Calendar className="h-3.5 w-3.5" />
-            <span>{t("tabs.calendar")}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("items")}
-            className={`inline-flex items-center gap-2 px-3.5 py-2 clip-chamfer-xs font-mono text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer ${
-              activeTab === "items"
-                ? "bg-primary text-primary-foreground shadow-sm"
-                : "bg-card/70 hover:bg-card text-muted-foreground hover:text-foreground border border-border/80"
-            }`}
-          >
-            <Package className="h-3.5 w-3.5" />
-            <span>{t("tabs.items")}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("mutts")}
-            className={`inline-flex items-center gap-2 px-3.5 py-2 clip-chamfer-xs font-mono text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer ${
-              activeTab === "mutts"
-                ? "bg-primary text-primary-foreground shadow-sm"
-                : "bg-card/70 hover:bg-card text-muted-foreground hover:text-foreground border border-border/80"
-            }`}
-          >
-            <ShieldAlert className="h-3.5 w-3.5" />
-            <span>{t("tabs.mutts")}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("alliances")}
-            className={`inline-flex items-center gap-2 px-3.5 py-2 clip-chamfer-xs font-mono text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer ${
-              activeTab === "alliances"
-                ? "bg-primary text-primary-foreground shadow-sm"
-                : "bg-card/70 hover:bg-card text-muted-foreground hover:text-foreground border border-border/80"
-            }`}
-          >
-            <Handshake className="h-3.5 w-3.5" />
-            <span>{t("tabs.alliances")}</span>
-          </button>
+          {HUB_TABS.map(({ id, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setActiveTab(id)}
+              aria-current={activeTab === id ? "page" : undefined}
+              className={`inline-flex shrink-0 min-h-11 items-center gap-2 px-3.5 py-2 clip-chamfer-xs font-mono text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                activeTab === id
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "bg-card/70 hover:bg-card text-muted-foreground hover:text-foreground border border-border/80"
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t(`tabs.${id}`)}</span>
+            </button>
+          ))}
         </nav>
 
         {/* 3. Active Tab View Content */}
-        <section className="space-y-6">
+        <section aria-labelledby="hub-section-heading" className="space-y-6">
+          <h2 id="hub-section-heading" className="sr-only">
+            {t(`tabs.${activeTab}`)}
+          </h2>
           {activeTab === "tributes" && (
             <GameHubTributesRoster
               tributes={tributes}
-              isFinished={isFinished}
               tributesMap={tributesMap}
             />
           )}
@@ -235,10 +176,7 @@ export function GameHubWorkspace({ gameId }: GameHubWorkspaceProps) {
           )}
 
           {activeTab === "mutts" && (
-            <GameHubNpcThreats
-              arenaName={game.arena_name}
-              muttThreats={muttThreats}
-            />
+            <GameHubNpcThreats muttThreats={muttThreats} />
           )}
 
           {activeTab === "alliances" && (

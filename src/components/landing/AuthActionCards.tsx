@@ -2,7 +2,7 @@
 
 import { Link, useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
-import { ArrowRight, Flame, LogIn, Sparkles, UserPlus } from "lucide-react";
+import { ArrowRight, LogIn, UserPlus } from "lucide-react";
 import { useThemeEngine } from "@/lib/theme-context";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { useA11y } from "@/lib/a11y/a11y-context";
@@ -44,18 +44,6 @@ export function AuthActionCards() {
         />
 
         <div className="space-y-4 mb-6">
-          {/* Card Badge Header */}
-          <div className="flex items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 clip-chamfer-xs bg-primary/15 border border-primary/50 text-primary text-xs font-mono font-bold uppercase tracking-wider">
-              <Sparkles className="h-3.5 w-3.5 text-primary" />
-              <span>{t("cards.accountBadge")}</span>
-            </div>
-            <span className="text-xs font-mono text-muted-foreground uppercase">
-              {t("cards.accountTier")}
-            </span>
-          </div>
-
-          {/* Title & Description */}
           <h2 className="text-xl sm:text-2xl font-serif font-bold text-foreground tracking-wide">
             {t("cards.accountTitle")}
           </h2>
@@ -90,18 +78,6 @@ export function AuthActionCards() {
         <div className="absolute top-0 inset-x-0 h-1 bg-border/60 rounded-t" />
 
         <div className="space-y-4 mb-6">
-          {/* Card Badge Header */}
-          <div className="flex items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 clip-chamfer-xs bg-muted/60 border border-border text-muted-foreground text-xs font-mono font-bold uppercase tracking-wider">
-              <Flame className="h-3.5 w-3.5 text-primary" />
-              <span>{t("cards.signinBadge")}</span>
-            </div>
-            <span className="text-xs font-mono text-muted-foreground uppercase">
-              {t("cards.signinTier")}
-            </span>
-          </div>
-
-          {/* Title & Description */}
           <h2 className="text-xl sm:text-2xl font-serif font-bold text-foreground tracking-wide">
             {t("cards.signinTitle")}
           </h2>

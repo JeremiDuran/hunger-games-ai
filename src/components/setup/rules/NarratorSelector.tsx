@@ -11,9 +11,9 @@ export function NarratorSelector() {
   return (
     <div className="space-y-3">
       <div>
-        <h3 id="narrator-heading" className="text-sm font-mono font-bold uppercase tracking-wider text-foreground">
+        <h2 id="narrator-heading" className="text-sm font-mono font-bold uppercase tracking-wider text-foreground">
           {t("narratorHeading")}
-        </h3>
+        </h2>
         <p className="text-xs text-muted-foreground mt-0.5">{t("narratorSubheading")}</p>
       </div>
       <NarratorPicker

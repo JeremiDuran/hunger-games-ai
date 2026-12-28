@@ -2,8 +2,8 @@
 
 import React from "react";
 import { useTranslations } from "next-intl";
-import { Sliders, Sparkles } from "lucide-react";
-import { TurnGranularitySelector } from "./TurnGranularitySelector";
+import { Sparkles } from "lucide-react";
+import { PacingSelector } from "./PacingSelector";
 import { GamemakerDirectives } from "./GamemakerDirectives";
 import { NarrativeVoiceSelector } from "./NarrativeVoiceSelector";
 import { NarratorSelector } from "./NarratorSelector";
@@ -13,35 +13,19 @@ export function RulesPacingWorkspace() {
 
   return (
     <div className="space-y-10 w-full animate-fadeIn">
-      {/* Section Header */}
-      <div className="space-y-1 pb-4 border-b border-border/70">
-        <div className="flex items-center gap-2 text-primary">
-          <Sliders className="h-5 w-5" />
-          <span className="text-xs font-mono font-bold uppercase tracking-wider">
-            Step 3 of 3 • Game Rules & Directives
-          </span>
-        </div>
-        <h2 className="text-xl sm:text-2xl font-serif font-bold uppercase tracking-wider text-foreground">
-          {t("title")}
-        </h2>
-        <p className="text-xs sm:text-sm text-muted-foreground font-sans max-w-2xl">
-          {t("subtitle")}
-        </p>
-      </div>
-
-      {/* 1. Simulation Granularity & Turn Pacing */}
-      <section aria-labelledby="section-granularity" className="space-y-4">
+      {/* 1. Animations */}
+      <section aria-labelledby="section-pacing" className="space-y-4">
         <div className="flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-primary" />
-          <h3
-            id="section-granularity"
+          <h2
+            id="section-pacing"
             className="text-base font-serif font-bold uppercase tracking-wider text-foreground"
           >
-            {t("granularityHeading")}
-          </h3>
+            {t("pacingSpeed.title")}
+          </h2>
         </div>
         <div className="p-5 sm:p-6 clip-chamfer-md bg-card/85 border border-border/80 shadow-xs">
-          <TurnGranularitySelector />
+          <PacingSelector />
         </div>
       </section>
 

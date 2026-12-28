@@ -24,8 +24,6 @@ export function KeyboardShortcutsModal() {
   const storyShortcuts = [
     { ...SHORTCUTS.STORY_FORWARD, descKey: "items.storyForward" },
     { ...SHORTCUTS.STORY_BACKWARD, descKey: "items.storyBackward" },
-    { ...SHORTCUTS.STORY_AUTOPLAY, descKey: "items.storyAutoplay" },
-    { ...SHORTCUTS.STORY_SKIP, descKey: "items.storySkip" },
   ];
 
   return (
@@ -53,14 +51,9 @@ export function KeyboardShortcutsModal() {
                 <div className="p-2 clip-chamfer-xs bg-primary/15 border border-primary/40 text-primary">
                   <Keyboard className="h-5 w-5" />
                 </div>
-                <div>
-                  <Dialog.Title className="text-lg sm:text-xl font-serif font-bold uppercase tracking-wider text-foreground">
-                    {t("title")}
-                  </Dialog.Title>
-                  <Dialog.Description className="text-xs font-mono text-muted-foreground">
-                    {t("subtitle")}
-                  </Dialog.Description>
-                </div>
+                <Dialog.Title className="text-lg sm:text-xl font-serif font-bold uppercase tracking-wider text-foreground">
+                  {t("title")}
+                </Dialog.Title>
               </div>
 
               <Dialog.Close

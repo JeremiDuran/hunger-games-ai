@@ -8,13 +8,13 @@ import {
   HeartPulse,
   Apple,
   Wrench,
-  Sparkles,
   History,
   Archive,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { EngineItem, ItemCategory, ItemTier } from "@/lib/engine/items/types";
 import { EnrichedTribute, HistoricalItemMovement } from "@/lib/arena/use-game-hub";
+import { usePhaseTitle } from "@/lib/arena/use-phase-title";
 
 interface GameHubItemsArsenalProps {
   arenaItems: {
@@ -29,13 +29,14 @@ interface GameHubItemsArsenalProps {
 
 export function GameHubItemsArsenal({ arenaItems }: GameHubItemsArsenalProps) {
   const t = useTranslations("gamehub.items");
+  const getPhaseTitle = usePhaseTitle();
 
   const [activeTab, setActiveTab] = useState<"active" | "history" | "cache">(
     "active"
   );
 
-  const getItemCategoryIcon = (cat?: string) => {
-    switch (cat?.toLowerCase()) {
+  const getItemCategoryIcon = (category?: ItemCategory) => {
+    switch (category) {
       case "weapon":
         return <Sword className="h-3.5 w-3.5 text-red-400" />;
       case "armor":
@@ -50,8 +51,8 @@ export function GameHubItemsArsenal({ arenaItems }: GameHubItemsArsenalProps) {
     }
   };
 
-  const getItemTierBadge = (tier?: string) => {
-    switch (tier?.toLowerCase()) {
+  const getItemTierBadge = (tier: ItemTier) => {
+    switch (tier) {
       case "legendary":
         return "border-amber-400 bg-amber-500/15 text-amber-300";
       case "rare":
@@ -64,12 +65,11 @@ export function GameHubItemsArsenal({ arenaItems }: GameHubItemsArsenalProps) {
     }
   };
 
-  const getActionColor = (action: string) => {
+  const getActionColor = (action: HistoricalItemMovement["action"]) => {
     switch (action) {
       case "gained":
         return "text-emerald-400 bg-emerald-500/10 border-emerald-500/30";
       case "lost":
-      case "stolen":
         return "text-amber-400 bg-amber-500/10 border-amber-500/30";
       case "destroyed":
       default:
@@ -79,23 +79,14 @@ export function GameHubItemsArsenal({ arenaItems }: GameHubItemsArsenalProps) {
 
   return (
     <div className="space-y-6">
-      {/* Title & Section Selector */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-serif font-black uppercase text-foreground">
-            {t("title")}
-          </h2>
-          <p className="text-xs font-mono text-muted-foreground">
-            {t("subtitle")}
-          </p>
-        </div>
-
+      <div className="flex">
         {/* Section Tabs */}
-        <div className="flex items-center gap-1.5 p-1 clip-chamfer-xs bg-muted/60 border border-border">
+        <div className="max-w-full flex items-center gap-1.5 overflow-x-auto p-1 clip-chamfer-xs bg-muted/60 border border-border">
           <button
             type="button"
             onClick={() => setActiveTab("active")}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 clip-chamfer-xs text-xs font-mono font-bold uppercase transition-colors cursor-pointer ${
+            aria-pressed={activeTab === "active"}
+            className={`inline-flex shrink-0 min-h-11 md:min-h-0 items-center gap-1.5 px-3 py-1.5 clip-chamfer-xs text-xs font-mono font-bold uppercase transition-colors cursor-pointer ${
               activeTab === "active"
                 ? "bg-card text-foreground shadow-sm border border-border"
                 : "text-muted-foreground hover:text-foreground"
@@ -108,7 +99,8 @@ export function GameHubItemsArsenal({ arenaItems }: GameHubItemsArsenalProps) {
           <button
             type="button"
             onClick={() => setActiveTab("history")}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 clip-chamfer-xs text-xs font-mono font-bold uppercase transition-colors cursor-pointer ${
+            aria-pressed={activeTab === "history"}
+            className={`inline-flex shrink-0 min-h-11 md:min-h-0 items-center gap-1.5 px-3 py-1.5 clip-chamfer-xs text-xs font-mono font-bold uppercase transition-colors cursor-pointer ${
               activeTab === "history"
                 ? "bg-card text-foreground shadow-sm border border-border"
                 : "text-muted-foreground hover:text-foreground"
@@ -121,7 +113,8 @@ export function GameHubItemsArsenal({ arenaItems }: GameHubItemsArsenalProps) {
           <button
             type="button"
             onClick={() => setActiveTab("cache")}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 clip-chamfer-xs text-xs font-mono font-bold uppercase transition-colors cursor-pointer ${
+            aria-pressed={activeTab === "cache"}
+            className={`inline-flex shrink-0 min-h-11 md:min-h-0 items-center gap-1.5 px-3 py-1.5 clip-chamfer-xs text-xs font-mono font-bold uppercase transition-colors cursor-pointer ${
               activeTab === "cache"
                 ? "bg-card text-foreground shadow-sm border border-border"
                 : "text-muted-foreground hover:text-foreground"
@@ -135,14 +128,13 @@ export function GameHubItemsArsenal({ arenaItems }: GameHubItemsArsenalProps) {
 
       {/* Active Tribute Loadouts */}
       {activeTab === "active" && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
           {arenaItems.activeLoadouts.map((entry, idx) => {
             const itemName =
               typeof entry.item === "string" ? entry.item : entry.item.name;
             const category =
               typeof entry.item === "string" ? undefined : entry.item.category;
-            const tier =
-              typeof entry.item === "string" ? "common" : entry.item.tier || "common";
+            const tier = typeof entry.item === "string" ? "common" : entry.item.tier;
 
             return (
               <div
@@ -157,11 +149,7 @@ export function GameHubItemsArsenal({ arenaItems }: GameHubItemsArsenalProps) {
                       )}`}
                     >
                       {getItemCategoryIcon(category)}
-                      <span>{tier}</span>
-                    </span>
-
-                    <span className="text-xs font-mono text-primary font-bold">
-                      {t("districtLabel", { district: entry.heldBy.district })}
+                      <span>{t(`tier.${tier}`)}</span>
                     </span>
                   </div>
 
@@ -170,12 +158,9 @@ export function GameHubItemsArsenal({ arenaItems }: GameHubItemsArsenalProps) {
                   </h3>
                 </div>
 
-                <div className="pt-2 border-t border-border/60 flex items-center justify-between text-xs font-mono text-muted-foreground">
-                  <span>{t("heldBy", { name: entry.heldBy.name })}</span>
-                  <span className="text-emerald-400 font-bold uppercase text-xs">
-                    IN HAND
-                  </span>
-                </div>
+                <p className="pt-2 border-t border-border/60 text-xs font-mono text-muted-foreground">
+                  {t("heldBy", { name: entry.heldBy.name, district: entry.heldBy.district })}
+                </p>
               </div>
             );
           })}
@@ -190,22 +175,22 @@ export function GameHubItemsArsenal({ arenaItems }: GameHubItemsArsenalProps) {
 
       {/* Historical Loot & Clash Movements */}
       {activeTab === "history" && (
-        <div className="border border-border/80 clip-chamfer-sm overflow-hidden bg-card/85">
+        <div className="border border-border/80 clip-chamfer-sm overflow-x-auto bg-card/85">
           <table className="w-full text-left text-xs font-mono">
             <thead className="bg-muted/70 border-b border-border text-muted-foreground font-bold uppercase">
               <tr>
-                <th className="py-2.5 px-4">Event Phase</th>
-                <th className="py-2.5 px-4">Action</th>
-                <th className="py-2.5 px-4">Item Name</th>
-                <th className="py-2.5 px-4">Tribute</th>
-                <th className="py-2.5 px-4">District</th>
+                <th className="py-2.5 px-4">{t("columns.phase")}</th>
+                <th className="py-2.5 px-4">{t("columns.action")}</th>
+                <th className="py-2.5 px-4">{t("columns.item")}</th>
+                <th className="py-2.5 px-4">{t("columns.tribute")}</th>
+                <th className="py-2.5 px-4">{t("columns.district")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60">
               {arenaItems.history.map((h) => (
                 <tr key={h.id} className="hover:bg-muted/30 transition-colors">
                   <td className="py-2.5 px-4 font-medium text-foreground">
-                    {h.phaseName}
+                    {getPhaseTitle(h.phase)}
                   </td>
                   <td className="py-2.5 px-4">
                     <span
@@ -213,7 +198,7 @@ export function GameHubItemsArsenal({ arenaItems }: GameHubItemsArsenalProps) {
                         h.action
                       )}`}
                     >
-                      {h.action}
+                      {t(`action.${h.action}`)}
                     </span>
                   </td>
                   <td className="py-2.5 px-4 font-serif font-bold text-foreground">
@@ -223,7 +208,7 @@ export function GameHubItemsArsenal({ arenaItems }: GameHubItemsArsenalProps) {
                     {h.tributeName}
                   </td>
                   <td className="py-2.5 px-4 text-muted-foreground">
-                    District {h.district}
+                    {h.district}
                   </td>
                 </tr>
               ))}
@@ -253,17 +238,17 @@ export function GameHubItemsArsenal({ arenaItems }: GameHubItemsArsenalProps) {
                   )}`}
                 >
                   {getItemCategoryIcon(item.category)}
-                  <span>{item.tier}</span>
+                  <span>{t(`tier.${item.tier}`)}</span>
                 </span>
 
                 <span className="text-xs font-mono uppercase text-muted-foreground">
-                  {item.category}
+                  {t(`category.${item.category}`)}
                 </span>
               </div>
 
-              <h4 className="text-xs font-serif font-bold uppercase text-foreground leading-snug">
+              <h3 className="text-xs font-serif font-bold uppercase text-foreground leading-snug">
                 {item.name}
-              </h4>
+              </h3>
             </div>
           ))}
         </div>

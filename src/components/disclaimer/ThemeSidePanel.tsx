@@ -30,6 +30,7 @@ const VISUAL_ICONS: Record<VisualId, LucideIcon> = {
 
 export function ThemeSidePanel() {
   const t = useTranslations("theme");
+  const tA11y = useTranslations("a11y");
   const currentLocale = useLocale();
   const router = useRouter();
   const pathname = usePathname();
@@ -96,7 +97,8 @@ export function ThemeSidePanel() {
 
   return (
     <>
-      {/* Palette Toggle Trigger Button — Icon Only with tooltip */}
+      {/* Palette Toggle Trigger Button — Icon Only with tooltip.
+          It scrolls away with the page until xl, where it no longer covers the content. */}
       <button
         ref={triggerRef}
         type="button"
@@ -105,7 +107,7 @@ export function ThemeSidePanel() {
         aria-label={t("title")}
         aria-expanded={isOpen}
         aria-controls="theme-side-panel"
-        className="fixed top-4 right-4 z-40 flex items-center justify-center h-10 w-10 clip-chamfer-xs bg-card/90 border border-primary/60 text-foreground backdrop-blur-md shadow-[0_0_20px_var(--theme-glow),0_4px_12px_rgba(0,0,0,0.4)] hover:bg-muted/80 hover:border-primary transition-all duration-200 cursor-pointer active:scale-95"
+        className="absolute xl:fixed top-4 right-4 z-40 flex items-center justify-center h-11 w-11 clip-chamfer-xs bg-card/90 border border-primary/60 text-foreground backdrop-blur-md shadow-[0_0_20px_var(--theme-glow),0_4px_12px_rgba(0,0,0,0.4)] hover:bg-muted/80 hover:border-primary transition-all duration-200 cursor-pointer active:scale-95"
       >
         <Palette className="h-4 w-4 text-primary animate-pulse" />
       </button>
@@ -126,8 +128,11 @@ export function ThemeSidePanel() {
         role="dialog"
         aria-modal="true"
         aria-label={t("title")}
-        className={`fixed top-0 right-0 h-full bg-card/95 border-l-2 border-primary/50 text-card-foreground shadow-[0_0_40px_var(--theme-glow),-10px_0_30px_rgba(0,0,0,0.5)] z-50 flex flex-col backdrop-blur-md transition-transform duration-300 ease-out ${
-          isOpen ? "translate-x-0" : "translate-x-full"
+        inert={!isOpen}
+        className={`fixed top-0 right-0 h-full bg-card/95 border-l-2 border-primary/50 text-card-foreground z-50 flex flex-col backdrop-blur-md transition-transform duration-300 ease-out ${
+          isOpen
+            ? "translate-x-0 shadow-[0_0_40px_var(--theme-glow),-10px_0_30px_rgba(0,0,0,0.5)]"
+            : "translate-x-full"
         } w-72 sm:w-80 md:w-20`}
       >
         {/* ===================================================================
@@ -139,8 +144,8 @@ export function ThemeSidePanel() {
             <button
               type="button"
               onClick={() => setIsOpen(false)}
-              title="Close panel"
-              aria-label="Close appearance panel"
+              title={tA11y("closePanel")}
+              aria-label={tA11y("closePanel")}
               className="h-8 w-8 flex items-center justify-center clip-chamfer-xs text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors cursor-pointer"
             >
               <X className="h-4 w-4" />
@@ -260,7 +265,7 @@ export function ThemeSidePanel() {
             <button
               type="button"
               onClick={() => setIsOpen(false)}
-              aria-label="Close appearance panel"
+              aria-label={tA11y("closePanel")}
               className="p-1.5 clip-chamfer-xs text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors cursor-pointer"
             >
               <X className="h-4 w-4" />

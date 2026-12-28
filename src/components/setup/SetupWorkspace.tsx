@@ -33,9 +33,6 @@ function SetupStagingContent({ source }: { source?: SetupSource }) {
     activeTab,
     setActiveTab,
     arenaState,
-    tributes,
-    districtCount,
-    rulesState,
     isArenaValid,
     isTributesValid,
     isLaunchReady,
@@ -209,13 +206,11 @@ function SetupStagingContent({ source }: { source?: SetupSource }) {
         {source && <SetupNotice source={source} />}
 
         {/* Hero Header */}
-        {activeTab !== "summary" && (
-          <div className="setup-hero pb-2 border-b border-border/60">
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-serif font-black tracking-wider uppercase text-foreground">
-              {t("header.title")}
-            </h1>
-          </div>
-        )}
+        <div className="setup-hero pb-2 border-b border-border/60">
+          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-serif font-black tracking-wider uppercase text-foreground">
+            {t(`titles.${activeTab}`)}
+          </h1>
+        </div>
 
         {/* Dynamic Body Content according to activeTab */}
         <div className="setup-body space-y-8">
@@ -254,44 +249,29 @@ function SetupStagingContent({ source }: { source?: SetupSource }) {
 
         {/* Pre-Flight Staging Footer Bar (Hidden on Summary step) */}
         {activeTab !== "summary" && (
-          <div className="setup-footer sticky bottom-4 z-30 w-full p-4 sm:p-5 clip-chamfer-md bg-card/95 backdrop-blur-md border-2 border-primary/60 shadow-[0_0_30px_var(--theme-glow),0_10px_30px_rgba(0,0,0,0.5)] flex flex-col sm:flex-row items-center justify-between gap-4">
-            {/* Status Label */}
-            <div className="flex items-center gap-3 w-full sm:w-auto">
+          <div className="setup-footer sticky bottom-2 sm:bottom-4 z-30 w-full p-2 sm:p-5 clip-chamfer-md bg-card/95 backdrop-blur-md border-2 border-primary/60 shadow-[0_0_30px_var(--theme-glow),0_10px_30px_rgba(0,0,0,0.5)] flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-4">
+            {/* Status Label. A phone only has room for it when something is wrong. */}
+            <div className={`${currentStepReady ? "hidden sm:flex" : "flex px-2 pt-1 sm:p-0"} items-center gap-3 w-full sm:w-auto`}>
               <div className="p-2 clip-chamfer-xs bg-primary/15 border border-primary/40 text-primary hidden sm:block">
                 <Sparkles className="h-5 w-5" />
               </div>
-              <div>
-                <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2">
+                {arenaState.simulationTitle && (
                   <span className="text-xs font-mono font-bold uppercase tracking-wider text-foreground">
-                    {arenaState.simulationTitle || "The 74th Annual Hunger Games"}
+                    {arenaState.simulationTitle}
                   </span>
-                  {currentStepReady ? (
-                    <span className="inline-flex items-center gap-1 text-xs font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 clip-chamfer-xs border border-emerald-500/30">
-                      <Check className="h-3 w-3" />
-                      {t("status.ready")}
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 text-xs font-mono text-amber-400 bg-amber-500/10 px-2 py-0.5 clip-chamfer-xs border border-amber-500/30">
-                      <AlertCircle className="h-3 w-3" />
-                      {t("status.validationError")}
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-muted-foreground font-mono mt-0.5">
-                  {activeTab === "arena" ? (
-                    <>
-                      Arena: <strong className="text-primary">{arenaState.arenaName || "Custom Arena"}</strong>
-                    </>
-                  ) : activeTab === "tributes" ? (
-                    <>
-                      Roster: <strong className="text-primary">{tributes.length} Tributes</strong> ({districtCount} Districts)
-                    </>
-                  ) : (
-                    <>
-                      Protocol: <strong className="text-primary">{rulesState.turnGranularity.replace(/_/g, " ")}</strong> ({rulesState.combatLethality.replace(/_/g, " ")})
-                    </>
-                  )}
-                </p>
+                )}
+                {currentStepReady ? (
+                  <span className="inline-flex items-center gap-1 text-xs font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 clip-chamfer-xs border border-emerald-500/30">
+                    <Check className="h-3 w-3" aria-hidden="true" />
+                    {t("status.ready")}
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-xs font-mono text-amber-400 bg-amber-500/10 px-2 py-0.5 clip-chamfer-xs border border-amber-500/30">
+                    <AlertCircle className="h-3 w-3" aria-hidden="true" />
+                    {t("status.incomplete")}
+                  </span>
+                )}
               </div>
             </div>
 
@@ -301,13 +281,13 @@ function SetupStagingContent({ source }: { source?: SetupSource }) {
                 <button
                   type="button"
                   onClick={handlePrevious}
-                  className="px-4 py-3.5 clip-chamfer-sm bg-muted/50 hover:bg-muted/80 text-foreground font-mono font-bold text-xs sm:text-sm tracking-wider uppercase border border-border transition-colors cursor-pointer inline-flex items-center gap-2"
+                  className="min-h-11 px-3.5 sm:px-4 sm:py-3.5 clip-chamfer-sm bg-muted/50 hover:bg-muted/80 text-foreground font-mono font-bold text-xs sm:text-sm tracking-wider uppercase border border-border transition-colors cursor-pointer inline-flex items-center gap-2"
                 >
-                  <ArrowLeft className="h-4 w-4" />
-                  <span>
+                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  <span className="sr-only sm:not-sr-only">
                     {activeTab === "tributes"
-                      ? t("header.previousStep")
-                      : t("header.previousStepTributes")}
+                      ? t("previous.arena")
+                      : t("previous.tributes")}
                   </span>
                 </button>
               )}
@@ -318,14 +298,14 @@ function SetupStagingContent({ source }: { source?: SetupSource }) {
                 style={{
                   background: `linear-gradient(to right, ${activePalette.accentHex}, ${activePalette.highlightHex})`,
                 }}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-6 py-3.5 clip-chamfer-sm text-black font-mono font-bold text-xs sm:text-sm tracking-wider uppercase border border-yellow-300 shadow-[0_0_20px_var(--theme-glow),0_4px_0_rgba(0,0,0,0.3)] hover:brightness-110 active:translate-y-0.5 active:shadow-none transition-all duration-200 cursor-pointer"
+                className="flex-1 sm:flex-none min-h-11 inline-flex items-center justify-center gap-2.5 px-4 sm:px-6 sm:py-3.5 clip-chamfer-sm text-black font-mono font-bold text-xs sm:text-sm tracking-wider uppercase border border-yellow-300 shadow-[0_0_20px_var(--theme-glow),0_4px_0_rgba(0,0,0,0.3)] hover:brightness-110 active:translate-y-0.5 active:shadow-none transition-all duration-200 cursor-pointer"
               >
                 <span>
                   {activeTab === "arena"
-                    ? t("header.nextStepTributes")
+                    ? t("next.tributes")
                     : activeTab === "tributes"
-                    ? t("header.nextStepRules")
-                    : t("header.nextStepSummary")}
+                    ? t("next.rules")
+                    : t("next.summary")}
                 </span>
                 <ArrowRight className="h-4 w-4" />
               </button>

@@ -8,7 +8,7 @@ import { CANON_74TH_TRIBUTES } from "../../src/config/tribute-presets";
 import { generateNarrativeWithMetadata } from "../../src/lib/ai";
 import { dbGameStateToEngine } from "../../src/lib/engine/adapters";
 import { claimAiRequest, finishAiRequest } from "../../src/lib/persistence/ai-requests";
-import { loadEventNarrative } from "../../src/lib/persistence/narratives";
+import { loadEventNarrative, markEventRequested } from "../../src/lib/persistence/narratives";
 import type { Database, Tables } from "../../src/types/database";
 import type { TributeData } from "../../src/types/setup";
 
@@ -143,6 +143,8 @@ export async function narrateEvent(admin: DbClient, event: Tables<"game_phase_ev
   const ref = { gameId: event.game_id, eventId: event.id };
   const narrative = await loadEventNarrative(admin, ref);
   if (!narrative) throw new Error(`Event ${event.id} does not exist`);
+
+  await markEventRequested(admin, event.id);
 
   const { narrator } = narrative;
   const claim = payerId ? await claimAiRequest(admin, { userId: payerId, story: { eventId: event.id, narrator } }) : null;

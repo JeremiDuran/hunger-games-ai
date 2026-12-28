@@ -52,11 +52,12 @@ Step 2 configures the participants deployed into the Cornucopia.
 
 Step 3 fine-tunes turn execution, combat probability distributions, hazard timing, and narrative style.
 
-### A. Turn Granularity & Simulation Speed
+### A. Animations
+
+How the story advances is not a setting: the first event of a phase is told on its own, and the player asks for every other event. The server enforces this order (see `live_arena_design.md`, section 5).
 
 | Option Key | Available Values | Default | Mechanical & UX Impact |
 | :--- | :--- | :--- | :--- |
-| `turnGranularity` | • `event_by_event`<br>• `full_phase`<br>• `autoplay` | `event_by_event` | • **`event_by_event`**: Advances one single encounter at a time for maximum suspense and tactical micro-storytelling.<br>• **`full_phase`**: Simulates the entire Day or Night phase in a single batch (ideal for group viewing or rapid simulations).<br>• **`autoplay`**: Continuous autonomous streaming with timed pauses between events. |
 | `pacing` | • `cinematic`<br>• `normal`<br>• `instant` | `cinematic` | • **`cinematic`**: Full token streaming, suspense pauses during lethal clashes, and memorial cannon chimes.<br>• **`normal`**: Steady token streaming speed.<br>• **`instant`**: Skips narrative streaming delays and calculates phase results immediately. |
 
 ---
@@ -111,7 +112,6 @@ All Step 1 hazards and Step 3 rule directives are serialized into the `settings`
   "enable_disasters": true,
   "enable_sponsor_drops": true,
   "pacing": "cinematic",
-  "turn_granularity": "event_by_event",
   "combat_lethality": "balanced",
   "sponsor_generosity": "standard",
   "muttation_timing": "climax_only",

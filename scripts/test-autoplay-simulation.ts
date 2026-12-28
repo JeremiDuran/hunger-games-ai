@@ -1,7 +1,7 @@
 /**
  * Hunger Games AI — Autoplay Simulation & Match Analytics
  *
- * Plays the canonical 26-tribute roster on Supabase DEV until the game ends (granularity "autoplay"),
+ * Plays the canonical 26-tribute roster on Supabase DEV until the game ends,
  * narrates every event, checks the saved result and prints statistics.
  * The game is kept for replay in the app unless PURGE_TEST_GAME=true. No other game is touched.
  *
@@ -29,7 +29,6 @@ const arena: ArenaSetupState = {
 
 const rules: RulesSetupState = {
   ...DEFAULT_RULES_STATE,
-  turnGranularity: "autoplay",
   combatLethality: "gritty_survival",
   sponsorGenerosity: "famine",
   allianceDynamic: "lone_wolves",

@@ -1,5 +1,6 @@
 /**
  * POST /api/game/[id]/events/[eventId]/narrative: streams the story text of one saved event.
+ * The player asks for the events of a phase one by one, so an event is refused while an earlier one is still waiting.
  * The server builds the prompt, saves the finished AI text and charges the credits; the browser only displays it.
  */
 
@@ -9,7 +10,7 @@ import { describeAiError, generateBarebonesFallback, streamNarrative, type AiUsa
 import { apiError, authorizeRequest } from "@/lib/api/request";
 import { logError } from "@/lib/log-error";
 import { claimAiRequest, finishAiRequest, type AiClaim } from "@/lib/persistence/ai-requests";
-import { loadEventNarrative, type EventNarrative } from "@/lib/persistence/narratives";
+import { loadEventNarrative, markEventRequested, type EventNarrative } from "@/lib/persistence/narratives";
 import { gameIdSchema } from "@/lib/schemas/game";
 import { logSecurityEvent } from "@/lib/security-log";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -47,6 +48,9 @@ export async function POST(req: NextRequest, context: RouteContext) {
     narrative = await loadEventNarrative(supabase, ref);
     if (!narrative) return apiError("not_found");
     if (narrative.savedText) return textResponse(narrative.savedText, "saved");
+    if (narrative.isTooEarly) return apiError("events_left");
+    // Before the text exists, so the game goes on from here even when the AI fails or the player leaves.
+    await markEventRequested(admin, eventId);
     if (!process.env.OPENROUTER_API_KEY) {
       return textResponse(generateBarebonesFallback(narrative.request), "fallback-no-key");
     }

@@ -14,7 +14,6 @@ import {
   NarrativeVoice,
   VictoryCondition,
   GamePacing,
-  TurnGranularity,
 } from "@/types/setup";
 
 import type { BehaviorTag } from "./behaviors";
@@ -84,7 +83,6 @@ export interface EngineGameSettings {
   enableSpecialEvents?: boolean;
   customNpcs?: CustomNPC[];
   pacing: GamePacing;
-  turnGranularity: TurnGranularity;
   combatLethality: CombatLethality;
   sponsorGenerosity: SponsorGenerosity;
   muttationTiming: MuttationTiming;

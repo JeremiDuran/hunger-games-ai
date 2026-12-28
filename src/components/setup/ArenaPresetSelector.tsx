@@ -2,7 +2,7 @@
 
 import React from "react";
 import { useTranslations } from "next-intl";
-import { Sparkles, ChevronDown, BookOpen, Settings2 } from "lucide-react";
+import { Sparkles, ChevronDown } from "lucide-react";
 import { ARENA_PRESETS } from "@/config/arena-presets";
 import { useApplyPreset } from "@/components/presets/use-apply-preset";
 import { useSetup } from "@/lib/setup/setup-context";
@@ -20,8 +20,6 @@ export function ArenaPresetSelector() {
     if (savedArenas.some((preset) => preset.id === presetId)) applyPreset(presetId);
     else applyPresetById(presetId);
   };
-
-  const activePreset = ARENA_PRESETS.find((p) => p.id === selectedPresetId);
 
   return (
     <div className="w-full p-3.5 sm:p-4 clip-chamfer-sm bg-card/90 border border-border/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -43,7 +41,7 @@ export function ArenaPresetSelector() {
         </div>
       </div>
 
-      {/* Compact Dropdown & Tag */}
+      {/* Dropdown */}
       <div className="flex items-center gap-2 w-full sm:w-auto">
         <div className="relative flex-1 sm:w-72 lg:w-80">
           <select
@@ -74,21 +72,6 @@ export function ArenaPresetSelector() {
           <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-muted-foreground">
             <ChevronDown className="h-3.5 w-3.5" />
           </div>
-        </div>
-
-        {/* Dynamic Status Tag */}
-        <div className="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 clip-chamfer-xs bg-muted/60 border border-border text-xs font-mono font-bold uppercase tracking-wider text-muted-foreground shrink-0">
-          {activePreset ? (
-            <>
-              <BookOpen className="h-3 w-3 text-primary" />
-              <span>{activePreset.tag}</span>
-            </>
-          ) : (
-            <>
-              <Settings2 className="h-3 w-3 text-amber-400" />
-              <span>{t("customTag")}</span>
-            </>
-          )}
         </div>
       </div>
     </div>

@@ -4,7 +4,6 @@ import {
   ArenaSetupState,
   GamePacing,
   RulesSetupState,
-  TurnGranularity,
   CombatLethality,
   SponsorGenerosity,
   MuttationTiming,
@@ -83,7 +82,6 @@ const paragraphSchema = () =>
     .refine((text) => !HIDDEN_CHARACTERS.test(text.replaceAll("\n", "")), msg("invalidValue"));
 
 export const DEFAULT_RULES_STATE: RulesSetupState = {
-  turnGranularity: "event_by_event",
   pacing: "cinematic",
   combatLethality: "balanced",
   sponsorGenerosity: "standard",
@@ -99,9 +97,6 @@ export const DEFAULT_RULES_STATE: RulesSetupState = {
 };
 
 export const rulesSetupSchema = z.object({
-  turnGranularity: z
-    .enum(["event_by_event", "full_phase", "autoplay"] as const satisfies readonly [TurnGranularity, ...TurnGranularity[]])
-    .default("event_by_event"),
   pacing: z
     .enum(["instant", "normal", "cinematic"] as const satisfies readonly [GamePacing, ...GamePacing[]])
     .default("cinematic"),
@@ -230,7 +225,6 @@ export function toGameDbPayload(arenaState: ArenaSetupState, rulesState: RulesSe
       enable_disasters: validated.hazards.enableDisasters,
       enable_sponsor_drops: validated.hazards.enableSponsorDrops,
       pacing: validatedRules.pacing,
-      turn_granularity: validatedRules.turnGranularity,
       combat_lethality: validatedRules.combatLethality,
       sponsor_generosity: validated.hazards.enableSponsorDrops ? validatedRules.sponsorGenerosity : "disabled",
       muttation_timing: validated.hazards.enableMuttations ? validatedRules.muttationTiming : "disabled",

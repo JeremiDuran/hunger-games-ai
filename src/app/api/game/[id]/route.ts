@@ -63,6 +63,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
           killer_ids,
           victim_ids,
           narrative_text,
+          requested_at,
           state_delta,
           thematic_context,
           created_at

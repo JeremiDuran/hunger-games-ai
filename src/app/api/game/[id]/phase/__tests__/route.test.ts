@@ -11,8 +11,10 @@ vi.mock("@/lib/supabase/server", () => {
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/dal/session", () => ({ verifySession: vi.fn() }));
+vi.mock("@/lib/persistence/narratives", () => ({ hasUnrequestedEvents: vi.fn() }));
 
 import { verifySession } from "@/lib/dal/session";
+import { hasUnrequestedEvents } from "@/lib/persistence/narratives";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { TEST_USER } from "@/test/users";
@@ -28,6 +30,7 @@ describe("Route Handler: /api/game/[id]/phase", () => {
     vi.clearAllMocks();
     rpc.mockResolvedValue({ error: null });
     vi.mocked(verifySession).mockResolvedValue({ user: TEST_USER, isUnknown: false });
+    vi.mocked(hasUnrequestedEvents).mockResolvedValue(false);
     vi.mocked(createAdminClient).mockReturnValue({ rpc } as unknown as ReturnType<typeof createAdminClient>);
   });
 
@@ -120,7 +123,7 @@ describe("Route Handler: /api/game/[id]/phase", () => {
     expect(await res.json()).toEqual({ error: "game_finished" });
   });
 
-  function mockRunningGame() {
+  function mockRunningGame(phases: object[] = []) {
     const mockGameRow = {
       id: mockGameId,
       user_id: "user-1",
@@ -207,7 +210,7 @@ describe("Route Handler: /api/game/[id]/phase", () => {
         if (table === "game_phases") {
           return {
             select: vi.fn().mockReturnValue({
-              eq: vi.fn().mockResolvedValue({ data: [], error: null }),
+              eq: vi.fn().mockResolvedValue({ data: phases, error: null }),
             }),
           };
         }
@@ -236,6 +239,21 @@ describe("Route Handler: /api/game/[id]/phase", () => {
       "commit_game_phase",
       expect.objectContaining({ p_user_id: "user-1", p_game_id: mockGameId })
     );
+  });
+
+  it("does not play on while the player has not asked for every event of the latest phase", async () => {
+    mockRunningGame([
+      { id: "phase-2", phase_order: 2 },
+      { id: "phase-1", phase_order: 1 },
+    ]);
+    vi.mocked(hasUnrequestedEvents).mockResolvedValue(true);
+
+    const res = await advance();
+
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "events_left" });
+    expect(hasUnrequestedEvents).toHaveBeenCalledExactlyOnceWith(expect.anything(), "phase-2");
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it.each([

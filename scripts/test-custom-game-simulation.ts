@@ -2,7 +2,7 @@
  * Hunger Games AI — Event-by-Event Simulation Check
  *
  * Plays the opening phase of the canonical 26-tribute benchmark on Supabase DEV, generates the
- * narrative of event 1 only (granularity "event_by_event"), and checks what was saved.
+ * narrative of event 1 only, and checks what was saved.
  * The game is always deleted afterwards.
  *
  * Usage: npx tsx scripts/test-custom-game-simulation.ts
@@ -30,7 +30,7 @@ async function main() {
   const { gameId, phaseResult } = await createAndSaveGame(admin, {
     userId,
     arena,
-    rules: { ...DEFAULT_RULES_STATE, turnGranularity: "event_by_event" },
+    rules: DEFAULT_RULES_STATE,
     tributes: BENCHMARK_TRIBUTES,
     limits: null,
   });

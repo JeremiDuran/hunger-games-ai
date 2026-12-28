@@ -12,8 +12,17 @@ import {
   FolderArchive,
   Flame,
   Award,
+  MoreVertical,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 interface GameHubHeaderProps {
   gameId: string;
@@ -65,11 +74,22 @@ export function GameHubHeader({
 
   const badge = getStatusBadge();
 
+  const primaryAction = isFinished
+    ? { label: t("cta.replay"), icon: RotateCcw }
+    : { label: t("cta.watchLive"), icon: Play };
+  const PrimaryIcon = primaryAction.icon;
+
+  const secondaryActions = [
+    ...(isFinished ? [{ href: `/setup?from=${gameId}`, label: t("cta.rematch"), icon: Repeat2 }] : []),
+    { href: "/archives", label: t("cta.archives"), icon: FolderArchive },
+    { href: setupRoute, label: t("cta.setupNew"), icon: PlusCircle },
+  ];
+
   return (
-    <header className="w-full bg-card/85 backdrop-blur-md border-b border-border/80 px-4 sm:px-6 py-4 sticky top-0 z-30 shadow-sm">
-      <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <header className="w-full bg-card/85 backdrop-blur-md border-b border-border/80 px-4 sm:px-6 py-2 md:py-4 sticky top-0 z-30 shadow-sm">
+      <div className="max-w-7xl mx-auto flex items-center justify-between gap-3 md:gap-4">
         {/* Left: Return link + Match title + Arena Lore */}
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <Link
             href={lobbyRoute}
             aria-label={t("cta.lobby")}
@@ -78,73 +98,72 @@ export function GameHubHeader({
             <ArrowLeft className="h-4 w-4" />
           </Link>
 
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-base sm:text-lg md:text-xl font-serif font-black tracking-wider uppercase text-foreground leading-tight">
-                {simulationTitle || "The 74th Annual Hunger Games"}
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <h1 className="line-clamp-2 md:line-clamp-none text-sm sm:text-lg md:text-xl font-serif font-black tracking-wider uppercase text-foreground leading-tight wrap-anywhere">
+                {simulationTitle}
               </h1>
 
-              {/* Status Badge */}
+              {/* Status Badge. On a phone the victor banner or the live button already says it. */}
               <div
-                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 clip-chamfer-xs border text-xs font-mono font-bold uppercase tracking-wider ${badge.className}`}
+                className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 clip-chamfer-xs border text-xs font-mono font-bold uppercase tracking-wider ${badge.className}`}
               >
                 {badge.icon}
                 <span>{badge.label}</span>
               </div>
             </div>
 
-            <p className="text-xs font-mono text-primary font-medium tracking-wide mt-0.5">
-              {arenaName || "Verdant Woodlands & Golden Cornucopia"}
+            <p className="truncate text-xs font-mono text-primary font-medium tracking-wide mt-0.5">
+              {arenaName}
             </p>
           </div>
         </div>
 
         {/* Right: Smart Route Action CTAs */}
-        <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+        <div className="flex shrink-0 items-center gap-2">
           {/* Live Arena / Replay CTA */}
           <Link
             href={liveRoute}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 clip-chamfer-xs bg-primary text-primary-foreground hover:bg-primary/90 font-mono font-bold text-xs uppercase tracking-wider shadow-sm transition-transform active:scale-[0.98]"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 md:px-3.5 py-2 clip-chamfer-xs bg-primary text-primary-foreground hover:bg-primary/90 font-mono font-bold text-xs uppercase tracking-wider shadow-sm transition-transform active:scale-[0.98]"
           >
-            {isFinished ? (
-              <>
-                <RotateCcw className="h-3.5 w-3.5" />
-                <span>{t("cta.replay")}</span>
-              </>
-            ) : (
-              <>
-                <Play className="h-3.5 w-3.5 fill-current" />
-                <span>{t("cta.watchLive")}</span>
-              </>
-            )}
+            <PrimaryIcon className="h-4 w-4 md:h-3.5 md:w-3.5" aria-hidden="true" />
+            <span className="sr-only md:not-sr-only">{primaryAction.label}</span>
           </Link>
 
-          {isFinished && (
+          {secondaryActions.map(({ href, label, icon: Icon }) => (
             <Link
-              href={`/setup?from=${gameId}`}
-              className="inline-flex min-h-11 items-center gap-1.5 px-3 py-2 clip-chamfer-xs bg-muted/80 hover:bg-muted border border-border text-foreground hover:text-primary font-mono font-bold text-xs uppercase tracking-wider transition-colors"
+              key={href}
+              href={href}
+              className="hidden md:inline-flex min-h-11 items-center gap-1.5 px-3 py-2 clip-chamfer-xs bg-muted/80 hover:bg-muted border border-border text-foreground hover:text-primary font-mono font-bold text-xs uppercase tracking-wider transition-colors"
             >
-              <Repeat2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{t("cta.rematch")}</span>
+              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{label}</span>
             </Link>
-          )}
+          ))}
 
-          <Link
-            href="/archives"
-            className="inline-flex min-h-11 items-center gap-1.5 px-3 py-2 clip-chamfer-xs bg-muted/80 hover:bg-muted border border-border text-foreground hover:text-primary font-mono font-bold text-xs uppercase tracking-wider transition-colors"
-          >
-            <FolderArchive className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{t("cta.archives")}</span>
-          </Link>
-
-          {/* Setup New Game CTA */}
-          <Link
-            href={setupRoute}
-            className="inline-flex items-center gap-1.5 px-3 py-2 clip-chamfer-xs bg-muted/80 hover:bg-muted border border-border text-foreground hover:text-primary font-mono font-bold text-xs uppercase tracking-wider transition-colors"
-          >
-            <PlusCircle className="h-3.5 w-3.5" />
-            <span>{t("cta.setupNew")}</span>
-          </Link>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={<Button variant="ghost" className="size-11 md:hidden" />}
+              aria-label={t("moreActions")}
+            >
+              <MoreVertical className="size-5" aria-hidden="true" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-60 md:hidden">
+              <DropdownMenuGroup>
+                {secondaryActions.map(({ href, label, icon: Icon }) => (
+                  <DropdownMenuItem
+                    key={href}
+                    className="min-h-11 cursor-pointer gap-2.5 px-3"
+                    render={<Link href={href} />}
+                    nativeButton={false}
+                  >
+                    <Icon aria-hidden="true" />
+                    {label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
     </header>

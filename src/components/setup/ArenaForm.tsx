@@ -117,7 +117,7 @@ export function ArenaForm() {
               onBlur={() => setFieldTouched("simulationTitle")}
               disabled={!isEditable}
               aria-invalid={showTitleError ? "true" : "false"}
-              aria-describedby={showTitleError ? "simulation-title-error" : "simulation-title-help"}
+              aria-describedby={showTitleError ? "simulation-title-error" : undefined}
               placeholder={t("customTitlePlaceholder")}
               className={`w-full px-3.5 py-2.5 clip-chamfer-xs bg-background/90 border text-sm font-serif font-bold text-foreground placeholder:text-muted-foreground/60 transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${
                 showTitleError
@@ -126,7 +126,7 @@ export function ArenaForm() {
               }`}
             />
 
-            {showTitleError ? (
+            {showTitleError && (
               <p
                 id="simulation-title-error"
                 role="alert"
@@ -134,14 +134,6 @@ export function ArenaForm() {
               >
                 <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                 <span>{errors.simulationTitle ? tVal(errors.simulationTitle) : ""}</span>
-              </p>
-            ) : (
-              <p
-                id="simulation-title-help"
-                className="text-xs text-muted-foreground font-light flex items-center gap-1"
-              >
-                <Info className="h-3 w-3 shrink-0 text-primary/70" />
-                <span>{t("customTitleHelp")}</span>
               </p>
             )}
           </div>
@@ -177,7 +169,7 @@ export function ArenaForm() {
               onBlur={() => setFieldTouched("arenaName")}
               disabled={!isEditable}
               aria-invalid={showArenaNameError ? "true" : "false"}
-              aria-describedby={showArenaNameError ? "arena-name-error" : "arena-name-help"}
+              aria-describedby={showArenaNameError ? "arena-name-error" : undefined}
               placeholder={t("arenaNamePlaceholder")}
               className={`w-full px-3.5 py-2.5 clip-chamfer-xs bg-background/90 border text-sm font-serif font-bold text-foreground placeholder:text-muted-foreground/60 transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${
                 showArenaNameError
@@ -186,7 +178,7 @@ export function ArenaForm() {
               }`}
             />
 
-            {showArenaNameError ? (
+            {showArenaNameError && (
               <p
                 id="arena-name-error"
                 role="alert"
@@ -194,14 +186,6 @@ export function ArenaForm() {
               >
                 <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                 <span>{errors.arenaName ? tVal(errors.arenaName) : ""}</span>
-              </p>
-            ) : (
-              <p
-                id="arena-name-help"
-                className="text-xs text-muted-foreground font-light flex items-center gap-1"
-              >
-                <Info className="h-3 w-3 shrink-0 text-primary/70" />
-                <span>Broadcasted as the primary arena codename across Panem.</span>
               </p>
             )}
           </div>
@@ -216,6 +200,7 @@ export function ArenaForm() {
           <div className="flex items-center gap-2">
             <FileText className={`h-4 w-4 ${showDescriptionError ? "text-destructive" : "text-primary"}`} />
             <h2
+              id="arena-desc-heading"
               className={`text-base sm:text-lg font-serif font-bold uppercase tracking-wider ${
                 showDescriptionError ? "text-destructive" : "text-foreground"
               }`}
@@ -241,6 +226,7 @@ export function ArenaForm() {
         >
           <textarea
             id="arena-desc-input"
+            aria-labelledby="arena-desc-heading"
             rows={5}
             maxLength={1200}
             value={arenaState.arenaDescription}
@@ -287,9 +273,6 @@ export function ArenaForm() {
             <Skull className="h-4 w-4 text-primary" />
             <span>{t("hazardsHeading")}</span>
           </h2>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            {t("hazardsSubheading")}
-          </p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">

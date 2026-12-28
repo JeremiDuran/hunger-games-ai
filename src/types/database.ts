@@ -194,6 +194,7 @@ export type Database = {
           narrative_text: string
           outcome_type: string
           phase_id: string
+          requested_at: string | null
           state_delta: NonNullable<Json>
           thematic_context: Json | null
           tribute_ids: string[]
@@ -211,6 +212,7 @@ export type Database = {
           narrative_text?: string
           outcome_type: string
           phase_id: string
+          requested_at?: string | null
           state_delta?: NonNullable<Json>
           thematic_context?: Json | null
           tribute_ids?: string[]
@@ -227,6 +229,7 @@ export type Database = {
           narrative_text?: string
           outcome_type?: string
           phase_id?: string
+          requested_at?: string | null
           state_delta?: NonNullable<Json>
           thematic_context?: Json | null
           tribute_ids?: string[]

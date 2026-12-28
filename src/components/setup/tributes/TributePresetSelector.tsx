@@ -130,7 +130,6 @@ export function TributeControlsBar() {
             {TRIBUTES_PER_DISTRICT_OPTIONS.map((count) => {
               const isDivisible = totalTributes % count === 0;
               const isSelected = tributesPerDistrict === count && isDivisible;
-              const calculatedDistricts = isDivisible ? totalTributes / count : 0;
 
               return (
                 <button
@@ -139,11 +138,9 @@ export function TributeControlsBar() {
                   disabled={!isDivisible || !isEditable}
                   onClick={() => handlePerDistrictChange(count)}
                   title={
-                    !isEditable
-                      ? "Simulation locked"
-                      : isDivisible
-                      ? `${count} per district (${calculatedDistricts} districts)`
-                      : t("notDivisibleHint", { total: totalTributes, count })
+                    isDivisible
+                      ? t("perDistrictHint", { count, districts: totalTributes / count })
+                      : t("notDivisibleHint", { count })
                   }
                   className={`px-3 py-1.5 clip-chamfer-xs text-xs font-mono font-bold uppercase transition-all flex items-center justify-center ${
                     !isEditable

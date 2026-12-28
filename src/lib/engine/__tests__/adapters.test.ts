@@ -397,7 +397,6 @@ describe("Engine Adapters & Converters", () => {
         enable_sponsor_drops: true,
         enable_mid_game_feast: false,
         pacing: "instant",
-        turn_granularity: "autoplay",
         combat_lethality: "high_bloodbath",
         sponsor_generosity: "abundance",
         muttation_timing: "night_stalkers",
@@ -415,7 +414,6 @@ describe("Engine Adapters & Converters", () => {
       expect(settings.enableSponsorDrops).toBe(true);
       expect(settings.enableMidGameFeast).toBe(false);
       expect(settings.pacing).toBe("instant");
-      expect(settings.turnGranularity).toBe("autoplay");
       expect(settings.combatLethality).toBe("high_bloodbath");
       expect(settings.sponsorGenerosity).toBe("abundance");
       expect(settings.muttationTiming).toBe("night_stalkers");
@@ -430,7 +428,6 @@ describe("Engine Adapters & Converters", () => {
 
       expect(settings.enableBloodbath).toBe(true);
       expect(settings.combatLethality).toBe("balanced");
-      expect(settings.turnGranularity).toBe("event_by_event");
       expect(settings.victoryCondition).toBe("sole_victor");
     });
   });

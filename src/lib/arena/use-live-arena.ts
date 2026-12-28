@@ -6,7 +6,7 @@ import { GamePacing } from "@/types/setup";
 import type { Narrator } from "@/config/narrators";
 import { useAuth } from "@/lib/auth/auth-context";
 import { fetchGame, type GameData } from "./fetch-game";
-import { buildArenaSteps, getAdjacentSteps } from "./phase-navigation";
+import { buildArenaSteps, getAdjacentSteps, getResumeIndex } from "./phase-navigation";
 
 export type GameDbRow = Tables<"games">;
 export type TributeDbRow = Tables<"tributes">;
@@ -20,6 +20,7 @@ export interface EventNarrativeState {
   /**
    * "interrupted": the connection broke off, so the text on screen is not the whole story.
    * "paused": the player has no credits left. The game waits here until there are new ones.
+   * "error": there is no text at all, and the server may not know about the request. The game waits here for a new try.
    */
   status: "idle" | "generating" | "streaming" | "complete" | "interrupted" | "paused" | "error";
   /** False for the built-in text that the server sends when the AI cannot write one. */
@@ -38,7 +39,7 @@ interface LiveArenaOptions {
   isReplay: boolean;
 }
 
-const getSortedEvents = (phase: GamePhaseDbRow | null | undefined) =>
+export const getSortedEvents = (phase: GamePhaseDbRow | null | undefined) =>
   [...(phase?.game_phase_events ?? [])].sort((a, b) => a.event_order - b.event_order);
 
 export function useLiveArena({ gameId, initialPhaseId, isReplay }: LiveArenaOptions) {
@@ -83,8 +84,7 @@ export function useLiveArena({ gameId, initialPhaseId, isReplay }: LiveArenaOpti
   const isCurrentEventComplete = Boolean(
     currentEvent?.narrative_text.trim() ||
       currentNarrativeState?.status === "complete" ||
-      currentNarrativeState?.status === "interrupted" ||
-      currentNarrativeState?.status === "error"
+      currentNarrativeState?.status === "interrupted"
   );
 
   const isStreaming = currentNarrativeState?.status === "streaming" || currentNarrativeState?.status === "generating";
@@ -131,10 +131,7 @@ export function useLiveArena({ gameId, initialPhaseId, isReplay }: LiveArenaOpti
       const requestedPhase = phases.find((p) => p.id === initialPhaseId) ?? (isReplay ? phases[0] : latestPhase);
       setSelectedStepId((openPhase === "latest" ? latestPhase : requestedPhase).id);
 
-      // Continue the latest phase at its first event that has no story yet
-      const latestEvents = getSortedEvents(latestPhase);
-      const firstUnfinishedIdx = latestEvents.findIndex((ev) => !ev.narrative_text?.trim());
-      setCurrentEventIndex(firstUnfinishedIdx >= 0 ? firstUnfinishedIdx : Math.max(0, latestEvents.length - 1));
+      setCurrentEventIndex(getResumeIndex(getSortedEvents(latestPhase)));
     },
     [initialPhaseId, isReplay]
   );
@@ -202,7 +199,7 @@ export function useLiveArena({ gameId, initialPhaseId, isReplay }: LiveArenaOpti
     [gameId, pacing, showCreditsLeft]
   );
 
-  // 3. Auto-kickoff narrative for active live event if missing
+  // 3. Get the story of the current event: the first of a phase, or one that the player asked for
   useEffect(() => {
     if (isViewingPastPhase || !currentEvent) return;
 
@@ -305,6 +302,7 @@ export function useLiveArena({ gameId, initialPhaseId, isReplay }: LiveArenaOpti
     isViewingPastPhase,
     isCurrentEventComplete,
     isCurrentPhaseComplete,
+    hasNarrativeError: currentNarrativeState?.status === "error",
     isStreaming,
     isSimulating,
     hasAdvanceError,

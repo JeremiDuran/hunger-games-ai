@@ -241,13 +241,15 @@ sequenceDiagram
     DB-->>Engine: Phase & Events Created
     Engine-->>User: Return structured Phase & Event list
 
-    loop For each event (or batched)
+    loop For each event: the first on its own, every other one when the player asks for it
         User->>AI: POST /api/game/[id]/events/[eventId]/narrative (no body)
-        AI->>DB: Read the event, count the request against the limits
+        AI->>DB: Read the event, set `requested_at`, count the request against the limits
         AI-->>User: Stream real-time flavor narrative
         AI->>DB: Save `game_phase_events.narrative_text`
     end
 ```
+
+**Order of the events.** Both routes answer 403 `events_left` when a request comes too early: an event while an earlier one of its phase has no `requested_at`, and the next phase while any event of the latest one has none. A request counts even when the AI fails, so a game can always go on. When a game is opened again, `getResumeIndex` returns to the last event the player asked for and never starts the next one.
 
 ---
 

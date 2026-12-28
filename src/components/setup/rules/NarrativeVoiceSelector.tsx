@@ -24,7 +24,6 @@ export function NarrativeVoiceSelector() {
     title: string;
     desc: string;
     icon: React.ElementType;
-    badge?: string;
   }[] = [
     {
       id: "novel_cinematic",
@@ -48,14 +47,9 @@ export function NarrativeVoiceSelector() {
 
   return (
     <div className="space-y-3">
-      <div>
-        <h3 className="text-sm font-mono font-bold uppercase tracking-wider text-foreground block">
-          {t("voiceHeading")}
-        </h3>
-        <p className="text-xs text-muted-foreground mt-0.5">
-          {t("voiceSubheading")}
-        </p>
-      </div>
+      <h2 id="section-voice" className="text-sm font-mono font-bold uppercase tracking-wider text-foreground">
+        {t("voiceHeading")}
+      </h2>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
         {voiceOptions.map((opt) => {
@@ -91,11 +85,6 @@ export function NarrativeVoiceSelector() {
                   </div>
 
                   <div className="flex items-center gap-1.5">
-                    {opt.badge && (
-                      <span className="text-xs font-mono font-bold uppercase px-1.5 py-0.5 clip-chamfer-xs bg-muted/80 text-muted-foreground border border-border/80">
-                        {opt.badge}
-                      </span>
-                    )}
                     <div
                       className={`h-4 w-4 rounded-xs border flex items-center justify-center transition-colors ${
                         isSelected

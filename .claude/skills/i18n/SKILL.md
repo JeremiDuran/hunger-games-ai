@@ -29,7 +29,7 @@ All routes live under `src/app/[locale]/`. API routes (`src/app/api/`) are exclu
 
 ## 2. Messages
 
-- Top-level namespaces in `en.json`: `common`, `a11y`, `theme`, `landing`, `auth`, `lobby`, `disclaimer`, `setup`, `arena`, `gamehub`, `archives`, `presets`, `profile`, `privacy`. Add keys to the namespace of the feature; create a new namespace only for a new route/feature.
+- Top-level namespaces in `en.json`: `common`, `a11y`, `theme`, `landing`, `auth`, `lobby`, `disclaimer`, `setup`, `arena`, `gamehub`, `archives`, `presets`, `profile`, `privacy`, and `game` for terms shared by the arena and the hub (phases, conditions, outcomes). Add keys to the namespace of the feature; create a new namespace only for a new route/feature.
 - **`en.json` is the source of truth.** Every key added to `en.json` must be added to `es.json` in the same change (translate it; don't leave English in `es.json` unless it's a proper noun).
 - Keys are camelCase and describe meaning, not position: `setup.tributes.addButton`, not `setup.button3`.
 - Use ICU syntax for interpolation, plurals and selects — never string concatenation:

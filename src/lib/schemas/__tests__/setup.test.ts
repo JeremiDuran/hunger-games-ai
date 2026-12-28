@@ -398,7 +398,6 @@ describe("Rules & Protocol Setup Schema (Step 3)", () => {
     const result = rulesSetupSchema.safeParse(DEFAULT_RULES_STATE);
     expect(result.success).toBe(true);
     if (result.success) {
-      expect(result.data.turnGranularity).toBe("event_by_event");
       expect(result.data.pacing).toBe("cinematic");
       expect(result.data.combatLethality).toBe("balanced");
       expect(result.data.sponsorGenerosity).toBe("standard");
@@ -415,7 +414,6 @@ describe("Rules & Protocol Setup Schema (Step 3)", () => {
 
   it("validates custom directives and enums", () => {
     const customRules: RulesSetupState = {
-      turnGranularity: "autoplay",
       pacing: "instant",
       combatLethality: "high_bloodbath",
       sponsorGenerosity: "abundance",
@@ -459,13 +457,13 @@ describe("Rules & Protocol Setup Schema (Step 3)", () => {
     it("parses valid rules draft", () => {
       const parsed = safeParseRulesDraft(DEFAULT_RULES_STATE);
       expect(parsed).not.toBeNull();
-      expect(parsed?.turnGranularity).toBe("event_by_event");
+      expect(parsed?.pacing).toBe("cinematic");
     });
 
     it("returns null for non-object or corrupt rules drafts", () => {
       expect(safeParseRulesDraft(null)).toBeNull();
       expect(safeParseRulesDraft("corrupt")).toBeNull();
-      expect(safeParseRulesDraft({ turnGranularity: "invalid_value" })).toBeNull();
+      expect(safeParseRulesDraft({ pacing: "invalid_value" })).toBeNull();
     });
   });
 });

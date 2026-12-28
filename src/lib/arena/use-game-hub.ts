@@ -9,8 +9,9 @@ import { synthesizeItem } from "@/lib/engine/items/synthesizer";
 import {
   synthesizeNpcBatchFromDescription,
 } from "@/lib/engine/thematics/npc-generator";
-import type { TributeBiometrics, TributeStateDelta } from "@/lib/engine/types";
+import type { PhaseType, TributeBiometrics, TributeStateDelta } from "@/lib/engine/types";
 import { fetchGame } from "./fetch-game";
+import type { PhaseMoment } from "./use-phase-title";
 
 export type GameDbRow = Tables<"games">;
 export type TributeDbRow = Tables<"tributes">;
@@ -40,7 +41,7 @@ export interface EnrichedTribute {
 export interface EnrichedPhase {
   id: string;
   dayNumber: number;
-  phaseType: string;
+  phaseType: PhaseType;
   phaseOrder: number;
   status: string;
   casualtyCount: number;
@@ -53,7 +54,6 @@ export interface LeaderboardEntry {
   rank: number;
   tribute: EnrichedTribute;
   score: number;
-  formattedScore: string;
 }
 
 export interface HistoricalItemMovement {
@@ -62,23 +62,23 @@ export interface HistoricalItemMovement {
   action: "gained" | "lost" | "consumed" | "destroyed";
   tributeName: string;
   district: number;
-  phaseName: string;
+  phase: PhaseMoment;
 }
 
 export interface MuttClashRecord {
-  npcName: string;
-  description?: string;
+  kind: "mutt" | "hazard";
   casualtyCount: number;
   targetTributeNames: string[];
-  phaseName: string;
+  phase: PhaseMoment;
 }
 
 export interface AllianceIntelEntry {
   id: string;
   status: "active" | "dissolved" | "betrayed";
   memberTributes: EnrichedTribute[];
-  formedPhaseName: string;
-  dissolvedPhaseName?: string;
+  /** Null for an alliance made before the game. */
+  formedPhase: PhaseMoment | null;
+  dissolvedPhase: PhaseMoment | null;
   betrayedByTributeName?: string;
 }
 
@@ -179,20 +179,7 @@ export function useGameHub(gameId: string) {
     [game?.status, tributes]
   );
 
-  // 4. Living vs Fallen
-  const livingTributes = useMemo(
-    () => tributes.filter((t) => t.status === "alive"),
-    [tributes]
-  );
-  const fallenTributes = useMemo(
-    () =>
-      tributes
-        .filter((t) => t.status === "dead")
-        .sort((a, b) => (a.placement ?? 99) - (b.placement ?? 99)),
-    [tributes]
-  );
-
-  // 5. Leaderboards
+  // 4. Leaderboards
   const leaderboards = useMemo(() => {
     // 1. Most Lethal (Kills)
     const killsSorted = [...tributes].sort((a, b) => b.killCount - a.killCount);
@@ -200,7 +187,6 @@ export function useGameHub(gameId: string) {
       rank: idx + 1,
       tribute: t,
       score: t.killCount,
-      formattedScore: `${t.killCount} Kills`,
     }));
 
     // 2. Highest Vitality (Survival HP)
@@ -211,7 +197,6 @@ export function useGameHub(gameId: string) {
       rank: idx + 1,
       tribute: t,
       score: t.biometrics.survival,
-      formattedScore: `${t.biometrics.survival}% HP`,
     }));
 
     // 3. Resolute Sanity
@@ -222,7 +207,6 @@ export function useGameHub(gameId: string) {
       rank: idx + 1,
       tribute: t,
       score: t.biometrics.sanity,
-      formattedScore: `${t.biometrics.sanity}%`,
     }));
 
     // 4. Master Scavenger (Items in inventory)
@@ -233,7 +217,6 @@ export function useGameHub(gameId: string) {
       rank: idx + 1,
       tribute: t,
       score: t.inventory.length,
-      formattedScore: `${t.inventory.length} Items`,
     }));
 
     // 5. Combat Veterans (Count encounters in events)
@@ -254,7 +237,6 @@ export function useGameHub(gameId: string) {
         rank: idx + 1,
         tribute: t,
         score: count,
-        formattedScore: `${count} Clashes`,
       };
     });
 
@@ -267,7 +249,7 @@ export function useGameHub(gameId: string) {
     };
   }, [tributes, rawPhases]);
 
-  // 6. Chronological Phase Calendar
+  // 5. Chronological Phase Calendar
   const calendarPhases = useMemo<EnrichedPhase[]>(() => {
     if (!rawPhases || rawPhases.length === 0) return [];
     const latestPhaseId = rawPhases[rawPhases.length - 1].id;
@@ -275,7 +257,8 @@ export function useGameHub(gameId: string) {
     return rawPhases.map((phase) => ({
       id: phase.id,
       dayNumber: phase.day_number,
-      phaseType: phase.phase_type,
+      // The database only accepts these types.
+      phaseType: phase.phase_type as PhaseType,
       phaseOrder: phase.phase_order,
       status: phase.status,
       casualtyCount: phase.fallen_tribute_ids?.length || 0,
@@ -287,7 +270,7 @@ export function useGameHub(gameId: string) {
     }));
   }, [rawPhases, game?.status, gameId]);
 
-  // 7. Arena Items Manifesto
+  // 6. Arena Items Manifesto
   const arenaItems = useMemo(() => {
     // 1. Active tribute loadouts
     const activeLoadouts: Array<{
@@ -306,11 +289,6 @@ export function useGameHub(gameId: string) {
     // 2. Historical item movements extracted from state_delta
     const history: HistoricalItemMovement[] = [];
     for (const p of rawPhases) {
-      const phaseLabel =
-        p.phase_type === "bloodbath"
-          ? "Bloodbath"
-          : `Day ${p.day_number} ${p.phase_type.toUpperCase()}`;
-
       for (const ev of p.game_phase_events || []) {
         const deltaMap = (ev.state_delta || {}) as unknown as Record<string, TributeStateDelta>;
         for (const [tId, delta] of Object.entries(deltaMap)) {
@@ -325,7 +303,7 @@ export function useGameHub(gameId: string) {
               action: "gained",
               tributeName: trib.name,
               district: trib.district,
-              phaseName: phaseLabel,
+              phase: p,
             });
           }
 
@@ -337,7 +315,7 @@ export function useGameHub(gameId: string) {
               action: "lost",
               tributeName: trib.name,
               district: trib.district,
-              phaseName: phaseLabel,
+              phase: p,
             });
           }
 
@@ -349,7 +327,7 @@ export function useGameHub(gameId: string) {
               action: "consumed",
               tributeName: trib.name,
               district: trib.district,
-              phaseName: phaseLabel,
+              phase: p,
             });
           }
 
@@ -361,7 +339,7 @@ export function useGameHub(gameId: string) {
               action: "destroyed",
               tributeName: trib.name,
               district: trib.district,
-              phaseName: phaseLabel,
+              phase: p,
             });
           }
         }
@@ -403,16 +381,11 @@ export function useGameHub(gameId: string) {
     };
   }, [tributes, rawPhases, tributesMap, game]);
 
-  // 8. Mutts & Threats Telemetry
+  // 7. Mutts & Threats Telemetry
   const muttThreats = useMemo(() => {
     const encountered: MuttClashRecord[] = [];
 
     for (const p of rawPhases) {
-      const phaseLabel =
-        p.phase_type === "bloodbath"
-          ? "Bloodbath"
-          : `Day ${p.day_number} ${p.phase_type.toUpperCase()}`;
-
       for (const ev of p.game_phase_events || []) {
         if (ev.event_category === "mutt" || ev.event_category === "hazard") {
           const deltaMap = (ev.state_delta || {}) as unknown as Record<string, TributeStateDelta>;
@@ -427,16 +400,11 @@ export function useGameHub(gameId: string) {
             }
           }
 
-          const npcName =
-            ev.event_category === "mutt"
-              ? "Capitol Bio-Engineered Muttation"
-              : "Arena Environmental Cataclysm";
-
           encountered.push({
-            npcName,
+            kind: ev.event_category,
             casualtyCount: casualties,
             targetTributeNames: victims,
-            phaseName: phaseLabel,
+            phase: p,
           });
         }
       }
@@ -459,41 +427,25 @@ export function useGameHub(gameId: string) {
     };
   }, [rawPhases, tributesMap, game]);
 
-  // 9. Alliances Intel & District Telemetry
+  // 8. Alliances Intel & District Telemetry
   const alliancesIntel = useMemo(() => {
     const entries: AllianceIntelEntry[] = rawAlliances.map((a) => {
       const members = a.tribute_ids
         .map((id) => tributesMap.get(id))
         .filter((t): t is EnrichedTribute => Boolean(t));
 
-      const formedPhase = a.formed_phase_id
-        ? phaseMap.get(a.formed_phase_id)
-        : null;
-      const dissolvedPhase = a.dissolved_phase_id
-        ? phaseMap.get(a.dissolved_phase_id)
-        : null;
+      const formedPhase = (a.formed_phase_id && phaseMap.get(a.formed_phase_id)) || null;
+      const dissolvedPhase = (a.dissolved_phase_id && phaseMap.get(a.dissolved_phase_id)) || null;
       const betrayedBy = a.betrayed_by_tribute_id
         ? tributesMap.get(a.betrayed_by_tribute_id)?.name
-        : undefined;
-
-      const formedPhaseName = formedPhase
-        ? formedPhase.phase_type === "bloodbath"
-          ? "Bloodbath"
-          : `Day ${formedPhase.day_number} ${formedPhase.phase_type.toUpperCase()}`
-        : "Initial Setup";
-
-      const dissolvedPhaseName = dissolvedPhase
-        ? dissolvedPhase.phase_type === "bloodbath"
-          ? "Bloodbath"
-          : `Day ${dissolvedPhase.day_number} ${dissolvedPhase.phase_type.toUpperCase()}`
         : undefined;
 
       return {
         id: a.id,
         status: (a.status as "active" | "dissolved" | "betrayed") || "active",
         memberTributes: members,
-        formedPhaseName,
-        dissolvedPhaseName,
+        formedPhase,
+        dissolvedPhase,
         betrayedByTributeName: betrayedBy,
       };
     });
@@ -539,7 +491,7 @@ export function useGameHub(gameId: string) {
     };
   }, [rawAlliances, tributesMap, phaseMap, tributes]);
 
-  // 10. Smart Navigation Routes
+  // 9. Smart Navigation Routes
   const navigationRoutes = useMemo(() => {
     const isFinished =
       game?.status === "finished";
@@ -571,8 +523,6 @@ export function useGameHub(gameId: string) {
     tributes,
     tributesMap,
     victors,
-    livingTributes,
-    fallenTributes,
     leaderboards,
     calendarPhases,
     arenaItems,

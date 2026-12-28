@@ -1,8 +1,10 @@
 import type { TributeStateDelta } from "@/lib/engine/types";
 import type { Tables } from "@/types/database";
 
+type PhaseEvent = Tables<"game_phase_events">;
+
 type Phase = Pick<Tables<"game_phases">, "id" | "day_number" | "fallen_tribute_ids"> & {
-  game_phase_events?: Pick<Tables<"game_phase_events">, "victim_ids" | "state_delta" | "thematic_context">[];
+  game_phase_events?: Pick<PhaseEvent, "victim_ids" | "state_delta" | "thematic_context">[];
 };
 
 /** What the arena can show: a phase, or everyone who fell before the next morning. */
@@ -17,6 +19,12 @@ export interface FallenTribute<P> {
   killerId: string | null;
   /** The mutt or hazard that killed them. */
   threatName: string | null;
+}
+
+function getKillerId(stateDelta: PhaseEvent["state_delta"], victimId: string): string | null {
+  // Only the engine writes this column.
+  const deltas = stateDelta as unknown as Record<string, TributeStateDelta>;
+  return deltas[victimId]?.killerId ?? null;
 }
 
 /** The step before and after the given one, by position in the list. */
@@ -48,18 +56,43 @@ export function buildArenaSteps<P extends Phase>(phases: P[], isMorningNext: boo
   return steps;
 }
 
+/**
+ * Where the player continues in the events of the latest phase, in their order. Never at an event they have not asked for,
+ * except for the first one. An event whose text was not saved comes first, so that it can be tried again.
+ */
+export function getResumeIndex(events: Pick<PhaseEvent, "narrative_text" | "requested_at">[]) {
+  const lastRequested = events.findLastIndex((event) => event.requested_at !== null);
+  const firstUntold = events.findIndex((event) => !event.narrative_text.trim());
+  return Math.max(0, firstUntold === -1 ? lastRequested : Math.min(firstUntold, lastRequested));
+}
+
+/** Who had died, and how many each tribute had killed, once the given events were over. */
+export function getStandings(events: Pick<PhaseEvent, "victim_ids" | "state_delta">[]) {
+  /** In the order in which they died. */
+  const fallenIds: string[] = [];
+  const killsByTribute = new Map<string, number>();
+
+  for (const { victim_ids: victimIds, state_delta: stateDelta } of events) {
+    for (const victimId of victimIds ?? []) {
+      fallenIds.push(victimId);
+      const killerId = getKillerId(stateDelta, victimId);
+      if (killerId) killsByTribute.set(killerId, (killsByTribute.get(killerId) ?? 0) + 1);
+    }
+  }
+  return { fallenIds, killsByTribute };
+}
+
 /** Everyone who died in the given phases, in order. */
 export function getFallen<P extends Phase>(phases: P[]): FallenTribute<P>[] {
   return phases.flatMap((phase) =>
     phase.fallen_tribute_ids.map((tributeId) => {
       const event = phase.game_phase_events?.find(({ victim_ids }) => victim_ids?.includes(tributeId));
-      // The engine wrote both columns, and nothing else does.
-      const deltas = event?.state_delta as unknown as Record<string, TributeStateDelta> | undefined;
+      // Only the engine writes this column.
       const context = event?.thematic_context as { npcName?: string; hazardName?: string } | null | undefined;
       return {
         tributeId,
         phase,
-        killerId: deltas?.[tributeId]?.killerId ?? null,
+        killerId: event ? getKillerId(event.state_delta, tributeId) : null,
         threatName: context?.npcName ?? context?.hazardName ?? null,
       };
     })

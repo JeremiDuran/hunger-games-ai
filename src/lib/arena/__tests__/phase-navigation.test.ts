@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildArenaSteps, getAdjacentSteps, getFallen } from "../phase-navigation";
+import { buildArenaSteps, getAdjacentSteps, getFallen, getResumeIndex, getStandings } from "../phase-navigation";
 
 const phase = (id: string, dayNumber: number, fallenIds: string[] = []) => ({
   id,
@@ -76,5 +76,43 @@ describe("getFallen", () => {
       { tributeId: "t2", phase: night, killerId: null, threatName: "Lava Hound" },
       { tributeId: "t3", phase: night, killerId: null, threatName: "Ash storm" },
     ]);
+  });
+});
+
+describe("getResumeIndex", () => {
+  const event = (state: "told" | "asked" | "waiting") => ({
+    narrative_text: state === "told" ? "Rue climbs." : "",
+    requested_at: state === "waiting" ? null : "2026-12-28T12:00:00Z",
+  });
+
+  it.each([
+    ["starts a new phase at its first event", ["waiting", "waiting"], 0],
+    ["stays at the last told event until the player asks for the next one", ["told", "told", "waiting"], 1],
+    ["returns to an event that was still being written", ["told", "asked", "waiting"], 1],
+    ["returns to the first event whose text was not saved", ["told", "asked", "told", "waiting"], 1],
+    ["ends at the last event of a phase that is told", ["told", "told"], 1],
+    ["has nothing to continue in an empty phase", [], 0],
+  ] as const)("%s", (_label, states, index) => {
+    expect(getResumeIndex(states.map(event))).toBe(index);
+  });
+});
+
+describe("getStandings", () => {
+  const events = [
+    { victim_ids: null, state_delta: {} },
+    { victim_ids: ["t1"], state_delta: { t1: { killerId: "t9" } } },
+    { victim_ids: ["t2", "t3"], state_delta: { t2: { killerId: "t9" }, t3: { killerId: "t2" } } },
+    { victim_ids: ["t4"], state_delta: { t4: {} } },
+  ];
+
+  it("counts deaths and kills over all events", () => {
+    expect(getStandings(events)).toEqual({
+      fallenIds: ["t1", "t2", "t3", "t4"],
+      killsByTribute: new Map([["t9", 2], ["t2", 1]]),
+    });
+  });
+
+  it("knows nothing about events that are left out", () => {
+    expect(getStandings(events.slice(0, 2))).toEqual({ fallenIds: ["t1"], killsByTribute: new Map([["t9", 1]]) });
   });
 });

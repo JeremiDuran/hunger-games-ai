@@ -7,21 +7,18 @@ import {
   User,
   Swords,
   Skull,
-  Heart,
   Shield,
-  Gift,
-  Compass,
   Radio,
-  Flame,
   FileCode2,
   BookOpen,
   Volume2,
 } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { TributePortrait } from "@/components/tributes/TributePortrait";
 import { Tables } from "@/types/database";
 import { GamePacing } from "@/types/setup";
 import type { EventNarrativeState } from "@/lib/arena/use-live-arena";
+import type { EventCategory, OutcomeType } from "@/lib/engine/types";
 import { getWaitingFlavorText } from "@/lib/narrative/waiting-flavor";
 
 if (typeof window !== "undefined") {
@@ -42,6 +39,8 @@ export interface ArenaEventCardProps {
   pauseNotice: React.ReactNode;
 }
 
+export const getEventElementId = (eventId: string) => `event-${eventId}`;
+
 export function ArenaEventCard({
   event,
   tributesMap,
@@ -51,6 +50,8 @@ export function ArenaEventCard({
   pauseNotice,
 }: ArenaEventCardProps) {
   const t = useTranslations("arena");
+  const tGame = useTranslations("game");
+  const format = useFormatter();
   const cardRef = useRef<HTMLDivElement>(null);
   const leftAvatarRef = useRef<HTMLDivElement>(null);
   const rightAvatarRef = useRef<HTMLDivElement>(null);
@@ -68,9 +69,11 @@ export function ArenaEventCard({
     event.outcome_type === "death" ||
     (event.victim_ids && event.victim_ids.length > 0 && event.killer_ids && event.killer_ids.length > 0);
 
-  const victimNames = (event.victim_ids || [])
-    .map((id) => tributesMap.get(id)?.name || "Unknown Tribute")
-    .join(", ");
+  const victimNames = (event.victim_ids ?? []).flatMap((id) => tributesMap.get(id)?.name ?? []);
+
+  // The database only accepts these values.
+  const categoryLabel = tGame(`category.${event.event_category as EventCategory}`);
+  const outcomeType = event.outcome_type as OutcomeType;
 
   // Waiting flavor text when waiting for LLM response
   const waitingText = getWaitingFlavorText({
@@ -174,9 +177,10 @@ export function ArenaEventCard({
   return (
     <article
       ref={cardRef}
+      id={getEventElementId(event.id)}
       role="region"
-      aria-label={`Event #${event.event_order}: ${event.event_category}`}
-      className={`w-full relative p-5 sm:p-6 clip-chamfer-md bg-card/90 backdrop-blur-md border transition-all duration-300 shadow-lg ${
+      aria-label={t("eventLabel", { number: event.event_order, category: categoryLabel })}
+      className={`w-full relative scroll-mt-20 sm:scroll-mt-28 p-4 sm:p-6 clip-chamfer-md bg-card/90 backdrop-blur-md border transition-all duration-300 shadow-lg ${
         isFatal
           ? "border-red-600/80 shadow-[0_0_30px_rgba(220,38,38,0.25)]"
           : isCurrentEvent
@@ -185,27 +189,27 @@ export function ArenaEventCard({
       }`}
     >
       {/* Top Event Meta Bar & Telemetry Toggle */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-border/60">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 sm:pb-3 mb-3 sm:mb-4 border-b border-border/60">
         <div className="flex items-center gap-2">
           <span
             className={`px-2.5 py-0.5 clip-chamfer-xs text-xs font-mono font-bold uppercase tracking-wider border ${getCategoryColor(
               event.event_category
             )}`}
           >
-            {event.event_category}
+            {categoryLabel}
           </span>
           <span className="text-xs font-mono text-muted-foreground">
             #{event.event_order}
           </span>
-          {event.outcome_type && (
+          {outcomeType !== "idle" && (
             <span className="text-xs font-mono text-muted-foreground uppercase px-1.5 py-0.5 bg-muted/50 clip-chamfer-xs border border-border">
-              {event.outcome_type}
+              {tGame(`outcome.${outcomeType}`)}
             </span>
           )}
         </div>
 
-        {/* View Mode Toggle: Narrative vs Raw JSONB */}
-        <div className="flex items-center gap-1 bg-background/80 p-0.5 clip-chamfer-xs border border-border/70">
+        {/* View Mode Toggle: Narrative vs Raw JSONB. Not worth a second row on a phone. */}
+        <div className="hidden sm:flex items-center gap-1 bg-background/80 p-0.5 clip-chamfer-xs border border-border/70">
           <button
             type="button"
             onClick={() => setViewMode("narrative")}
@@ -236,9 +240,9 @@ export function ArenaEventCard({
       </div>
 
       {/* 1. TRIBUTES ON TOP (Wireframe & User Spec) */}
-      <div className="w-full flex items-center justify-center gap-4 sm:gap-8 my-4 py-2">
+      <div className="w-full flex items-center justify-center gap-4 sm:gap-8 sm:my-4 sm:py-2">
         {participants.length === 1 && (
-          <div className="flex flex-col items-center text-center space-y-2">
+          <div className="min-w-0 flex flex-col items-center text-center space-y-2">
             <div className="relative w-20 h-24 sm:w-24 sm:h-28 clip-chamfer-sm bg-background/80 border-2 border-border/80 overflow-hidden shadow-md flex items-center justify-center">
               <TributePortrait
                 src={participants[0].avatar_url}
@@ -248,11 +252,11 @@ export function ArenaEventCard({
                 fallback={<User className="h-10 w-10 text-muted-foreground/60" />}
               />
             </div>
-            <div>
+            <div className="max-w-full">
               <span className="inline-block px-2 py-0.5 clip-chamfer-xs bg-muted/60 text-muted-foreground font-mono text-xs uppercase font-bold border border-border">
-                District {participants[0].district}
+                {tGame("district", { district: participants[0].district })}
               </span>
-              <h3 className="text-sm sm:text-base font-serif font-bold text-foreground mt-0.5">
+              <h3 className="text-sm sm:text-base font-serif font-bold text-foreground break-words mt-0.5">
                 {participants[0].name}
               </h3>
             </div>
@@ -260,9 +264,9 @@ export function ArenaEventCard({
         )}
 
         {participants.length === 2 && (
-          <div className="flex items-center justify-center gap-4 sm:gap-8 w-full max-w-md">
+          <div className="flex items-start justify-center gap-4 sm:gap-8 w-full max-w-xl">
             {/* Tribute 1 (Left) */}
-            <div ref={leftAvatarRef} className="flex-1 flex flex-col items-center text-center space-y-1.5">
+            <div ref={leftAvatarRef} className="flex-1 min-w-0 flex flex-col items-center text-center space-y-1.5">
               <div
                 className={`relative w-18 h-22 sm:w-22 sm:h-26 clip-chamfer-sm bg-background/80 border-2 overflow-hidden shadow-md flex items-center justify-center transition-all ${
                   event.victim_ids?.includes(participants[0].id)
@@ -292,9 +296,9 @@ export function ArenaEventCard({
                 )}
               </div>
               <span className="inline-block px-1.5 py-0.5 clip-chamfer-xs bg-muted/60 text-muted-foreground font-mono text-xs uppercase font-bold border border-border">
-                District {participants[0].district}
+                {tGame("district", { district: participants[0].district })}
               </span>
-              <h3 className="text-xs sm:text-sm font-serif font-bold text-foreground truncate max-w-30">
+              <h3 className="text-xs sm:text-sm font-serif font-bold text-foreground break-words max-w-full">
                 {participants[0].name}
               </h3>
             </div>
@@ -302,7 +306,7 @@ export function ArenaEventCard({
             {/* Encounter Center Icon (Clash / Alliance / Hazard) */}
             <div
               ref={versusIconRef}
-              className="shrink-0 flex flex-col items-center justify-center"
+              className="shrink-0 h-22 sm:h-26 flex flex-col items-center justify-center"
             >
               <div
                 className={`h-9 w-9 sm:h-10 sm:w-10 rounded-full flex items-center justify-center border shadow-md ${
@@ -321,13 +325,15 @@ export function ArenaEventCard({
                   <Radio className="h-4 w-4 sm:h-5 sm:w-5" />
                 )}
               </div>
-              <span className="text-xs font-mono font-bold uppercase tracking-wider text-muted-foreground mt-1">
-                {event.event_category === "combat" ? "VS" : "WITH"}
-              </span>
+              {event.event_category === "combat" && (
+                <span className="text-xs font-mono font-bold uppercase tracking-wider text-muted-foreground mt-1">
+                  {t("versus")}
+                </span>
+              )}
             </div>
 
             {/* Tribute 2 (Right) */}
-            <div ref={rightAvatarRef} className="flex-1 flex flex-col items-center text-center space-y-1.5">
+            <div ref={rightAvatarRef} className="flex-1 min-w-0 flex flex-col items-center text-center space-y-1.5">
               <div
                 className={`relative w-18 h-22 sm:w-22 sm:h-26 clip-chamfer-sm bg-background/80 border-2 overflow-hidden shadow-md flex items-center justify-center transition-all ${
                   event.victim_ids?.includes(participants[1].id)
@@ -357,9 +363,9 @@ export function ArenaEventCard({
                 )}
               </div>
               <span className="inline-block px-1.5 py-0.5 clip-chamfer-xs bg-muted/60 text-muted-foreground font-mono text-xs uppercase font-bold border border-border">
-                District {participants[1].district}
+                {tGame("district", { district: participants[1].district })}
               </span>
-              <h3 className="text-xs sm:text-sm font-serif font-bold text-foreground truncate max-w-30">
+              <h3 className="text-xs sm:text-sm font-serif font-bold text-foreground break-words max-w-full">
                 {participants[1].name}
               </h3>
             </div>
@@ -367,9 +373,9 @@ export function ArenaEventCard({
         )}
 
         {participants.length > 2 && (
-          <div className="flex flex-wrap items-center justify-center gap-3 max-w-xl">
+          <div className="flex flex-wrap items-start justify-center gap-3 max-w-xl">
             {participants.map((tribute) => (
-              <div key={tribute.id} className="flex flex-col items-center text-center space-y-1">
+              <div key={tribute.id} className="w-24 sm:w-28 flex flex-col items-center text-center space-y-1">
                 <div
                   className={`relative w-14 h-18 sm:w-16 sm:h-20 clip-chamfer-xs bg-background/80 border overflow-hidden shadow-xs flex items-center justify-center ${
                     event.victim_ids?.includes(tribute.id)
@@ -401,7 +407,7 @@ export function ArenaEventCard({
                 <span className="text-xs font-mono uppercase text-muted-foreground font-bold">
                   D{tribute.district}
                 </span>
-                <span className="text-xs font-serif font-bold text-foreground max-w-20 truncate">
+                <span className="text-xs font-serif font-bold text-foreground max-w-full break-words">
                   {tribute.name}
                 </span>
               </div>
@@ -411,21 +417,11 @@ export function ArenaEventCard({
       </div>
 
       {/* 2. LETHAL EVENT CANNON BANNER */}
-      {isFatal && (
-        <div className="my-3 p-3 clip-chamfer-xs bg-red-950/40 border-2 border-red-600/80 text-red-200 flex items-center justify-between gap-3 shadow-[0_0_20px_rgba(220,38,38,0.3)] animate-pulse">
-          <div className="flex items-center gap-2">
-            <Volume2 className="h-5 w-5 text-red-400 shrink-0" />
-            <div>
-              <strong className="block text-xs font-mono font-bold tracking-wider uppercase text-red-300">
-                {t("cannonAlert.title")}
-              </strong>
-              <p className="text-xs font-sans text-red-200/90">
-                {t("cannonAlert.victim", { name: victimNames || "Tribute", count: event.victim_ids?.length ?? 1 })}
-              </p>
-            </div>
-          </div>
-          <span className="text-sm">💀</span>
-        </div>
+      {victimNames.length > 0 && (
+        <p className="my-3 px-3 py-2 sm:p-3 clip-chamfer-xs bg-red-950/40 border-2 border-red-600/80 text-red-200 flex items-center gap-2 text-xs sm:text-sm font-mono font-bold shadow-[0_0_20px_rgba(220,38,38,0.3)]">
+          <Volume2 className="h-5 w-5 text-red-400 shrink-0" aria-hidden="true" />
+          {t("cannon", { names: format.list(victimNames) })}
+        </p>
       )}
 
       {/* 3. NARRATIVE TEXT OR TECHNICAL JSONB */}
@@ -484,12 +480,12 @@ export function ArenaEventCard({
             </pre>
           </div>
         ) : (
-          /* WAITING STATE: NO GENERIC SPINNER! SHOW FLAVORFUL SURVEILLANCE TEXT */
+          /* Waiting for the story: a line that fits the event instead of a spinner */
           <div className="space-y-2 py-2">
             <div className="flex items-center gap-2 text-primary/80">
               <Radio className="h-4 w-4 animate-pulse" />
               <span className="text-xs font-mono font-bold uppercase tracking-wider text-primary">
-                {t("surveillanceLock")}
+                {t("writingStory")}
               </span>
             </div>
             <p className="text-xs sm:text-sm font-sans italic text-muted-foreground/90 leading-relaxed border-l-2 border-primary/40 pl-3">
