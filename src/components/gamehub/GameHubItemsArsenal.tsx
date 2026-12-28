@@ -152,7 +152,7 @@ export function GameHubItemsArsenal({ arenaItems }: GameHubItemsArsenalProps) {
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
                     <span
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 clip-chamfer-xs border text-[9px] font-mono font-bold uppercase ${getItemTierBadge(
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 clip-chamfer-xs border text-xs font-mono font-bold uppercase ${getItemTierBadge(
                         tier
                       )}`}
                     >
@@ -160,7 +160,7 @@ export function GameHubItemsArsenal({ arenaItems }: GameHubItemsArsenalProps) {
                       <span>{tier}</span>
                     </span>
 
-                    <span className="text-[10px] font-mono text-primary font-bold">
+                    <span className="text-xs font-mono text-primary font-bold">
                       {t("districtLabel", { district: entry.heldBy.district })}
                     </span>
                   </div>
@@ -170,9 +170,9 @@ export function GameHubItemsArsenal({ arenaItems }: GameHubItemsArsenalProps) {
                   </h3>
                 </div>
 
-                <div className="pt-2 border-t border-border/60 flex items-center justify-between text-[11px] font-mono text-muted-foreground">
+                <div className="pt-2 border-t border-border/60 flex items-center justify-between text-xs font-mono text-muted-foreground">
                   <span>{t("heldBy", { name: entry.heldBy.name })}</span>
-                  <span className="text-emerald-400 font-bold uppercase text-[10px]">
+                  <span className="text-emerald-400 font-bold uppercase text-xs">
                     IN HAND
                   </span>
                 </div>
@@ -209,7 +209,7 @@ export function GameHubItemsArsenal({ arenaItems }: GameHubItemsArsenalProps) {
                   </td>
                   <td className="py-2.5 px-4">
                     <span
-                      className={`px-2 py-0.5 clip-chamfer-xs text-[9px] font-bold uppercase border ${getActionColor(
+                      className={`px-2 py-0.5 clip-chamfer-xs text-xs font-bold uppercase border ${getActionColor(
                         h.action
                       )}`}
                     >
@@ -248,7 +248,7 @@ export function GameHubItemsArsenal({ arenaItems }: GameHubItemsArsenalProps) {
             >
               <div className="flex items-center justify-between">
                 <span
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 clip-chamfer-xs border text-[9px] font-mono font-bold uppercase ${getItemTierBadge(
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 clip-chamfer-xs border text-xs font-mono font-bold uppercase ${getItemTierBadge(
                     item.tier
                   )}`}
                 >
@@ -256,7 +256,7 @@ export function GameHubItemsArsenal({ arenaItems }: GameHubItemsArsenalProps) {
                   <span>{item.tier}</span>
                 </span>
 
-                <span className="text-[9px] font-mono uppercase text-muted-foreground">
+                <span className="text-xs font-mono uppercase text-muted-foreground">
                   {item.category}
                 </span>
               </div>

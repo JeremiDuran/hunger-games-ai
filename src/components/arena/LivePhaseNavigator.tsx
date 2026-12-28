@@ -43,7 +43,7 @@ export function LivePhaseNavigator({
       aria-label={t("ariaLabel")}
       className="w-full md:w-20 shrink-0 md:sticky md:top-24 max-h-[calc(100vh-8rem)] flex md:flex-col items-center gap-2 overflow-x-auto md:overflow-y-auto p-2 bg-card/60 backdrop-blur-xs border border-border/70 clip-chamfer-sm"
     >
-      <div className="hidden md:block text-[9px] font-mono font-bold uppercase text-muted-foreground/70 tracking-widest text-center mb-1">
+      <div className="hidden md:block text-xs font-mono font-bold uppercase text-muted-foreground/70 tracking-widest text-center mb-1">
         {t("title")}
       </div>
 
@@ -58,7 +58,7 @@ export function LivePhaseNavigator({
                 onClick={() => onSelectStep(step.id)}
                 aria-current={isSelected ? "page" : undefined}
                 aria-label={t("fallenAfterNight", { day: step.phase.day_number })}
-                className={`shrink-0 w-14 h-11 md:w-full clip-chamfer-xs border border-dashed font-mono font-bold text-[10px] uppercase flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
+                className={`shrink-0 w-14 h-11 md:w-full clip-chamfer-xs border border-dashed font-mono font-bold text-xs uppercase flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
                   isSelected
                     ? "bg-foreground text-background border-foreground"
                     : "bg-transparent text-muted-foreground border-border hover:text-foreground hover:border-foreground/50"
@@ -95,7 +95,7 @@ export function LivePhaseNavigator({
               {hasCasualties && (
                 <span
                   title={t("casualties", { count: phase.fallen_tribute_ids?.length ?? 0 })}
-                  className={`absolute top-1 right-1 flex items-center gap-0.5 text-[10px] ${
+                  className={`absolute top-1 right-1 flex items-center gap-0.5 text-xs ${
                     isSelected ? "text-red-950 font-black" : "text-red-500"
                   }`}
                 >
@@ -105,7 +105,7 @@ export function LivePhaseNavigator({
 
               {/* Live Active Phase Indicator */}
               {isLive && (
-                <span className="inline-flex items-center gap-1 text-[8px] font-bold tracking-tighter uppercase mt-0.5">
+                <span className="inline-flex items-center gap-1 text-xs font-bold tracking-tighter uppercase mt-0.5">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-ping" />
                   <span className={isSelected ? "text-black font-black" : "text-emerald-400"}>
                     {t("live")}

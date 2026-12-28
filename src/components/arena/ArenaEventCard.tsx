@@ -185,10 +185,10 @@ export function ArenaEventCard({
       }`}
     >
       {/* Top Event Meta Bar & Telemetry Toggle */}
-      <div className="flex items-center justify-between pb-3 mb-4 border-b border-border/60">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-border/60">
         <div className="flex items-center gap-2">
           <span
-            className={`px-2.5 py-0.5 clip-chamfer-xs text-[11px] font-mono font-bold uppercase tracking-wider border ${getCategoryColor(
+            className={`px-2.5 py-0.5 clip-chamfer-xs text-xs font-mono font-bold uppercase tracking-wider border ${getCategoryColor(
               event.event_category
             )}`}
           >
@@ -198,7 +198,7 @@ export function ArenaEventCard({
             #{event.event_order}
           </span>
           {event.outcome_type && (
-            <span className="text-[10px] font-mono text-muted-foreground uppercase px-1.5 py-0.5 bg-muted/50 clip-chamfer-xs border border-border">
+            <span className="text-xs font-mono text-muted-foreground uppercase px-1.5 py-0.5 bg-muted/50 clip-chamfer-xs border border-border">
               {event.outcome_type}
             </span>
           )}
@@ -210,7 +210,7 @@ export function ArenaEventCard({
             type="button"
             onClick={() => setViewMode("narrative")}
             aria-pressed={viewMode === "narrative"}
-            className={`px-2 py-1 clip-chamfer-xs text-[10px] font-mono font-bold uppercase transition-colors flex items-center gap-1 cursor-pointer ${
+            className={`px-2 py-1 clip-chamfer-xs text-xs font-mono font-bold uppercase transition-colors flex items-center gap-1 cursor-pointer ${
               viewMode === "narrative"
                 ? "bg-primary text-primary-foreground"
                 : "text-muted-foreground hover:text-foreground"
@@ -223,7 +223,7 @@ export function ArenaEventCard({
             type="button"
             onClick={() => setViewMode("jsonb")}
             aria-pressed={viewMode === "jsonb"}
-            className={`px-2 py-1 clip-chamfer-xs text-[10px] font-mono font-bold uppercase transition-colors flex items-center gap-1 cursor-pointer ${
+            className={`px-2 py-1 clip-chamfer-xs text-xs font-mono font-bold uppercase transition-colors flex items-center gap-1 cursor-pointer ${
               viewMode === "jsonb"
                 ? "bg-primary text-primary-foreground"
                 : "text-muted-foreground hover:text-foreground"
@@ -249,7 +249,7 @@ export function ArenaEventCard({
               />
             </div>
             <div>
-              <span className="inline-block px-2 py-0.5 clip-chamfer-xs bg-muted/60 text-muted-foreground font-mono text-[10px] uppercase font-bold border border-border">
+              <span className="inline-block px-2 py-0.5 clip-chamfer-xs bg-muted/60 text-muted-foreground font-mono text-xs uppercase font-bold border border-border">
                 District {participants[0].district}
               </span>
               <h3 className="text-sm sm:text-base font-serif font-bold text-foreground mt-0.5">
@@ -280,21 +280,21 @@ export function ArenaEventCard({
                   fallback={<User className="h-9 w-9 text-muted-foreground/60" />}
                 />
                 {event.killer_ids?.includes(participants[0].id) && (
-                  <div className="absolute top-1 right-1 bg-yellow-500 text-black text-[9px] font-mono font-bold px-1 rounded">
+                  <div className="absolute top-1 right-1 bg-yellow-500 text-black text-xs font-mono font-bold px-1 rounded">
                     {t("badges.killer")}
                   </div>
                 )}
                 {event.victim_ids?.includes(participants[0].id) && (
-                  <div className="absolute top-1 right-1 bg-red-600 text-white text-[9px] font-mono font-bold px-1 rounded flex items-center gap-0.5">
+                  <div className="absolute top-1 right-1 bg-red-600 text-white text-xs font-mono font-bold px-1 rounded flex items-center gap-0.5">
                     <Skull className="h-2.5 w-2.5" />
                     {t("badges.fallen")}
                   </div>
                 )}
               </div>
-              <span className="inline-block px-1.5 py-0.5 clip-chamfer-xs bg-muted/60 text-muted-foreground font-mono text-[9px] uppercase font-bold border border-border">
+              <span className="inline-block px-1.5 py-0.5 clip-chamfer-xs bg-muted/60 text-muted-foreground font-mono text-xs uppercase font-bold border border-border">
                 District {participants[0].district}
               </span>
-              <h3 className="text-xs sm:text-sm font-serif font-bold text-foreground truncate max-w-[120px]">
+              <h3 className="text-xs sm:text-sm font-serif font-bold text-foreground truncate max-w-30">
                 {participants[0].name}
               </h3>
             </div>
@@ -321,7 +321,7 @@ export function ArenaEventCard({
                   <Radio className="h-4 w-4 sm:h-5 sm:w-5" />
                 )}
               </div>
-              <span className="text-[9px] font-mono font-bold uppercase tracking-wider text-muted-foreground mt-1">
+              <span className="text-xs font-mono font-bold uppercase tracking-wider text-muted-foreground mt-1">
                 {event.event_category === "combat" ? "VS" : "WITH"}
               </span>
             </div>
@@ -345,21 +345,21 @@ export function ArenaEventCard({
                   fallback={<User className="h-9 w-9 text-muted-foreground/60" />}
                 />
                 {event.killer_ids?.includes(participants[1].id) && (
-                  <div className="absolute top-1 right-1 bg-yellow-500 text-black text-[9px] font-mono font-bold px-1 rounded">
+                  <div className="absolute top-1 right-1 bg-yellow-500 text-black text-xs font-mono font-bold px-1 rounded">
                     {t("badges.killer")}
                   </div>
                 )}
                 {event.victim_ids?.includes(participants[1].id) && (
-                  <div className="absolute top-1 right-1 bg-red-600 text-white text-[9px] font-mono font-bold px-1 rounded flex items-center gap-0.5">
+                  <div className="absolute top-1 right-1 bg-red-600 text-white text-xs font-mono font-bold px-1 rounded flex items-center gap-0.5">
                     <Skull className="h-2.5 w-2.5" />
                     {t("badges.fallen")}
                   </div>
                 )}
               </div>
-              <span className="inline-block px-1.5 py-0.5 clip-chamfer-xs bg-muted/60 text-muted-foreground font-mono text-[9px] uppercase font-bold border border-border">
+              <span className="inline-block px-1.5 py-0.5 clip-chamfer-xs bg-muted/60 text-muted-foreground font-mono text-xs uppercase font-bold border border-border">
                 District {participants[1].district}
               </span>
-              <h3 className="text-xs sm:text-sm font-serif font-bold text-foreground truncate max-w-[120px]">
+              <h3 className="text-xs sm:text-sm font-serif font-bold text-foreground truncate max-w-30">
                 {participants[1].name}
               </h3>
             </div>
@@ -387,21 +387,21 @@ export function ArenaEventCard({
                     fallback={<User className="h-7 w-7 text-muted-foreground/60" />}
                   />
                   {event.killer_ids?.includes(tribute.id) && (
-                    <div className="absolute top-0.5 right-0.5 bg-yellow-500 text-black text-[8px] font-mono font-bold px-1 rounded">
+                    <div className="absolute top-0.5 right-0.5 bg-yellow-500 text-black text-xs font-mono font-bold px-0.5 rounded">
                       {t("badges.killer")}
                     </div>
                   )}
                   {event.victim_ids?.includes(tribute.id) && (
-                    <div className="absolute bottom-0.5 inset-x-0.5 bg-red-600 text-white text-[8px] font-mono font-bold rounded flex items-center justify-center gap-0.5">
+                    <div className="absolute bottom-0.5 inset-x-0.5 bg-red-600 text-white text-xs font-mono font-bold rounded flex items-center justify-center gap-0.5">
                       <Skull className="h-2 w-2" />
                       {t("badges.fallen")}
                     </div>
                   )}
                 </div>
-                <span className="text-[8px] font-mono uppercase text-muted-foreground font-bold">
+                <span className="text-xs font-mono uppercase text-muted-foreground font-bold">
                   D{tribute.district}
                 </span>
-                <span className="text-[11px] font-serif font-bold text-foreground max-w-[80px] truncate">
+                <span className="text-xs font-serif font-bold text-foreground max-w-20 truncate">
                   {tribute.name}
                 </span>
               </div>
@@ -419,7 +419,7 @@ export function ArenaEventCard({
               <strong className="block text-xs font-mono font-bold tracking-wider uppercase text-red-300">
                 {t("cannonAlert.title")}
               </strong>
-              <p className="text-[11px] font-sans text-red-200/90">
+              <p className="text-xs font-sans text-red-200/90">
                 {t("cannonAlert.victim", { name: victimNames || "Tribute", count: event.victim_ids?.length ?? 1 })}
               </p>
             </div>
@@ -429,15 +429,15 @@ export function ArenaEventCard({
       )}
 
       {/* 3. NARRATIVE TEXT OR TECHNICAL JSONB */}
-      <div className="mt-4 pt-3 border-t border-border/50 min-h-[70px] flex flex-col justify-center">
+      <div className="mt-4 pt-3 border-t border-border/50 min-h-17.5 flex flex-col justify-center">
         {viewMode === "jsonb" ? (
           /* Technical Fallback / Direct JSONB Print */
           <div className="space-y-1">
-            <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground font-bold flex items-center gap-1">
+            <span className="text-xs font-mono uppercase tracking-wider text-muted-foreground font-bold flex items-center gap-1">
               <FileCode2 className="h-3 w-3" />
               <span>{t("rawStateDeltaHeading")}</span>
             </span>
-            <pre className="p-3 clip-chamfer-xs bg-background/95 border border-border/70 text-primary font-mono text-[11px] leading-relaxed overflow-x-auto select-all max-h-60">
+            <pre className="p-3 clip-chamfer-xs bg-background/95 border border-border/70 text-primary font-mono text-xs leading-relaxed overflow-x-auto select-all max-h-60">
               {JSON.stringify(
                 {
                   event_id: event.id,
@@ -479,7 +479,7 @@ export function ArenaEventCard({
             <div className="p-2 clip-chamfer-xs bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-mono flex items-center justify-between">
               <span>{t("narrativeFallbackNotice")}</span>
             </div>
-            <pre className="p-3 clip-chamfer-xs bg-background/90 border border-border/70 text-muted-foreground font-mono text-[11px] leading-relaxed overflow-x-auto">
+            <pre className="p-3 clip-chamfer-xs bg-background/90 border border-border/70 text-muted-foreground font-mono text-xs leading-relaxed overflow-x-auto">
               {JSON.stringify(event.state_delta, null, 2)}
             </pre>
           </div>

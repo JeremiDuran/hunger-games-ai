@@ -158,7 +158,7 @@ export function ThemeSidePanel() {
                   type="button"
                   title={t(`languages.${lang}` as never)}
                   onClick={() => handleLanguageChange(lang)}
-                  className={`h-7 w-7 flex items-center justify-center clip-chamfer-xs text-[10px] font-mono uppercase font-bold transition-all duration-150 cursor-pointer ${
+                  className={`h-7 w-7 flex items-center justify-center clip-chamfer-xs text-xs font-mono uppercase font-bold transition-all duration-150 cursor-pointer ${
                     currentLocale === lang
                       ? "bg-primary text-primary-foreground shadow-sm"
                       : "text-muted-foreground hover:text-foreground hover:bg-muted/80"
@@ -271,7 +271,7 @@ export function ThemeSidePanel() {
           <div className="flex-1 overflow-y-auto p-4 space-y-6">
             {/* Language Selector */}
             <section className="space-y-2.5">
-              <span className="text-[11px] font-mono font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
+              <span className="text-xs font-mono font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
                 <Globe className="h-3.5 w-3.5 text-primary" />
                 <span>{t("language")}</span>
               </span>
@@ -298,7 +298,7 @@ export function ThemeSidePanel() {
 
             {/* Mode Selector */}
             <section className="space-y-2.5">
-              <span className="text-[11px] font-mono font-bold uppercase tracking-widest text-muted-foreground block">
+              <span className="text-xs font-mono font-bold uppercase tracking-widest text-muted-foreground block">
                 {t("colorMode")}
               </span>
               <div className="grid grid-cols-3 gap-1.5 p-1 clip-chamfer-xs bg-muted/60 border border-border">
@@ -323,7 +323,7 @@ export function ThemeSidePanel() {
                       }`}
                     >
                       <Icon className="h-3.5 w-3.5" />
-                      <span className="text-[10px]">
+                      <span className="text-xs">
                         {t(mode.labelKey as never)}
                       </span>
                     </button>
@@ -334,7 +334,7 @@ export function ThemeSidePanel() {
 
             {/* Visual Theme Selector */}
             <section className="space-y-2.5">
-              <span className="text-[11px] font-mono font-bold uppercase tracking-widest text-muted-foreground block">
+              <span className="text-xs font-mono font-bold uppercase tracking-widest text-muted-foreground block">
                 {t("visualTheme")}
               </span>
               <div className="space-y-2">
@@ -386,7 +386,7 @@ export function ThemeSidePanel() {
 
           {/* Panel Footer */}
           <div className="p-3 border-t border-border bg-muted/30 text-center">
-            <p className="text-[10px] font-mono text-muted-foreground">
+            <p className="text-xs font-mono text-muted-foreground">
               {t("current", {
                 theme: translatedPaletteName(
                   activePalette.id,

@@ -37,7 +37,7 @@ export function ArenaPresetSelector() {
           >
             {t("presetDropdownLabel")}
           </label>
-          <span className="text-[11px] text-muted-foreground font-light">
+          <span className="text-xs text-muted-foreground font-light">
             {t("presetDropdownHelp")}
           </span>
         </div>
@@ -77,7 +77,7 @@ export function ArenaPresetSelector() {
         </div>
 
         {/* Dynamic Status Tag */}
-        <div className="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 clip-chamfer-xs bg-muted/60 border border-border text-[10px] font-mono font-bold uppercase tracking-wider text-muted-foreground shrink-0">
+        <div className="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 clip-chamfer-xs bg-muted/60 border border-border text-xs font-mono font-bold uppercase tracking-wider text-muted-foreground shrink-0">
           {activePreset ? (
             <>
               <BookOpen className="h-3 w-3 text-primary" />

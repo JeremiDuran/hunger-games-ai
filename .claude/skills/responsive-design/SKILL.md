@@ -63,6 +63,7 @@ Always include a `rem` component in `clamp()` so text still scales with browser 
 ## 5. Spacing & units
 
 - Stay on the spacing scale (`p-3`, `gap-4`). Arbitrary values (`p-[13px]`) need a comment.
+- Size text and boxes in `rem` classes, never in pixels (`text-[10px]`, `max-w-[120px]`): `globals.css` grows the root font size on large screens, about 18px at 1080p and 22px at 1440p, and pixel sizes stay behind. `text-xs` is the smallest text.
 - Use `dvh`/`svh` (`min-h-dvh`) instead of `h-screen` for full-height mobile views.
 
 ## 6. Safe areas (iOS / PWA)
@@ -77,7 +78,7 @@ Requires `viewport-fit=cover` in the root layout's `viewport` export.
 
 ## 7. Checklist
 
-- [ ] Checked at 375px, 768px, 1280px — no horizontal scroll
+- [ ] Checked at 375px, 768px, 1280px, 1920px, 2560px — no horizontal scroll
 - [ ] Reusable components use container queries, pages use breakpoints
 - [ ] Touch targets ≥ 44px, no hover-only actions
 - [ ] Full-height views use `dvh`; fixed edges respect safe areas

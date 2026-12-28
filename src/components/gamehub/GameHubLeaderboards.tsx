@@ -186,7 +186,7 @@ export function GameHubLeaderboards({
                   <h3 className="text-base font-serif font-black uppercase text-foreground leading-tight">
                     {entry.tribute.name}
                   </h3>
-                  <span className="text-[11px] font-mono text-muted-foreground">
+                  <span className="text-xs font-mono text-muted-foreground">
                     District {entry.tribute.district} •{" "}
                     {isAlive ? "ALIVE" : "FALLEN"}
                   </span>
@@ -233,7 +233,7 @@ export function GameHubLeaderboards({
                   </td>
                   <td className="py-2.5 px-4">
                     <span
-                      className={`px-2 py-0.5 clip-chamfer-xs text-[9px] font-bold uppercase ${
+                      className={`px-2 py-0.5 clip-chamfer-xs text-xs font-bold uppercase ${
                         isAlive
                           ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/40"
                           : "bg-red-500/15 text-red-400 border border-red-500/40"

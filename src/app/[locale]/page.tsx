@@ -123,11 +123,11 @@ export default function Home() {
         <button
           type="button"
           onClick={openShortcutsModal}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 clip-chamfer-xs bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/60 hover:border-primary/50 transition-colors cursor-pointer text-[11px]"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 clip-chamfer-xs bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/60 hover:border-primary/50 transition-colors cursor-pointer text-xs"
         >
           <Keyboard className="h-3.5 w-3.5 text-primary" />
           <span>{t("directives")}</span>
-          <kbd className="px-1 py-0.2 rounded bg-background border border-border text-[10px] font-bold">
+          <kbd className="px-1 py-0.2 rounded bg-background border border-border text-xs font-bold">
             ?
           </kbd>
         </button>

@@ -420,6 +420,14 @@ html:not(.dark) {
 }
 
 @layer base {
+  /*
+   * Large screens: every rem size grows with the window, about 18px at 1080p and 22px at 1440p.
+   * Laptops and phones keep the browser's own size. The height limit is for wide, short windows.
+   */
+  html {
+    font-size: clamp(100%, 37.5% + min(0.625vw, 1.27vh), 137.5%);
+  }
+
   * {
     @apply border-border;
     scrollbar-width: thin;

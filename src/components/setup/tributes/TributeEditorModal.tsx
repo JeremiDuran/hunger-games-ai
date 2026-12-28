@@ -171,7 +171,7 @@ function TributeEditorBody({
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <span className="px-2 text-[10px] font-mono text-muted-foreground">
+            <span className="px-2 text-xs font-mono text-muted-foreground">
               {currentIndex + 1} / {totalCount}
             </span>
             <button
@@ -200,12 +200,12 @@ function TributeEditorBody({
       </div>
 
       {/* 2. Scrollable Body Content */}
-      <div className="p-5 sm:p-7 space-y-6 overflow-y-auto max-h-[calc(92vh-150px)]">
+      <div className="p-5 sm:p-7 space-y-6 overflow-y-auto max-h-[calc(92vh-9.375rem)]">
         {/* Top Section: Avatar & Primary Attributes */}
         <div className="flex flex-col md:flex-row gap-6 items-start">
           {/* Left: Avatar Portrait & URL Input */}
           <div className="w-full md:w-60 shrink-0 space-y-3.5">
-            <div className="relative w-full aspect-3/4 max-w-[200px] mx-auto md:max-w-none clip-chamfer-sm bg-background/90 border-2 border-border shadow-inner overflow-hidden flex items-center justify-center group">
+            <div className="relative w-full aspect-3/4 max-w-50 mx-auto md:max-w-none clip-chamfer-sm bg-background/90 border-2 border-border shadow-inner overflow-hidden flex items-center justify-center group">
               <TributePortrait
                 src={tribute.avatarUrl}
                 alt={tribute.name || "Tribute Portrait"}
@@ -214,10 +214,10 @@ function TributeEditorBody({
                 fallback={
                   <div className="flex flex-col items-center justify-center p-4 text-center text-muted-foreground/60">
                     <User className="h-12 w-12 mb-2 text-primary/40" />
-                    <span className="text-[10px] font-mono uppercase tracking-wider leading-tight">
+                    <span className="text-xs font-mono uppercase tracking-wider leading-tight">
                       {t("noPortrait")}
                     </span>
-                    <span className="text-[9px] font-mono text-muted-foreground/40 mt-1">
+                    <span className="text-xs font-mono text-muted-foreground/40 mt-1">
                       {t("livePreview")}
                     </span>
                   </div>
@@ -226,7 +226,7 @@ function TributeEditorBody({
 
               {/* Corner Capitol Tech Stamp */}
               <div className="absolute top-0 right-0 w-4 h-4 bg-primary/40 clip-chamfer-xs pointer-events-none" />
-              <div className="absolute bottom-1 left-2 text-[9px] font-mono uppercase text-primary/70 bg-black/60 px-1.5 py-0.5 clip-chamfer-xs pointer-events-none">
+              <div className="absolute bottom-1 left-2 text-xs font-mono uppercase text-primary/70 bg-black/60 px-1.5 py-0.5 clip-chamfer-xs pointer-events-none">
                 SEC // D{tribute.district}-{slotIndexInDistrict}
               </div>
             </div>
@@ -235,17 +235,17 @@ function TributeEditorBody({
             <div className="space-y-1.5">
               <label
                 htmlFor={`modal-avatar-${tribute.id}`}
-                className="text-[11px] font-mono font-bold uppercase tracking-wider text-muted-foreground flex items-center justify-between"
+                className="text-xs font-mono font-bold uppercase tracking-wider text-muted-foreground flex items-center justify-between"
               >
                 <span className="flex items-center gap-1">
-                  <ImageIcon className="h-3 w-3 text-primary" />
+                  <ImageIcon className="h-3 w-3 shrink-0 text-primary" />
                   <span>{t("avatarUrlLabel")}</span>
                 </span>
                 {tribute.avatarUrl && isEditable && (
                   <button
                     type="button"
                     onClick={handleClearAvatar}
-                    className="text-[10px] font-mono text-red-400 hover:text-red-300 flex items-center gap-1 cursor-pointer"
+                    className="shrink-0 text-xs font-mono text-red-400 hover:text-red-300 flex items-center gap-1 cursor-pointer"
                   >
                     <Trash2 className="h-2.5 w-2.5" />
                     <span>{t("clearAvatar")}</span>
@@ -271,7 +271,7 @@ function TributeEditorBody({
               {avatarError && (
                 <p
                   id={`modal-avatar-err-${tribute.id}`}
-                  className="text-[11px] font-mono text-red-400 flex items-center gap-1"
+                  className="text-xs font-mono text-red-400 flex items-center gap-1"
                 >
                   <AlertCircle className="h-3 w-3 shrink-0" />
                   <span>{tVal(avatarError)}</span>
@@ -292,7 +292,7 @@ function TributeEditorBody({
                   <span>{t("nameLabel")}</span>
                   <span className="text-primary">*</span>
                 </label>
-                <span className="text-[10px] font-mono text-muted-foreground">
+                <span className="text-xs font-mono text-muted-foreground">
                   {tribute.name.length}/60
                 </span>
               </div>
@@ -325,7 +325,7 @@ function TributeEditorBody({
               {hasNameError && (
                 <p
                   id={`modal-name-err-${tribute.id}`}
-                  className="text-[11px] font-mono text-red-400 mt-1 flex items-center gap-1"
+                  className="text-xs font-mono text-red-400 mt-1 flex items-center gap-1"
                 >
                   <AlertCircle className="h-3 w-3 shrink-0" />
                   <span>{tVal(errors.name || "nameMin")}</span>
@@ -337,7 +337,7 @@ function TributeEditorBody({
             <div>
               <label
                 htmlFor={`modal-gender-${tribute.id}`}
-                className="text-[11px] font-mono font-bold uppercase tracking-wider text-muted-foreground block mb-1.5"
+                className="text-xs font-mono font-bold uppercase tracking-wider text-muted-foreground block mb-1.5"
               >
                 {t("genderLabel")}
               </label>
@@ -370,12 +370,12 @@ function TributeEditorBody({
               <div className="flex items-center justify-between mb-1.5">
                 <label
                   htmlFor={`modal-pers-${tribute.id}`}
-                  className="text-[11px] font-mono font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5"
+                  className="text-xs font-mono font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5"
                 >
                   <Sparkles className="h-3.5 w-3.5 text-primary" />
                   <span>{t("personalityLabel")}</span>
                 </label>
-                <span className="text-[10px] font-mono text-muted-foreground">
+                <span className="text-xs font-mono text-muted-foreground">
                   {tribute.personality.length}/280
                 </span>
               </div>
@@ -396,12 +396,12 @@ function TributeEditorBody({
               <div className="flex items-center justify-between mb-1.5">
                 <label
                   htmlFor={`modal-phys-${tribute.id}`}
-                  className="text-[11px] font-mono font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5"
+                  className="text-xs font-mono font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5"
                 >
                   <ShieldAlert className="h-3.5 w-3.5 text-primary" />
                   <span>{t("physicalLabel")}</span>
                 </label>
-                <span className="text-[10px] font-mono text-muted-foreground">
+                <span className="text-xs font-mono text-muted-foreground">
                   {tribute.physicalAspect.length}/280
                 </span>
               </div>

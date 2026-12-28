@@ -234,17 +234,17 @@ export function BackgroundRadarGrid() {
       </div>
 
       {/* Decorative Corner HUD Markers */}
-      <div className="absolute top-8 left-8 font-mono text-[10px] text-muted-foreground/60 tracking-widest uppercase hidden lg:block">
+      <div className="absolute top-8 left-8 font-mono text-xs text-muted-foreground/60 tracking-widest uppercase hidden lg:block">
         [SURVEILLANCE SECTOR: 01-12]
         <br />
         [FREQ: 104.7 MHZ // PROTOCOL: AD-INFINITUM]
       </div>
-      <div className="absolute top-8 right-8 font-mono text-[10px] text-muted-foreground/60 tracking-widest uppercase text-right hidden lg:block">
+      <div className="absolute top-8 right-8 font-mono text-xs text-muted-foreground/60 tracking-widest uppercase text-right hidden lg:block">
         [SYS_MONITOR: ACTIVE]
         <br />
         [ENCRYPTION: CAPITOL-GRADE]
       </div>
-      <div className="absolute bottom-8 left-8 font-mono text-[10px] text-muted-foreground/60 tracking-widest uppercase hidden lg:block">
+      <div className="absolute bottom-8 left-8 font-mono text-xs text-muted-foreground/60 tracking-widest uppercase hidden lg:block">
         [COORDINATES: 38.8951° N, 77.0364° W]
       </div>
     </div>

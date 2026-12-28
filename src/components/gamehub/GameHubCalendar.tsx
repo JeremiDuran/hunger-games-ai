@@ -141,12 +141,12 @@ export function GameHubCalendar({ phases }: GameHubCalendarProps) {
                           </div>
 
                           {phase.isLive ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 clip-chamfer-xs bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 text-[10px] font-mono font-bold uppercase animate-pulse">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 clip-chamfer-xs bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 text-xs font-mono font-bold uppercase animate-pulse">
                               <Radio className="h-2.5 w-2.5" />
                               {t("currentBadge")}
                             </span>
                           ) : (
-                            <span className="px-2 py-0.5 clip-chamfer-xs bg-muted text-muted-foreground text-[10px] font-mono font-bold uppercase">
+                            <span className="px-2 py-0.5 clip-chamfer-xs bg-muted text-muted-foreground text-xs font-mono font-bold uppercase">
                               {t("completedBadge")}
                             </span>
                           )}

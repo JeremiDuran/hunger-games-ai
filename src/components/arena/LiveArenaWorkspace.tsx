@@ -205,7 +205,7 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId, isReplay }: LiveAre
           {/* Phase Banner / State Header */}
           <div className="flex items-center justify-between px-1">
             <div>
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-muted-foreground">
+              <span className="text-xs font-mono font-bold uppercase tracking-wider text-muted-foreground">
                 {isViewingPastPhase || isFinished ? t("feed.pastPhaseArchive") : t("feed.activePhaseBroadcast")}
               </span>
               <h2 className="text-lg sm:text-xl font-serif font-black uppercase text-foreground">
@@ -214,7 +214,7 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId, isReplay }: LiveAre
             </div>
 
             <div className="text-right">
-              <span className="text-[10px] font-mono text-muted-foreground uppercase block">
+              <span className="text-xs font-mono text-muted-foreground uppercase block">
                 {t("feed.encounters")}
               </span>
               <span className="text-xs font-mono font-bold text-foreground">
@@ -269,7 +269,7 @@ export function LiveArenaWorkspace({ gameId, initialPhaseId, isReplay }: LiveAre
                 <Shield className="h-3.5 w-3.5" />
                 <span>{t("hub.title")}</span>
               </div>
-              <p className="text-[11px] font-mono text-muted-foreground">
+              <p className="text-xs font-mono text-muted-foreground">
                 {t("hub.desc")}
               </p>
             </div>
